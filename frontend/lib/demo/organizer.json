@@ -1,0 +1,122 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "organizer",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "title",
+            "add",
+            "tasks"
+          ]
+        },
+        {
+          "id": "title",
+          "component": "TextField",
+          "label": "Название задачи",
+          "value": {
+            "@path": "/user/title"
+          },
+          "@checks": [
+            {
+              "condition": {
+                "@call": "required",
+                "args": {
+                  "value": {
+                    "@path": "/user/title"
+                  }
+                }
+              },
+              "message": "Введите название"
+            }
+          ]
+        },
+        {
+          "id": "add",
+          "component": "Button",
+          "child": "addLabel",
+          "action": {
+            "functionCall": {
+              "@call": "appendItem",
+              "args": {
+                "target": "/user/tasks",
+                "item": {
+                  "@call": "makeItem",
+                  "args": {
+                    "title": {
+                      "@path": "/user/title"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "addLabel",
+          "component": "Text",
+          "text": "Добавить"
+        },
+        {
+          "id": "tasks",
+          "component": "List",
+          "children": {
+            "path": "/user/tasks",
+            "componentId": "task"
+          }
+        },
+        {
+          "id": "task",
+          "component": "Row",
+          "children": [
+            "taskTitle",
+            "remove"
+          ]
+        },
+        {
+          "id": "taskTitle",
+          "component": "Text",
+          "text": {
+            "@path": "title"
+          }
+        },
+        {
+          "id": "remove",
+          "component": "Button",
+          "child": "removeLabel",
+          "action": {
+            "functionCall": {
+              "@call": "removeItem",
+              "args": {
+                "target": "/user/tasks",
+                "id": {
+                  "@path": "id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "removeLabel",
+          "component": "Text",
+          "text": "Удалить"
+        }
+      ],
+      "dataModel": {
+        "user": {
+          "title": "",
+          "tasks": [
+            {
+              "id": "task1",
+              "title": "Сверить макет"
+            }
+          ]
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,134 @@
+import type { CatalogSpec, Message, Model, Proposal, Source, Workspace } from "./protocol";
+
+type ChatResponse = Workspace & { history?: { sources?: Source[] }[] };
+type Run = { run_id: string; events: string };
+export type RunEvent = {
+  stage: "started" | "analyzing" | "searching" | "generating" | "preview" | "a2ui" |
+    "sources" | "confirmation_required" | "completed" | "cancelled" | "error";
+  a2ui?: Message[];
+  message?: Message;
+  sources?: Source[];
+  action?: Proposal;
+  revision?: number;
+  base_revision?: number;
+  code?: string;
+};
+
+const errors: Record<string, string> = {
+  busy: "Сервер занят. Попробуйте ещё раз.",
+  timeout: "Генерация заняла слишком много времени.",
+  invalid_ui: "Сервер не смог применить изменения к холсту.",
+  stale_revision: "Задача изменилась. Откройте её заново из истории.",
+  revision_conflict: "Задача изменилась. Откройте её заново из истории.",
+  budget_exceeded: "Превышен лимит генерации. Попробуйте упростить запрос.",
+  agent_unavailable: "Агент пока недоступен.",
+};
+export function errorText(error: unknown) {
+  if (error instanceof Error && errors[error.message]) return errors[error.message];
+  if (error instanceof Error && error.message === "403") return "Нет доступа к задаче.";
+  if (error instanceof Error && error.message === "404") return "Задача больше недоступна.";
+  return "Не удалось выполнить запрос. Попробуйте ещё раз.";
+}
+export function localRoute(path: string, prefix: string) {
+  return path.startsWith(prefix) && !path.includes("\\") ? path : undefined;
+}
+
+export class Api {
+  private session?: Promise<string>;
+
+  private token() {
+    this.session ??= fetch("/api/session", { credentials: "include" })
+      .then(async response => {
+        if (!response.ok) throw new Error(String(response.status));
+        return (await response.json() as { csrf: string }).csrf;
+      })
+      .catch(error => {
+        this.session = undefined;
+        throw error;
+      });
+    return this.session;
+  }
+
+  private async request<T>(path: string, method = "GET", data?: object): Promise<T> {
+    const token = await this.token();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const csrf = attempt ? await this.token() : token;
+      const response = await fetch(path, {
+        method, credentials: "include",
+        headers: data ? { "Content-Type": "application/json", "X-CSRF-Token": csrf } : {},
+        body: data ? JSON.stringify(data) : undefined,
+      });
+      if (response.status === 401 && attempt === 0) {
+        this.session = undefined;
+        continue;
+      }
+      const result = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(result?.error ?? String(response.status));
+      return result as T;
+    }
+    throw new Error("401");
+  }
+
+  catalog = () => this.request<CatalogSpec>("/api/catalog");
+  list = () => this.request<Pick<Workspace, "id" | "title" | "revision">[]>("/api/chats");
+  create = (title: string) => this.request<Workspace>("/api/chats", "POST", { title });
+
+  async read(id: string): Promise<Workspace> {
+    const chat = await this.request<ChatResponse>(`/api/chats/${id}`);
+    return { ...chat, canvas: chat.canvas?.surfaceId ? chat.canvas : null, sources: chat.history?.at(-1)?.sources };
+  }
+
+  save = (id: string, revision: number, user: Model) =>
+    this.request<{ revision: number }>(`/api/chats/${id}/canvas`, "PATCH", { revision, state: { user } });
+
+  turn = (id: string, revision: number, message: string) =>
+    this.request<Run>("/api/turn", "POST", { chat_id: id, revision, request_id: crypto.randomUUID(), message });
+
+  cancel = (runId: string) => this.request("/api/cancel", "POST", { run_id: runId });
+  decide = (id: string, approve: boolean) => this.request("/api/decision", "POST", { id, choice: approve ? "approve" : "reject" });
+
+  flights = (id: string, revision: number, component: string, date: string) =>
+    this.request<{ revision: number; a2ui?: Message[] }>(`/api/chats/${id}/actions/search_flights`, "POST", { revision, component_id: component, date });
+
+  stream(path: string, onEvent: (event: RunEvent) => void, signal: AbortSignal) {
+    return new Promise<void>((resolve, reject) => {
+      const route = localRoute(path, "/api/runs/");
+      if (!route || signal.aborted) return reject(new Error("cancelled"));
+      const feed = new EventSource(route, { withCredentials: true });
+      const cleanup = () => {
+        clearTimeout(timeout);
+        signal.removeEventListener("abort", abort);
+        feed.close();
+      };
+      const abort = () => { cleanup(); reject(new Error("cancelled")); };
+      const timeout = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, 45_000);
+      signal.addEventListener("abort", abort, { once: true });
+      const stages: RunEvent["stage"][] = ["started", "analyzing", "searching", "generating", "preview", "a2ui", "sources", "confirmation_required", "completed", "cancelled", "error"];
+      for (const stage of stages) {
+        feed.addEventListener(stage, event => {
+          if (!(event instanceof MessageEvent)) {
+            if (feed.readyState === EventSource.CLOSED) {
+              cleanup();
+              reject(new Error("agent_unavailable"));
+            }
+            return;
+          }
+          try {
+            const data = JSON.parse(event.data);
+            onEvent({ ...data, stage });
+            if (stage === "error") {
+              cleanup();
+              reject(new Error(data.code));
+            } else if (stage === "completed" || stage === "cancelled") {
+              cleanup();
+              resolve();
+            }
+          } catch (error) {
+            cleanup();
+            reject(error);
+          }
+        });
+      }
+    });
+  }
+}
