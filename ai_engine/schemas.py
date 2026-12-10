@@ -1,0 +1,84 @@
+"""Pydantic contracts shared across Agent Loop, MCP, RAG, and Backend."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, Field
+
+
+class SourceRef(BaseModel):
+    """Reference to a grounded RAG chunk or data source."""
+
+    source_id: str
+    doc_id: str
+    title: str
+    version: str = "1.0"
+    page: int | None = None
+    section: str | None = None
+    excerpt: str
+    relevance: float = 0.0
+
+
+class AgentRequest(BaseModel):
+    """Input request from Backend/CLI to the Agent Loop."""
+
+    session_id: str
+    user_id: str = "demo-user"
+    query: str = Field(min_length=1, max_length=4000)
+    preferences: dict[str, Any] = Field(default_factory=dict)
+    current_ui_spec: dict[str, Any] | None = None
+    current_data_model: dict[str, Any] | None = None
+    params_version: int = 1
+
+
+class AnalysisResult(BaseModel):
+    """Structured output produced by the Analyst agent."""
+
+    domain: str = Field(description="Detected task domain, e.g. budget, workload, travel, comparison, custom")
+    intent: str
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    constraints: list[str] = Field(default_factory=list)
+    missing_fields: list[str] = Field(default_factory=list)
+    rag_queries: list[str] = Field(default_factory=list)
+    needs_flights_tool: bool = False
+    flight_params: dict[str, Any] = Field(default_factory=dict)
+    suggested_components: list[str] = Field(default_factory=list)
+
+
+class TokenUsage(BaseModel):
+    """Accumulated LLM usage and call count for a single trace."""
+
+    calls_count: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    reasoning_tokens: int = 0
+    estimated_cost_usd: float | None = None
+
+
+class ValidationResult(BaseModel):
+    """Result of validating generated A2UI specification."""
+
+    valid: bool
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    sanitized_spec: dict[str, Any] | None = None
+    verified_source_ids: list[str] = Field(default_factory=list)
+
+
+class AgentEvent(BaseModel):
+    """SSE/streaming event emitted by the Agent Loop."""
+
+    trace_id: str = Field(default_factory=lambda: uuid4().hex[:12])
+    type: Literal[
+        "status",
+        "analysis",
+        "tool_result",
+        "a2ui_spec",
+        "sources",
+        "usage",
+        "error",
+        "done",
+    ]
+    payload: dict[str, Any] = Field(default_factory=dict)

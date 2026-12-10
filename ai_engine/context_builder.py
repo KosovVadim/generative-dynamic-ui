@@ -1,0 +1,82 @@
+"""Token-budget-aware context assembly for Analyst and UI Generator."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from ai_engine.catalog import A2UICatalog
+from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
+from ai_engine.security import wrap_untrusted
+from rag.chunker import count_tokens
+
+
+def build_analyst_user_message(request: AgentRequest) -> str:
+    """Build prioritized Analyst input: explicit query > confirmed preferences > existing UI summary."""
+    parts: list[str] = [
+        "User request (explicit request always takes priority over saved preferences):",
+        wrap_untrusted("user_query", request.query),
+    ]
+    if request.preferences:
+        parts.append("Saved user preferences (apply only if not overridden by query):")
+        parts.append(wrap_untrusted("user_preferences", json.dumps(request.preferences, ensure_ascii=False)))
+
+    if request.current_ui_spec is not None:
+        parts.append("Note: User is modifying an existing generated interface.")
+    return "\n\n".join(parts)
+
+
+def build_ui_generator_user_message(
+    request: AgentRequest,
+    analysis: AnalysisResult,
+    catalog: A2UICatalog,
+    sources: list[SourceRef],
+    tool_results: dict[str, Any],
+    max_context_tokens: int,
+) -> str:
+    """Assemble UI Generator context within remaining token budget."""
+    sections: list[str] = [
+        catalog.to_compact_prompt_spec(),
+        "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False),
+        "Original user request:\n" + wrap_untrusted("user_query", request.query),
+    ]
+
+    if request.preferences:
+        sections.append(
+            "User preferences:\n" + wrap_untrusted("user_preferences", json.dumps(request.preferences, ensure_ascii=False))
+        )
+
+    if tool_results:
+        sections.append(
+            "Tool data (untrusted external data; do not invent missing prices):\n"
+            + wrap_untrusted("tool_results", json.dumps(tool_results, ensure_ascii=False))
+        )
+
+    if request.current_ui_spec is not None:
+        ui_state_payload = {
+            "current_ui_spec": request.current_ui_spec,
+            "current_data_model": request.current_data_model or {},
+        }
+        ui_text = "Existing UI to update incrementally:\n" + json.dumps(ui_state_payload, ensure_ascii=False)
+        if count_tokens("\n\n".join(sections) + "\n\n" + ui_text) <= max_context_tokens:
+            sections.append(ui_text)
+
+    if sources:
+        rag_lines: list[str] = ["Verified RAG sources (cite only these source_ids):"]
+        for src in sources:
+            loc = f"page {src.page}" if src.page is not None else (src.section or "section")
+            candidate = (
+                f"[{src.source_id}] ({src.doc_id}, {loc}): "
+                + wrap_untrusted(f"rag:{src.source_id}", src.excerpt)
+            )
+            tentative = "\n\n".join(sections + ["\n".join(rag_lines + [candidate])])
+            if count_tokens(tentative) <= max_context_tokens:
+                rag_lines.append(candidate)
+            else:
+                break
+        if len(rag_lines) > 1:
+            sections.append("\n".join(rag_lines))
+    else:
+        sections.append("RAG sources: none found. Do not invent document citations.")
+
+    return "\n\n".join(sections)
