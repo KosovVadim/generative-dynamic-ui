@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from collections.abc import Awaitable, Callable
 from typing import Any, AsyncIterator
 from uuid import uuid4
 
@@ -38,11 +39,11 @@ async def run_agent_loop(
     retriever: VectorRetriever | None = None,
     catalog: A2UICatalog | None = None,
     cancel_event: asyncio.Event | None = None,
+    search_docs: Callable[[str, int], Awaitable[list[SourceRef]]] | None = None,
 ) -> AsyncIterator[AgentEvent]:
     """Execute the bounded Agent Loop and stream validated AgentEvent objects."""
     cfg = settings or get_settings()
     client = llm_client or create_llm_client(cfg)
-    rag_retriever = retriever or _default_retriever(cfg)
     ui_catalog = catalog or get_catalog()
     validator = A2UIValidator(ui_catalog)
     budget = TokenBudgetManager(
@@ -89,7 +90,16 @@ async def run_agent_loop(
                 steps_used += 1
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "retrieving_docs"})
                 query_text = analysis.rag_queries[0]
-                sources = rag_retriever.search(query_text, top_k=cfg.rag_top_k)
+                if search_docs is None:
+                    rag_retriever = retriever or _default_retriever(cfg)
+                    sources = rag_retriever.search(query_text, top_k=cfg.rag_top_k)
+                else:
+                    try:
+                        async with asyncio.timeout(cfg.mcp_call_timeout_seconds):
+                            sources = await search_docs(query_text, cfg.rag_top_k)
+                    except Exception:
+                        yield AgentEvent(trace_id=trace_id, type="error", payload={"code":"search_unavailable"})
+                        return
                 yield AgentEvent(
                     trace_id=trace_id,
                     type="sources",
@@ -134,7 +144,10 @@ async def run_agent_loop(
                     continue
 
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "validating_ui", "attempt": attempt + 1})
-                final_validation = validator.validate(raw_ui, grounded_sources=sources)
+                current = request.current_ui_spec or {}
+                starts_with_create = any("createSurface" in msg for msg in raw_ui.get("messages", []) if isinstance(msg, dict))
+                existing = {current["surfaceId"]} if current.get("surfaceId") and not starts_with_create else set()
+                final_validation = validator.validate(raw_ui, grounded_sources=sources, existing_surfaces=existing)
                 if final_validation.valid:
                     break
                 validation_feedback = final_validation.errors
@@ -207,6 +220,5 @@ async def run_agent_loop(
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "timeout", "message": "Generation timed out."})
     except Exception as exc:
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "internal_error", "message": type(exc).__name__})
-    finally:
-        yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
-        yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})
+    yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
+    yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})

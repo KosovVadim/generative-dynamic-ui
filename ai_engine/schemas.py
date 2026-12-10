@@ -28,6 +28,7 @@ class AgentRequest(BaseModel):
     user_id: str = "demo-user"
     query: str = Field(min_length=1, max_length=4000)
     preferences: dict[str, Any] = Field(default_factory=dict)
+    history: list[dict[str,str]] = Field(default_factory=list)
     current_ui_spec: dict[str, Any] | None = None
     current_data_model: dict[str, Any] | None = None
     params_version: int = 1

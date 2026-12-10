@@ -18,10 +18,10 @@ class SearchDocsOutput(BaseModel):
     error: str | None = None
 
 
-def create_mcp_server() -> MCPServer:
+def create_mcp_server(retriever: LocalVectorRetriever | None = None) -> MCPServer:
     """Create and configure the MCPServer instance."""
     settings = get_settings()
-    retriever = LocalVectorRetriever(settings.rag_index_path)
+    retriever = retriever or LocalVectorRetriever(settings.rag_index_path)
     if not retriever.chunks and settings.rag_docs_dir.exists():
         retriever.build_from_dir(
             settings.rag_docs_dir,

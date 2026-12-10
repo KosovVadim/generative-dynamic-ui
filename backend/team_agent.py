@@ -1,0 +1,240 @@
+"""Adapter from the team's Python Agent Loop and MCP tools to the workbench port."""
+
+import asyncio
+import hashlib
+import time
+from collections import defaultdict
+from contextlib import aclosing
+from functools import cached_property
+
+from mcp import Client
+
+from ai_engine.agent_loop import run_agent_loop
+from ai_engine.catalog import get_catalog
+from ai_engine.config import AISettings
+from ai_engine.llm_client import AIStarLLMClient, create_llm_client
+from ai_engine.schemas import AgentRequest, SourceRef
+from mcp_server.server import create_mcp_server
+
+from .contracts import Evidence, Failure, Result, Search, Stage, Usage
+from .domain import Problem
+
+
+class MeteredClient:
+    def __init__(self, client, model):
+        self.client = client
+        self.model = model
+        self.events = []
+
+    async def complete_json(self, *, role, **kwargs):
+        started = time.monotonic()
+        usage = {}
+        status = "error"
+        try:
+            result, usage = await self.client.complete_json(role=role, **kwargs)
+            status = "ok"
+            return result, usage
+        except Exception as exc:
+            usage = getattr(exc, "usage", {})
+            raise
+        finally:
+            self.events.append(
+                Usage(
+                    type="usage",
+                    stage=role,
+                    model=self.model,
+                    status=status,
+                    input_tokens=usage.get("input_tokens"),
+                    output_tokens=usage.get("output_tokens"),
+                    ms=round((time.monotonic() - started) * 1000),
+                )
+            )
+
+
+def keep_defaults(fresh, saved):
+    """Existing fields win over re-emitted initialization defaults."""
+    if isinstance(fresh, dict) and isinstance(saved, dict):
+        return {**fresh, **{k: keep_defaults(fresh.get(k), v) for k, v in saved.items()}}
+    return saved
+
+
+def reconcile(messages, current):
+    if not current or not messages or "createSurface" not in messages[0]:
+        return messages
+    create = dict(messages[0]["createSurface"])
+    if create["surfaceId"] == current["surfaceId"]:
+        create["dataModel"] = keep_defaults(create.get("dataModel", {}), current["state"])
+    return [
+        {
+            "version": current.get("version", "v0.9.1"),
+            "deleteSurface": {"surfaceId": current["surfaceId"]},
+        },
+        {"version": "1.0", "createSurface": create},
+        *messages[1:],
+    ]
+
+
+class TeamAgent:
+    protocol_version = "1.0"
+
+    def __init__(self, documents, remote_mcp=None):
+        self.settings = AISettings()
+        self.documents = documents
+        self.remote_mcp = remote_mcp
+        self._server = None
+        self._lock = asyncio.Lock()
+
+    @cached_property
+    def originals(self):
+        registry = {}
+        for path in self.settings.rag_docs_dir.rglob("*"):
+            if path.is_file() and path.suffix.lower() in (".pdf", ".md", ".txt", ".markdown"):
+                if path.stem in registry:
+                    raise Problem("ambiguous_source")
+                registry[path.stem] = path
+        return registry
+
+    async def search(self, query, top_k):
+        target = self.remote_mcp
+        if not target:
+            async with self._lock:
+                if self._server is None:
+                    self._server = await asyncio.to_thread(create_mcp_server)
+            target = self._server
+        async with Client(str(target) if self.remote_mcp else target) as client:
+            response = await client.call_tool("search_docs", {"query": query, "top_k": top_k})
+        data = response.structured_content
+        if (
+            response.is_error
+            or not isinstance(data, dict)
+            or data.get("status") not in ("ok", "empty")
+        ):
+            raise Problem("search_unavailable")
+        return [SourceRef.model_validate(row) for row in data["results"]]
+
+    def evidence(self, raw):
+        hit = SourceRef.model_validate(raw)
+        path = self.originals.get(hit.doc_id)
+        if path is None:
+            raise Problem("source_unavailable")
+        digest = self.documents.register(path)
+        key = hashlib.sha256(hit.source_id.encode()).hexdigest()
+        return Evidence(
+            id=key,
+            version=digest,
+            title=hit.title,
+            page=hit.page,
+            section=hit.section,
+            excerpt=hit.excerpt,
+        )
+
+    async def stream(self, context):
+        cfg = self.settings
+        preferences = defaultdict(list)
+        for record in context["preferences"]:
+            preferences[record["category"]].append(record["value"])
+        current = context["canvas"]
+        request = AgentRequest(
+            query=context["message"],
+            session_id=context["chat_id"],
+            user_id=context["profile_id"],
+            preferences=dict(preferences),
+            params_version=context["revision"],
+            history=context["history"],
+            current_ui_spec={k: v for k, v in current.items() if k != "state"} or None,
+            current_data_model=current.get("state"),
+        )
+        base = create_llm_client(cfg)
+        meter = MeteredClient(base, "mock" if cfg.llm_provider == "mock" else cfg.ai_star_model)
+        spec = None
+        failure = None
+        refs = {}
+        flight_params = None
+        stages = {
+            "analyzing": "analyzing",
+            "retrieving_docs": "searching",
+            "generating_ui": "generating",
+        }
+
+        async def search_docs(query, top_k):
+            start = time.monotonic()
+            status = "error"
+            try:
+                results = await self.search(query, top_k)
+                status = "ok"
+                return results
+            finally:
+                meter.events.append(
+                    Usage(
+                        type="usage",
+                        stage="search_docs",
+                        status=status,
+                        ms=round((time.monotonic() - start) * 1000),
+                    )
+                )
+
+        try:
+            async with aclosing(
+                run_agent_loop(
+                    request,
+                    settings=cfg,
+                    llm_client=meter,
+                    catalog=get_catalog(),
+                    search_docs=search_docs,
+                )
+            ) as stream:
+                async for event in stream:
+                    for recorded in meter.events:
+                        yield recorded
+                    meter.events.clear()
+                    payload = event.payload
+                    if event.type == "status" and payload["stage"] in stages:
+                        yield Stage(type="stage", name=stages[payload["stage"]])
+                    elif event.type == "analysis" and payload.get("needs_flights_tool"):
+                        flight_params = payload.get("flight_params", {})
+                    elif event.type == "sources":
+                        for raw in payload["sources"]:
+                            refs[raw["source_id"]] = await asyncio.to_thread(self.evidence, raw)
+                        yield Search(type="retrieval", hits=list(refs.values()))
+                    elif event.type == "a2ui_spec":
+                        spec = payload
+                    elif event.type == "error":
+                        failure = {
+                            "timeout": "timeout",
+                            "budget_exceeded": "budget_exceeded",
+                            "validation_failed": "invalid_ui",
+                            "search_unavailable": "search_unavailable",
+                        }.get(payload["code"], "model_error")
+        finally:
+            if isinstance(base, AIStarLLMClient):
+                await base.client.close()
+        if failure or spec is None:
+            yield Failure(type="error", code=failure or "model_error")
+            return
+        answer = spec["summary"] or "Интерфейс готов."
+        if cfg.llm_provider == "mock":
+            answer = "Демонстрационный режим. " + answer
+        messages = reconcile(spec["messages"], current)
+        if flight_params is not None:
+            sid = next(
+                (m["createSurface"]["surfaceId"] for m in messages if "createSurface" in m),
+                current.get("surfaceId"),
+            )
+            if sid:
+                messages.append(
+                    {
+                        "version": "1.0",
+                        "updateDataModel": {
+                            "surfaceId": sid,
+                            "path": "/server/flightParams",
+                            "value": flight_params,
+                        },
+                    }
+                )
+        yield Result(
+            type="result",
+            answer=answer,
+            a2ui=messages,
+            citations=[refs[c["source_id"]].id for c in spec["citations"]],
+            keep_canvas_on_empty_search=True,
+        )

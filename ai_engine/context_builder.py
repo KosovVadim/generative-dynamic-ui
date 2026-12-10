@@ -23,6 +23,9 @@ def build_analyst_user_message(request: AgentRequest) -> str:
 
     if request.current_ui_spec is not None:
         parts.append("Note: User is modifying an existing generated interface.")
+    if request.history:
+        recent=[{k:v[:250] for k,v in turn.items()} for turn in request.history[-3:]]
+        parts.append(wrap_untrusted("recent_dialogue",json.dumps(recent,ensure_ascii=False)))
     return "\n\n".join(parts)
 
 
