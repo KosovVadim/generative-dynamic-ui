@@ -74,7 +74,7 @@ type Recognition = {
   lang: string; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onend: (() => void) | null; onerror: (() => void) | null; start(): void; abort(): void;
 };
-function Composer({ first, tab, change, send, add }: { first: boolean; tab: Tab; change: (value: string) => void; send: () => void; add: () => void }) {
+function Composer({ first, tab, change, send }: { first: boolean; tab: Tab; change: (value: string) => void; send: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState("");
@@ -143,7 +143,7 @@ function Composer({ first, tab, change, send, add }: { first: boolean; tab: Tab;
     <div className="composer-morph" />
     <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown} onClick={() => open(true)} />
     <form className="composer-form" inert={!shown} onSubmit={submit}>
-      <button type="button" className="composer-add" aria-label="Новая задача" onClick={add}><Icon name="plus" /></button>
+      <span className="composer-add" aria-hidden="true"><Icon name="plus" /></span>
       <input ref={input} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
         placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
         onChange={event => change(event.currentTarget.value)} />
@@ -246,7 +246,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
 
     {tab.busy ? <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>
       : <Composer key={active} first={!tab.canvas && !tab.submitted && !focused} tab={tab} change={value => app.setDraft(active, value)}
-        send={() => { setPreviewSequence(0); void app.submit(active); }} add={create} />}
+        send={() => { setPreviewSequence(0); void app.submit(active); }} />}
 
     {tab.proposal && <div className="confirmation-backdrop"><section className="confirmation" role="dialog" aria-modal="true" aria-label="Подтверждение">
       <h2>Подтвердить изменение?</h2>

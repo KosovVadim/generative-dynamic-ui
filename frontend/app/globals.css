@@ -124,9 +124,9 @@ button img { pointer-events: none; }
 .composer-anchor[data-open=true] .composer-form { pointer-events: auto; opacity: 1; transform: none; transition-delay: 80ms, 0ms; }
 .composer-add, .composer-end { width: var(--round); height: var(--round); border-radius: 50%; display: grid; place-items: center; transition: background .2s, transform .2s; }
 .composer-add img, .composer-end img, .composer-end svg { width: 60%; height: 60%; }
-.composer-add:hover, .composer-end { background: #f0f0f0; }
+.composer-end { background: #f0f0f0; }
 .composer-end:hover { background: #e6e6e8; }
-.composer-end:active, .composer-add:active { transform: scale(.9); }
+.composer-end:active { transform: scale(.9); }
 .composer-end[aria-pressed=true], .composer-end.send { background: #26282c; color: white; }
 .composer-form input { width: 100%; border: 0; background: transparent; padding: 0; outline: none; color: var(--ink); font-size: max(14px, calc(var(--u) * 40)); }
 .composer-form input::placeholder { color: #4d5157; opacity: .42; }
