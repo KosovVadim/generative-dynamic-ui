@@ -1,0 +1,78 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "task-board",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "dataModel": {
+        "user": {
+          "tasks": [
+            {
+              "id": "task-1",
+              "title": "Сверить макет",
+              "status": "planned"
+            },
+            {
+              "id": "task-2",
+              "title": "Согласовать схему",
+              "status": "done"
+            }
+          ]
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "board",
+            "count"
+          ]
+        },
+        {
+          "id": "board",
+          "component": "Kanban",
+          "items": {
+            "@path": "/user/tasks"
+          },
+          "groups": [
+            {
+              "id": "planned",
+              "label": "К выполнению"
+            },
+            {
+              "id": "done",
+              "label": "Готово"
+            }
+          ],
+          "groupField": "status",
+          "cardTemplate": "cardTitle"
+        },
+        {
+          "id": "cardTitle",
+          "component": "Text",
+          "text": {
+            "@path": "title"
+          }
+        },
+        {
+          "id": "count",
+          "component": "Text",
+          "text": {
+            "@call": "formatNumber",
+            "args": {
+              "value": {
+                "@call": "countItems",
+                "args": {
+                  "items": {
+                    "@path": "/user/tasks"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,133 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "budget-grid",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "dataModel": {
+        "user": {
+          "expenses": [
+            {
+              "id": "space",
+              "label": "Площадка",
+              "amount": 54000
+            },
+            {
+              "id": "food",
+              "label": "Питание",
+              "amount": 15000
+            }
+          ]
+        },
+        "fixed": {
+          "limit": 65000,
+          "baseline": [
+            {
+              "id": "plan",
+              "label": "Исходный план",
+              "points": [
+                {
+                  "category": "Площадка",
+                  "value": 50000
+                },
+                {
+                  "category": "Питание",
+                  "value": 15000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Grid",
+          "minColumnWidth": 260,
+          "children": [
+            "editor",
+            "total",
+            "chart",
+            "overLimit"
+          ]
+        },
+        {
+          "id": "editor",
+          "component": "EditableDataGrid",
+          "rows": {
+            "@path": "/user/expenses"
+          },
+          "columns": [
+            {
+              "key": "label",
+              "label": "Статья",
+              "editable": true
+            },
+            {
+              "key": "amount",
+              "label": "Сумма, ₽",
+              "editable": true,
+              "format": "number"
+            }
+          ]
+        },
+        {
+          "id": "total",
+          "component": "Metric",
+          "label": "Итого",
+          "value": {
+            "@call": "formatCurrency",
+            "args": {
+              "value": {
+                "@call": "sumBy",
+                "args": {
+                  "items": {
+                    "@path": "/user/expenses"
+                  },
+                  "field": "amount"
+                }
+              },
+              "currency": "RUB"
+            }
+          }
+        },
+        {
+          "id": "chart",
+          "component": "BarChart",
+          "series": {
+            "@path": "/fixed/baseline"
+          },
+          "yLabel": "План, ₽"
+        },
+        {
+          "id": "overLimit",
+          "component": "Conditional",
+          "condition": {
+            "@call": "greaterThan",
+            "args": {
+              "left": {
+                "@call": "sumBy",
+                "args": {
+                  "items": {
+                    "@path": "/user/expenses"
+                  },
+                  "field": "amount"
+                }
+              },
+              "right": {
+                "@path": "/fixed/limit"
+              }
+            }
+          },
+          "whenTrue": "warning"
+        },
+        {
+          "id": "warning",
+          "component": "Badge",
+          "label": "Лимит превышен",
+          "tone": "warning"
+        }
+      ]
+    }
+  }
+]

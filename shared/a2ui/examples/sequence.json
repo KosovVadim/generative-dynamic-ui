@@ -1,0 +1,149 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "quiz",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "prompt",
+            "answer",
+            "controls",
+            "feedback"
+          ]
+        },
+        {
+          "id": "prompt",
+          "component": "Text",
+          "text": {
+            "@call": "itemField",
+            "args": {
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "index": {
+                "@path": "/user/index"
+              },
+              "field": "prompt",
+              "fallback": "Нет заданий"
+            }
+          }
+        },
+        {
+          "id": "answer",
+          "component": "TextField",
+          "label": "Ответ",
+          "value": {
+            "@path": "/user/answer"
+          }
+        },
+        {
+          "id": "controls",
+          "component": "Row",
+          "children": [
+            "previous",
+            "next"
+          ]
+        },
+        {
+          "id": "previous",
+          "component": "Button",
+          "child": "prevLabel",
+          "action": {
+            "functionCall": {
+              "@call": "stepIndex",
+              "args": {
+                "target": "/user/index",
+                "items": {
+                  "@path": "/fixed/items"
+                },
+                "delta": -1
+              }
+            }
+          }
+        },
+        {
+          "id": "prevLabel",
+          "component": "Text",
+          "text": "Назад"
+        },
+        {
+          "id": "next",
+          "component": "Button",
+          "child": "nextLabel",
+          "action": {
+            "functionCall": {
+              "@call": "stepIndex",
+              "args": {
+                "target": "/user/index",
+                "items": {
+                  "@path": "/fixed/items"
+                },
+                "delta": 1
+              }
+            }
+          }
+        },
+        {
+          "id": "nextLabel",
+          "component": "Text",
+          "text": "Далее"
+        },
+        {
+          "id": "feedback",
+          "component": "Text",
+          "text": {
+            "@call": "chooseText",
+            "args": {
+              "condition": {
+                "@call": "numberMatches",
+                "args": {
+                  "answer": {
+                    "@path": "/user/answer"
+                  },
+                  "expected": {
+                    "@call": "itemField",
+                    "args": {
+                      "items": {
+                        "@path": "/fixed/items"
+                      },
+                      "index": {
+                        "@path": "/user/index"
+                      },
+                      "field": "answer",
+                      "fallback": 0
+                    }
+                  },
+                  "tolerance": 0
+                }
+              },
+              "whenTrue": "Верно",
+              "whenFalse": "Введите правильный ответ"
+            }
+          }
+        }
+      ],
+      "dataModel": {
+        "user": {
+          "index": 0,
+          "answer": ""
+        },
+        "fixed": {
+          "items": [
+            {
+              "prompt": "log₂ 8",
+              "answer": 3
+            },
+            {
+              "prompt": "log₃ 81",
+              "answer": 4
+            }
+          ]
+        }
+      }
+    }
+  }
+]

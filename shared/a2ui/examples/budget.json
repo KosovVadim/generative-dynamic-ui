@@ -1,0 +1,117 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "budget",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "limit",
+            "expenses",
+            "total",
+            "over"
+          ]
+        },
+        {
+          "id": "limit",
+          "component": "Slider",
+          "label": "Лимит (₽)",
+          "min": 500,
+          "max": 5000,
+          "steps": 45,
+          "value": {
+            "@path": "/user/limit"
+          }
+        },
+        {
+          "id": "expenses",
+          "component": "List",
+          "children": {
+            "componentId": "expense",
+            "path": "/fixed/expenses"
+          }
+        },
+        {
+          "id": "expense",
+          "component": "Text",
+          "text": {
+            "@call": "formatCurrency",
+            "args": {
+              "value": {
+                "@path": "amount"
+              },
+              "currency": "RUB"
+            }
+          }
+        },
+        {
+          "id": "total",
+          "component": "Text",
+          "text": {
+            "@call": "formatCurrency",
+            "args": {
+              "value": {
+                "@call": "sumBy",
+                "args": {
+                  "items": {
+                    "@path": "/fixed/expenses"
+                  },
+                  "field": "amount"
+                }
+              },
+              "currency": "RUB"
+            }
+          }
+        },
+        {
+          "id": "over",
+          "component": "Text",
+          "text": {
+            "@call": "chooseText",
+            "args": {
+              "condition": {
+                "@call": "greaterThan",
+                "args": {
+                  "left": {
+                    "@call": "sumBy",
+                    "args": {
+                      "items": {
+                        "@path": "/fixed/expenses"
+                      },
+                      "field": "amount"
+                    }
+                  },
+                  "right": {
+                    "@path": "/user/limit"
+                  }
+                }
+              },
+              "whenTrue": "Лимит превышен",
+              "whenFalse": "В пределах лимита"
+            }
+          }
+        }
+      ],
+      "dataModel": {
+        "user": {
+          "limit": 2000
+        },
+        "fixed": {
+          "expenses": [
+            {
+              "id": "room",
+              "amount": 900
+            },
+            {
+              "id": "food",
+              "amount": 700
+            }
+          ]
+        }
+      }
+    }
+  }
+]

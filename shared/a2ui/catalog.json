@@ -1,0 +1,4974 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+  "protocolVersion": "1.0",
+  "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+  "title": "Generative Dynamic UI — полный проектный каталог A2UI 1.0",
+  "description": "Проектный каталог для тестового генератора и проверки схем. Возможности активируются реестром хоста.",
+  "instructions": "Ты генерируешь декларативные сообщения A2UI 1.0 для испытательного UI Generator.\n\nИспользуй только каталог, объявленный хостом для текущего запуска. Этот каталог описывает полный проектный контракт и предназначен для стенда с явно включёнными обработчиками. Хост передаёт действующий список компонентов и функций. Если список пуст, прекрати генерацию поверхности и верни управление приложению.\n\n1. Каждое сообщение содержит строку \"version\":\"1.0\" и один тип сообщения. Для новой поверхности отправь createSurface с surfaceId и catalogId. Добавляй готовые части через updateComponents и данные через updateDataModel. Обновляй только необходимые узлы, сохраняя их идентификаторы.\n2. Компонент имеет id, component и свойства из его схемы. Список компонентов плоский. Корень имеет id \"root\". Для child и других слотов указывай id компонента. Для children используй массив id или шаблон {\"path\":\"/user/items\",\"componentId\":\"item\"} по схеме ChildList. Внутри шаблона применяй относительные привязки полей. Ссылки должны разрешаться в пределах одной поверхности и не образовывать циклов.\n3. Для значения используй литерал подходящего типа, {\"@path\":\"/user/title\"} либо {\"@call\":\"имя\",\"args\":{...}}, если свойство допускает такую форму. Для двусторонней привязки указывай только @path. Хост объявляет разрешённые для изменения пути и формы значений. Храни рабочие данные пользователя в /user, неизменяемые входные данные в /fixed, серверные результаты в /server. Сохраняй устойчивые уникальные id записей и совместимые значения при изменении композиции.\n4. Допускаются только зарегистрированные функции, аргументы и допустимые контексты вызова. Передавай операции записи через action.functionCall и явный пользовательский жест. Для серверных операций используй action.event только с именем и аргументами из отдельного allowlist хоста. Не добавляй произвольные адреса, полномочия, цены или источники. Если внешний поиск недоступен, оставь пользователю локальные инструменты и явно обозначь ограничение. Не запрашивай полного снимка Data Model без разрешения хоста.\n5. Text содержит обычный текст. Для Math используй контролируемый LaTeX, для Markdown безопасное подмножество, Code отображает текст. Не вставляй исполняемый код, HTML, скрипты, произвольную разметку и данные внешних поставщиков, которых не объявил хост. Для медиа используй одобренные ссылки. Для связей формы используй label и при необходимости @checks; @accessibility.hidden относится к доступности, а Conditional — к видимости в интерфейсе.\n6. Соблюдай ограничения разрешённых компонентов. Выбирай простой элемент вместо сложного, если он решает задачу. Если доступного элемента недостаточно, используй композицию разрешённых компонентов или сообщи приложению об ограничении.",
+  "components": {
+    "Text": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Text"
+        },
+        "text": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Обычный текст. Используйте отдельные компоненты Markdown, Code и Math для соответствующих форматов."
+        },
+        "variant": {
+          "type": "string",
+          "description": "A hint for the base text style.",
+          "enum": [
+            "caption",
+            "body"
+          ],
+          "default": "body"
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ],
+      "description": "Текстовое содержимое. Отображается как обычный текст."
+    },
+    "Image": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Image"
+        },
+        "url": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The URL of the image to display."
+        },
+        "description": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Accessibility text for the image."
+        },
+        "fit": {
+          "type": "string",
+          "description": "Specifies how the image should be resized to fit its container. This corresponds to the CSS 'object-fit' property.",
+          "enum": [
+            "contain",
+            "cover",
+            "fill",
+            "none",
+            "scaleDown"
+          ],
+          "default": "fill"
+        },
+        "variant": {
+          "type": "string",
+          "description": "A hint for the image size and style.",
+          "enum": [
+            "icon",
+            "avatar",
+            "smallFeature",
+            "mediumFeature",
+            "largeFeature",
+            "header"
+          ],
+          "default": "mediumFeature"
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "url"
+      ],
+      "description": "Изображение из разрешённого источника с доступным описанием."
+    },
+    "Icon": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Icon"
+        },
+        "name": {
+          "description": "The name of the icon to display.",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "accountCircle",
+                "add",
+                "arrowBack",
+                "arrowForward",
+                "attachFile",
+                "calendarToday",
+                "call",
+                "camera",
+                "check",
+                "close",
+                "delete",
+                "download",
+                "edit",
+                "event",
+                "error",
+                "fastForward",
+                "favorite",
+                "favoriteOff",
+                "folder",
+                "help",
+                "home",
+                "info",
+                "locationOn",
+                "lock",
+                "lockOpen",
+                "mail",
+                "menu",
+                "moreVert",
+                "moreHoriz",
+                "notificationsOff",
+                "notifications",
+                "pause",
+                "payment",
+                "person",
+                "phone",
+                "photo",
+                "play",
+                "print",
+                "refresh",
+                "rewind",
+                "search",
+                "send",
+                "settings",
+                "share",
+                "shoppingCart",
+                "skipNext",
+                "skipPrevious",
+                "star",
+                "starHalf",
+                "starOff",
+                "stop",
+                "upload",
+                "visibility",
+                "visibilityOff",
+                "volumeDown",
+                "volumeMute",
+                "volumeOff",
+                "volumeUp",
+                "warning"
+              ]
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "name"
+      ],
+      "description": "Иконка из разрешённого списка. Хост проверяет выбранный идентификатор."
+    },
+    "Video": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Video"
+        },
+        "url": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The URL of the video to display."
+        },
+        "posterUrl": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The URL of the poster image to display before the video plays."
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "url"
+      ],
+      "description": "Видеопроигрыватель для ресурса, разрешённого хостом."
+    },
+    "AudioPlayer": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "AudioPlayer"
+        },
+        "url": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The URL of the audio to be played."
+        },
+        "description": {
+          "description": "A description of the audio, such as a title or summary.",
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "url"
+      ],
+      "description": "Аудиопроигрыватель для ресурса, разрешённого хостом."
+    },
+    "Row": {
+      "type": "object",
+      "description": "A layout component that arranges its children horizontally. To create a grid layout, nest Columns within this Row.",
+      "properties": {
+        "component": {
+          "const": "Row"
+        },
+        "children": {
+          "description": "Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list. Children cannot be defined inline, they must be referred to by ID.",
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "justify": {
+          "type": "string",
+          "description": "Defines the arrangement of children along the main axis (horizontally). Use 'spaceBetween' to push items to the edges, or 'start'/'end'/'center' to pack them together.",
+          "enum": [
+            "center",
+            "end",
+            "spaceAround",
+            "spaceBetween",
+            "spaceEvenly",
+            "start",
+            "stretch"
+          ],
+          "default": "start"
+        },
+        "align": {
+          "type": "string",
+          "description": "Defines the alignment of children along the cross axis (vertically). This is similar to the CSS 'align-items' property, but uses camelCase values (e.g., 'start').",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "default": "stretch"
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Column": {
+      "type": "object",
+      "description": "A layout component that arranges its children vertically. To create a grid layout, nest Rows within this Column.",
+      "properties": {
+        "component": {
+          "const": "Column"
+        },
+        "children": {
+          "description": "Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list. Children cannot be defined inline, they must be referred to by ID.",
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "justify": {
+          "type": "string",
+          "description": "Defines the arrangement of children along the main axis (vertically). Use 'spaceBetween' to push items to the edges (e.g. header at top, footer at bottom), or 'start'/'end'/'center' to pack them together.",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "spaceBetween",
+            "spaceAround",
+            "spaceEvenly",
+            "stretch"
+          ],
+          "default": "start"
+        },
+        "align": {
+          "type": "string",
+          "description": "Defines the alignment of children along the cross axis (horizontally). This is similar to the CSS 'align-items' property.",
+          "enum": [
+            "center",
+            "end",
+            "start",
+            "stretch"
+          ],
+          "default": "stretch"
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "List": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "List"
+        },
+        "children": {
+          "description": "Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list.",
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "direction": {
+          "type": "string",
+          "description": "The direction in which the list items are laid out.",
+          "enum": [
+            "vertical",
+            "horizontal"
+          ],
+          "default": "vertical"
+        },
+        "align": {
+          "type": "string",
+          "description": "Defines the alignment of children along the cross axis.",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "default": "stretch"
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ],
+      "description": "Отображает упорядоченный список. Поддерживает статические дочерние элементы и повторяемый шаблон данных."
+    },
+    "Card": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Card"
+        },
+        "child": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the single child component to be rendered inside the card. To display multiple elements, you MUST wrap them in a layout component (like Column or Row) and pass that container's ID here. Do NOT pass multiple IDs or a non-existent ID."
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "child"
+      ],
+      "description": "Визуально объединяет содержимое, на которое ссылается child."
+    },
+    "Tabs": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Tabs"
+        },
+        "tabs": {
+          "type": "array",
+          "description": "An array of objects, where each object defines a tab with a title and a child component.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "description": "The tab title.",
+                "$ref": "common_types.json#/$defs/DynamicString"
+              },
+              "child": {
+                "$ref": "common_types.json#/$defs/Child",
+                "description": "The ID of the child component."
+              }
+            },
+            "required": [
+              "title",
+              "child"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "tabs"
+      ],
+      "description": "Переключает панели внутри одной поверхности."
+    },
+    "Modal": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Modal"
+        },
+        "trigger": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the component that opens the modal when interacted with (e.g., a button)."
+        },
+        "content": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the component to be displayed inside the modal."
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "trigger",
+        "content"
+      ],
+      "description": "Открывает содержимое content через компонент trigger."
+    },
+    "Divider": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Divider"
+        },
+        "axis": {
+          "type": "string",
+          "description": "The orientation of the divider.",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "default": "horizontal"
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component"
+      ],
+      "description": "Визуальный разделитель соседних частей поверхности."
+    },
+    "Button": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Button"
+            },
+            "child": {
+              "$ref": "common_types.json#/$defs/Child",
+              "description": "The ID of the child component. Use a 'Text' component for a labeled button. Only use an 'Icon' if the requirements explicitly ask for an icon-only button."
+            },
+            "variant": {
+              "type": "string",
+              "description": "A hint for the button style. If omitted, a default button style is used. 'primary' indicates this is the main a clickable link.",
+              "enum": [
+                "default",
+                "primary",
+                "borderless"
+              ],
+              "default": "default"
+            },
+            "action": {
+              "$ref": "common_types.json#/$defs/Action"
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
+          },
+          "required": [
+            "component",
+            "child",
+            "action"
+          ]
+        }
+      ],
+      "description": "Кнопка, выполняющая одно разрешённое действие по нажатию."
+    },
+    "TextField": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "TextField"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The text label for the input field."
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The value of the text field."
+            },
+            "placeholder": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The placeholder text for the input field."
+            },
+            "variant": {
+              "type": "string",
+              "description": "The type of input field to display.",
+              "enum": [
+                "longText",
+                "number",
+                "shortText",
+                "obscured"
+              ],
+              "default": "shortText"
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
+          },
+          "required": [
+            "component",
+            "label",
+            "value"
+          ]
+        }
+      ],
+      "description": "Поле ввода. Варианты shortText, longText, number, obscured."
+    },
+    "CheckBox": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "CheckBox"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The text to display next to the checkbox."
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean",
+              "description": "The current state of the checkbox (true for checked, false for unchecked)."
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
+          },
+          "required": [
+            "component",
+            "label",
+            "value"
+          ]
+        }
+      ],
+      "description": "Редактирует логическое значение через привязку."
+    },
+    "ChoicePicker": {
+      "type": "object",
+      "description": "A component that allows selecting one or more options from a list.",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "ChoicePicker"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The label for the group of options."
+            },
+            "variant": {
+              "type": "string",
+              "description": "A hint for how the choice picker should be displayed and behave.",
+              "enum": [
+                "multipleSelection",
+                "mutuallyExclusive"
+              ],
+              "default": "mutuallyExclusive"
+            },
+            "options": {
+              "type": "array",
+              "description": "The list of available options to choose from.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "description": "The text to display for this option.",
+                    "$ref": "common_types.json#/$defs/DynamicString"
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "The stable value associated with this option."
+                  }
+                },
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicStringList",
+              "description": "The list of currently selected values. This should be bound to a string array in the data model."
+            },
+            "displayStyle": {
+              "type": "string",
+              "description": "The display style of the component.",
+              "enum": [
+                "checkbox",
+                "chips"
+              ],
+              "default": "checkbox"
+            },
+            "filterable": {
+              "type": "boolean",
+              "description": "If true, displays a search input to filter the options.",
+              "default": false
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
+          },
+          "required": [
+            "component",
+            "options",
+            "value"
+          ]
+        }
+      ]
+    },
+    "Slider": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Slider"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The label for the slider."
+            },
+            "min": {
+              "type": "number",
+              "description": "The minimum value of the slider.",
+              "default": 0
+            },
+            "max": {
+              "type": "number",
+              "description": "The maximum value of the slider."
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicNumber",
+              "description": "The current value of the slider."
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The number of discrete divisions in the slider range. If specified, the slider will snap to discrete values."
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
+          },
+          "required": [
+            "component",
+            "value",
+            "max"
+          ]
+        }
+      ],
+      "description": "Выбирает число в заданном диапазоне."
+    },
+    "DateTimeInput": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "DateTimeInput"
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The selected date and/or time value in ISO 8601 format. If not yet set, initialize with an empty string."
+            },
+            "enableDate": {
+              "type": "boolean",
+              "description": "If true, allows the user to select a date.",
+              "default": false
+            },
+            "enableTime": {
+              "type": "boolean",
+              "description": "If true, allows the user to select a time.",
+              "default": false
+            },
+            "min": {
+              "allOf": [
+                {
+                  "$ref": "common_types.json#/$defs/DynamicString"
+                },
+                {
+                  "if": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "oneOf": [
+                      {
+                        "format": "date"
+                      },
+                      {
+                        "format": "time"
+                      },
+                      {
+                        "format": "date-time"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "description": "The minimum allowed date/time in ISO 8601 format."
+            },
+            "max": {
+              "allOf": [
+                {
+                  "$ref": "common_types.json#/$defs/DynamicString"
+                },
+                {
+                  "if": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "oneOf": [
+                      {
+                        "format": "date"
+                      },
+                      {
+                        "format": "time"
+                      },
+                      {
+                        "format": "date-time"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "description": "The maximum allowed date/time in ISO 8601 format."
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The text label for the input field."
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
+          },
+          "required": [
+            "component",
+            "value"
+          ]
+        }
+      ],
+      "description": "Редактирует дату, время или дату и время в ISO 8601."
+    },
+    "Grid": {
+      "type": "object",
+      "description": "Раскладывает дочерние элементы по адаптивной сетке.",
+      "properties": {
+        "component": {
+          "const": "Grid"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "minColumnWidth": {
+          "type": "integer",
+          "minimum": 80,
+          "maximum": 640
+        },
+        "gap": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "normal",
+            "wide"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "ScrollArea": {
+      "type": "object",
+      "description": "Выделяет прокручиваемую область вокруг одного дочернего элемента.",
+      "properties": {
+        "component": {
+          "const": "ScrollArea"
+        },
+        "child": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "axis": {
+          "type": "string",
+          "enum": [
+            "vertical",
+            "horizontal",
+            "both"
+          ]
+        },
+        "maxHeight": {
+          "type": "integer",
+          "minimum": 120,
+          "maximum": 1200
+        }
+      },
+      "required": [
+        "component",
+        "child"
+      ]
+    },
+    "Accordion": {
+      "type": "object",
+      "description": "Раскрывает секции с отдельным доступным заголовком и содержимым.",
+      "properties": {
+        "component": {
+          "const": "Accordion"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "title": {
+                "$ref": "common_types.json#/$defs/DynamicString"
+              },
+              "child": {
+                "$ref": "common_types.json#/$defs/ComponentId"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "child"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 24
+        },
+        "expandedIds": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива идентификаторов раскрытых секций."
+        },
+        "multiple": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "component",
+        "sections"
+      ]
+    },
+    "SplitPane": {
+      "type": "object",
+      "description": "Две панели с перемещаемым разделителем.",
+      "properties": {
+        "component": {
+          "const": "SplitPane"
+        },
+        "first": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "second": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "orientation": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        "ratio": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка числа от 0 до 1."
+        },
+        "minRatio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "maxRatio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "component",
+        "first",
+        "second"
+      ]
+    },
+    "ResizablePanel": {
+      "type": "object",
+      "description": "Панель с размером, изменяемым пользователем.",
+      "properties": {
+        "component": {
+          "const": "ResizablePanel"
+        },
+        "child": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "axis": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        "size": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка целого размера в пикселях."
+        },
+        "minSize": {
+          "type": "integer",
+          "minimum": 96,
+          "maximum": 1280
+        },
+        "maxSize": {
+          "type": "integer",
+          "minimum": 96,
+          "maximum": 1280
+        }
+      },
+      "required": [
+        "component",
+        "child",
+        "size"
+      ]
+    },
+    "Conditional": {
+      "type": "object",
+      "description": "Показывает один дочерний компонент по логическому условию.",
+      "properties": {
+        "component": {
+          "const": "Conditional"
+        },
+        "condition": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "whenTrue": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "whenFalse": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        }
+      },
+      "required": [
+        "component",
+        "condition",
+        "whenTrue"
+      ]
+    },
+    "Metric": {
+      "type": "object",
+      "description": "Подписанный показатель с необязательной вторичной строкой.",
+      "properties": {
+        "component": {
+          "const": "Metric"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "detail": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "tone": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "Badge": {
+      "type": "object",
+      "description": "Короткая метка статуса или категории.",
+      "properties": {
+        "component": {
+          "const": "Badge"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "tone": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label"
+      ]
+    },
+    "ProgressBar": {
+      "type": "object",
+      "description": "Показывает значение прогресса на отрезке от нуля до max.",
+      "properties": {
+        "component": {
+          "const": "ProgressBar"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "value",
+        "max"
+      ]
+    },
+    "Math": {
+      "type": "object",
+      "description": "Отображает формулу из ограниченного набора команд LaTeX.",
+      "properties": {
+        "component": {
+          "const": "Math"
+        },
+        "latex": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "display": {
+          "type": "string",
+          "enum": [
+            "inline",
+            "block"
+          ]
+        },
+        "fallback": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "latex"
+      ]
+    },
+    "Tooltip": {
+      "type": "object",
+      "description": "Короткое пояснение, доступное при фокусе и наведении.",
+      "properties": {
+        "component": {
+          "const": "Tooltip"
+        },
+        "child": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "text": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "child",
+        "text"
+      ]
+    },
+    "Markdown": {
+      "type": "object",
+      "description": "Отображает безопасное подмножество Markdown как содержимое.",
+      "properties": {
+        "component": {
+          "const": "Markdown"
+        },
+        "text": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "Code": {
+      "type": "object",
+      "description": "Показывает фрагмент кода как текст с подсветкой.",
+      "properties": {
+        "component": {
+          "const": "Code"
+        },
+        "text": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "plain",
+            "json",
+            "javascript",
+            "typescript",
+            "python",
+            "sql",
+            "css",
+            "bash"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "Avatar": {
+      "type": "object",
+      "description": "Представляет участника фотографией или инициалами.",
+      "properties": {
+        "component": {
+          "const": "Avatar"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "url": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "URL или ссылка из доверенного набора ресурсов, проверяемая хостом. Не добавлять придуманные адреса."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label"
+      ]
+    },
+    "NumberInput": {
+      "type": "object",
+      "description": "Редактирует число. Пустое значение хранится как null.",
+      "properties": {
+        "component": {
+          "const": "NumberInput"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка числа или null."
+        },
+        "min": {
+          "$ref": "common_types.json#/$defs/DynamicNumber"
+        },
+        "max": {
+          "$ref": "common_types.json#/$defs/DynamicNumber"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ],
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        }
+      ]
+    },
+    "TextArea": {
+      "type": "object",
+      "description": "Редактирует многострочный текст.",
+      "properties": {
+        "component": {
+          "const": "TextArea"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка строки."
+        },
+        "placeholder": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ],
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        }
+      ]
+    },
+    "RadioGroup": {
+      "type": "object",
+      "description": "Выбирает один вариант из видимого списка.",
+      "properties": {
+        "component": {
+          "const": "RadioGroup"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id выбранного варианта или пустой строки."
+        },
+        "options": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChoiceList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "placeholder": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value",
+        "options"
+      ],
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        }
+      ]
+    },
+    "Select": {
+      "type": "object",
+      "description": "Выбирает один вариант из раскрываемого списка.",
+      "properties": {
+        "component": {
+          "const": "Select"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id выбранного варианта или пустой строки."
+        },
+        "options": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChoiceList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "placeholder": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value",
+        "options"
+      ],
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        }
+      ]
+    },
+    "Switch": {
+      "type": "object",
+      "description": "Переключает логическое значение.",
+      "properties": {
+        "component": {
+          "const": "Switch"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка логического значения."
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ],
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        }
+      ]
+    },
+    "RangeSlider": {
+      "type": "object",
+      "description": "Одним элементом управления редактирует две границы диапазона.",
+      "properties": {
+        "component": {
+          "const": "RangeSlider"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка пары [нижняя граница, верхняя граница]."
+        },
+        "min": {
+          "$ref": "common_types.json#/$defs/DynamicNumber"
+        },
+        "max": {
+          "$ref": "common_types.json#/$defs/DynamicNumber"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value",
+        "max"
+      ],
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        }
+      ]
+    },
+    "SearchInput": {
+      "type": "object",
+      "description": "Редактирует поисковую строку. Может запускать именованное действие по отправке.",
+      "properties": {
+        "component": {
+          "const": "SearchInput"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка строки."
+        },
+        "placeholder": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "submitAction": {
+          "$ref": "common_types.json#/$defs/Action"
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "FileInput": {
+      "type": "object",
+      "description": "Запрашивает выбор локального файла. Клиент хранит идентификатор файла с ограниченной областью доступа.",
+      "properties": {
+        "component": {
+          "const": "FileInput"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива идентификаторов файлов."
+        },
+        "accept": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.*+-]+$"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "maxFiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 104857600
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "ColorPicker": {
+      "type": "object",
+      "description": "Редактирует цвет в формате #RRGGBB.",
+      "properties": {
+        "component": {
+          "const": "ColorPicker"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка строки #RRGGBB."
+        },
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ],
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        }
+      ]
+    },
+    "RichTextEditor": {
+      "type": "object",
+      "description": "Редактирует текст с безопасным базовым форматированием и сохраняет Markdown.",
+      "properties": {
+        "component": {
+          "const": "RichTextEditor"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка строки Markdown."
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50000
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "Table": {
+      "type": "object",
+      "description": "Показывает строки с устойчивыми id. Поддерживает выбор и локальную сортировку.",
+      "properties": {
+        "component": {
+          "const": "Table"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableColumns"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id строки или пустой строки."
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "emptyText": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "rows",
+        "columns"
+      ]
+    },
+    "Timeline": {
+      "type": "object",
+      "description": "Выстраивает события в порядке, переданном в children.",
+      "properties": {
+        "component": {
+          "const": "Timeline"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "orientation": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "EditableDataGrid": {
+      "type": "object",
+      "description": "Редактирует записи в таблице с указанными редактируемыми колонками.",
+      "properties": {
+        "component": {
+          "const": "EditableDataGrid"
+        },
+        "rows": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива записей Record."
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableColumns"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "addAction": {
+          "$ref": "common_types.json#/$defs/Action"
+        },
+        "removeAction": {
+          "$ref": "common_types.json#/$defs/Action"
+        }
+      },
+      "required": [
+        "component",
+        "rows",
+        "columns"
+      ]
+    },
+    "SortableList": {
+      "type": "object",
+      "description": "Отображает записи и позволяет менять их порядок.",
+      "properties": {
+        "component": {
+          "const": "SortableList"
+        },
+        "items": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива записей Record."
+        },
+        "itemTemplate": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "items",
+        "itemTemplate"
+      ]
+    },
+    "Kanban": {
+      "type": "object",
+      "description": "Отображает карточки по колонкам. Перемещение карточки меняет её поле группы.",
+      "properties": {
+        "component": {
+          "const": "Kanban"
+        },
+        "items": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива записей Record."
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChoiceList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "groupField": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "cardTemplate": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        }
+      },
+      "required": [
+        "component",
+        "items",
+        "groups",
+        "groupField",
+        "cardTemplate"
+      ]
+    },
+    "Gallery": {
+      "type": "object",
+      "description": "Показывает плитки с изображениями и подписями.",
+      "properties": {
+        "component": {
+          "const": "Gallery"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "minTileWidth": {
+          "type": "integer",
+          "minimum": 80,
+          "maximum": 640
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Calendar": {
+      "type": "object",
+      "description": "Показывает события по датам и позволяет выбрать день.",
+      "properties": {
+        "component": {
+          "const": "Calendar"
+        },
+        "events": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "date"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 200
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "selectedDate": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка даты YYYY-MM-DD либо пустой строки."
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "month",
+            "week",
+            "agenda"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "events"
+      ]
+    },
+    "Matrix": {
+      "type": "object",
+      "description": "Показывает значения на пересечениях подписанных осей.",
+      "properties": {
+        "component": {
+          "const": "Matrix"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChoiceList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChoiceList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "cells": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "rowId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "columnId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "rowId",
+                  "columnId",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 2500
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "selectedCell": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка объекта {rowId, columnId} или null."
+        }
+      },
+      "required": [
+        "component",
+        "rows",
+        "columns",
+        "cells"
+      ]
+    },
+    "VirtualList": {
+      "type": "object",
+      "description": "Показывает шаблонный список с виртуализацией строк.",
+      "properties": {
+        "component": {
+          "const": "VirtualList"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "itemHeight": {
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 600
+        },
+        "viewportHeight": {
+          "type": "integer",
+          "minimum": 120,
+          "maximum": 1200
+        }
+      },
+      "required": [
+        "component",
+        "children",
+        "itemHeight"
+      ]
+    },
+    "TreeView": {
+      "type": "object",
+      "description": "Показывает иерархию узлов по id и parentId с клавиатурным раскрытием.",
+      "properties": {
+        "component": {
+          "const": "TreeView"
+        },
+        "nodes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "parentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "id",
+                  "parentId",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 500
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id узла или пустой строки."
+        },
+        "expandedIds": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива id раскрытых узлов."
+        }
+      },
+      "required": [
+        "component",
+        "nodes"
+      ]
+    },
+    "BarChart": {
+      "type": "object",
+      "description": "Сравнивает числовые величины по категориям.",
+      "properties": {
+        "component": {
+          "const": "BarChart"
+        },
+        "series": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CategorySeriesList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "xLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "yLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "legend": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "selectedCategory": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка категории или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "series"
+      ]
+    },
+    "LineChart": {
+      "type": "object",
+      "description": "Показывает изменение величин по упорядоченным категориям.",
+      "properties": {
+        "component": {
+          "const": "LineChart"
+        },
+        "series": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CategorySeriesList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "xLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "yLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "legend": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "selectedCategory": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка категории или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "series"
+      ]
+    },
+    "PieChart": {
+      "type": "object",
+      "description": "Показывает доли непересекающихся категорий.",
+      "properties": {
+        "component": {
+          "const": "PieChart"
+        },
+        "slices": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "value": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 30
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "legend": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id сектора или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "slices"
+      ]
+    },
+    "Map": {
+      "type": "object",
+      "description": "Показывает координаты и маршруты на карте с источником тайлов, заданным хостом.",
+      "properties": {
+        "component": {
+          "const": "Map"
+        },
+        "markers": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "position": {
+                    "$ref": "#/$defs/GeoPoint"
+                  }
+                },
+                "required": [
+                  "id",
+                  "position"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 200
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "routes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/GeoPoint"
+                    },
+                    "minItems": 2,
+                    "maxItems": 1000
+                  }
+                },
+                "required": [
+                  "id",
+                  "points"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 20
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "center": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeoPoint"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "zoom": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 22
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id маркера или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "markers"
+      ]
+    },
+    "ScatterPlot": {
+      "type": "object",
+      "description": "Показывает числовые пары (x, y) и группы точек.",
+      "properties": {
+        "component": {
+          "const": "ScatterPlot"
+        },
+        "series": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/XYSeriesList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "xLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "yLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id точки или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "series"
+      ]
+    },
+    "InteractivePlot": {
+      "type": "object",
+      "description": "Координатная плоскость с масштабом и выбором точки по заранее рассчитанным координатам.",
+      "properties": {
+        "component": {
+          "const": "InteractivePlot"
+        },
+        "series": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/XYSeriesList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "xLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "yLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "viewport": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка объекта {xMin, xMax, yMin, yMax}."
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id точки или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "series"
+      ]
+    },
+    "Heatmap": {
+      "type": "object",
+      "description": "Показывает числовую интенсивность в ячейках двух упорядоченных осей.",
+      "properties": {
+        "component": {
+          "const": "Heatmap"
+        },
+        "x": {
+          "$ref": "common_types.json#/$defs/DynamicStringList"
+        },
+        "y": {
+          "$ref": "common_types.json#/$defs/DynamicStringList"
+        },
+        "cells": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 199
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 199
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 2500
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "legend": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        }
+      },
+      "required": [
+        "component",
+        "x",
+        "y",
+        "cells"
+      ]
+    },
+    "SpatialCanvas": {
+      "type": "object",
+      "description": "Показывает и перемещает записи с координатами в ограниченной области.",
+      "properties": {
+        "component": {
+          "const": "SpatialCanvas"
+        },
+        "objects": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива {id, label, x, y}."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 160,
+          "maximum": 4096
+        },
+        "snap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id объекта или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "objects"
+      ]
+    },
+    "NodeGraph": {
+      "type": "object",
+      "description": "Строит граф узлов и рёбер по устойчивым идентификаторам.",
+      "properties": {
+        "component": {
+          "const": "NodeGraph"
+        },
+        "nodes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "position": {
+                    "$ref": "#/$defs/Point"
+                  }
+                },
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 200
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "edges": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "id",
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 500
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "directed": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id узла или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "nodes",
+        "edges"
+      ]
+    },
+    "DrawingCanvas": {
+      "type": "object",
+      "description": "Позволяет рисовать штрихи в ограниченной области.",
+      "properties": {
+        "component": {
+          "const": "DrawingCanvas"
+        },
+        "strokes": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива {id, color, width, points:[{x,y}]}."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 160,
+          "maximum": 4096
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "strokeWidth": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "readOnly": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        }
+      },
+      "required": [
+        "component",
+        "strokes"
+      ]
+    },
+    "ImageAnnotation": {
+      "type": "object",
+      "description": "Накладывает подписанные прямоугольные области на изображение.",
+      "properties": {
+        "component": {
+          "const": "ImageAnnotation"
+        },
+        "url": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "URL или ссылка из доверенного набора ресурсов, проверяемая хостом. Не добавлять придуманные адреса."
+        },
+        "description": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "regions": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка массива Region в нормализованных координатах [0,1]."
+        },
+        "readOnly": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка id области или пустой строки."
+        }
+      },
+      "required": [
+        "component",
+        "url",
+        "regions"
+      ]
+    },
+    "Stepper": {
+      "type": "object",
+      "description": "Показывает шаги и позволяет перейти к разрешённому шагу.",
+      "properties": {
+        "component": {
+          "const": "Stepper"
+        },
+        "steps": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChoiceList"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "activeIndex": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка нулевого индекса."
+        },
+        "linear": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "completed": {
+          "$ref": "common_types.json#/$defs/DynamicStringList"
+        }
+      },
+      "required": [
+        "component",
+        "steps",
+        "activeIndex"
+      ]
+    },
+    "Counter": {
+      "type": "object",
+      "description": "Увеличивает или уменьшает число в заданных пределах.",
+      "properties": {
+        "component": {
+          "const": "Counter"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка числа."
+        },
+        "min": {
+          "$ref": "common_types.json#/$defs/DynamicNumber"
+        },
+        "max": {
+          "$ref": "common_types.json#/$defs/DynamicNumber"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "Pagination": {
+      "type": "object",
+      "description": "Выбирает страницу в диапазоне, начиная с нулевого индекса.",
+      "properties": {
+        "component": {
+          "const": "Pagination"
+        },
+        "page": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка нулевого индекса страницы."
+        },
+        "pageCount": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "page",
+        "pageCount"
+      ]
+    },
+    "Timer": {
+      "type": "object",
+      "description": "Отсчитывает заданную длительность с управлением через интерфейс компонента.",
+      "properties": {
+        "component": {
+          "const": "Timer"
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400000
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка состояния ClockState."
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "onComplete": {
+          "$ref": "common_types.json#/$defs/Action"
+        }
+      },
+      "required": [
+        "component",
+        "durationMs",
+        "state"
+      ]
+    },
+    "Stopwatch": {
+      "type": "object",
+      "description": "Измеряет прошедшее время с паузой и сбросом.",
+      "properties": {
+        "component": {
+          "const": "Stopwatch"
+        },
+        "state": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка состояния ClockState."
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "state"
+      ]
+    },
+    "Flashcard": {
+      "type": "object",
+      "description": "Переключает лицевую и обратную стороны карточки.",
+      "properties": {
+        "component": {
+          "const": "Flashcard"
+        },
+        "front": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "back": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "flipped": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка логического значения."
+        }
+      },
+      "required": [
+        "component",
+        "front",
+        "back"
+      ]
+    },
+    "Carousel": {
+      "type": "object",
+      "description": "Переключает элементы последовательности с указателем текущей позиции.",
+      "properties": {
+        "component": {
+          "const": "Carousel"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "activeIndex": {
+          "$ref": "common_types.json#/$defs/DataBinding",
+          "description": "Двусторонняя привязка нулевого индекса."
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "PlaybackControls": {
+      "type": "object",
+      "description": "Показывает кнопки управления воспроизведением для известного плеера.",
+      "properties": {
+        "component": {
+          "const": "PlaybackControls"
+        },
+        "playing": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean"
+        },
+        "toggleAction": {
+          "$ref": "common_types.json#/$defs/Action"
+        },
+        "previousAction": {
+          "$ref": "common_types.json#/$defs/Action"
+        },
+        "nextAction": {
+          "$ref": "common_types.json#/$defs/Action"
+        }
+      },
+      "required": [
+        "component",
+        "playing",
+        "toggleAction"
+      ]
+    }
+  },
+  "functions": {
+    "required": {
+      "type": "object",
+      "description": "Checks that the value is not null, undefined, or empty.",
+      "returnType": "validationResult",
+      "properties": {
+        "@call": {
+          "const": "required"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "description": "The value to check."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "regex": {
+      "type": "object",
+      "description": "Checks that the value matches a regular expression string.",
+      "returnType": "validationResult",
+      "properties": {
+        "@call": {
+          "const": "regex"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "pattern": {
+              "type": "string",
+              "description": "The regular expression to search for in the value. Uses the A2UI regex dialect: a portable subset of ECMAScript pattern syntax in Unicode mode with no flags. Matching is case-sensitive, '.' excludes line terminators, and '^' and '$' match only at the ends of the value. Backreferences, lookbehind, named groups and '\\ p{...}' are not allowed. Patterns longer than 256 code points or that could backtrack catastrophically are rejected."
+            }
+          },
+          "required": [
+            "value",
+            "pattern"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "length": {
+      "type": "object",
+      "description": "Checks string length constraints.",
+      "returnType": "validationResult",
+      "properties": {
+        "@call": {
+          "const": "length"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "min": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The minimum allowed length."
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The maximum allowed length."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "numeric": {
+      "type": "object",
+      "description": "Checks numeric range constraints.",
+      "returnType": "validationResult",
+      "properties": {
+        "@call": {
+          "const": "numeric"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            },
+            "min": {
+              "type": "number",
+              "description": "The minimum allowed value."
+            },
+            "max": {
+              "type": "number",
+              "description": "The maximum allowed value."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "email": {
+      "type": "object",
+      "description": "Checks that the value is a valid email address.",
+      "returnType": "validationResult",
+      "properties": {
+        "@call": {
+          "const": "email"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "formatString": {
+      "type": "object",
+      "description": "Performs string interpolation of data model values and other functions in the catalog functions list and returns the resulting string. The value string can contain interpolated expressions in the `${expression}` format. Supported expression types include: JSON Pointer paths to the data model (e.g., `${/absolute/path}` or `${relative/path}`), and renderer-side function calls (e.g., `${now()}`). Function arguments must be named (e.g., `${formatDate(value:${/currentDate}, format:'MM-dd')}`). To include a literal `${` sequence, escape it as `\\${`.",
+      "returnType": "string",
+      "properties": {
+        "@call": {
+          "const": "formatString"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "formatNumber": {
+      "type": "object",
+      "description": "Formats a number with the specified grouping and decimal precision.",
+      "returnType": "string",
+      "properties": {
+        "@call": {
+          "const": "formatNumber"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicNumber",
+              "description": "The number to format."
+            },
+            "decimals": {
+              "$ref": "common_types.json#/$defs/DynamicNumber",
+              "description": "Optional. The number of decimal places to show. Defaults to 0 or 2 depending on locale."
+            },
+            "grouping": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean",
+              "description": "Optional. If true, uses locale-specific grouping separators (e.g. '1,000'). If false, returns raw digits (e.g. '1000'). Defaults to true."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "formatCurrency": {
+      "type": "object",
+      "description": "Formats a number as a currency string.",
+      "returnType": "string",
+      "properties": {
+        "@call": {
+          "const": "formatCurrency"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicNumber",
+              "description": "The monetary amount."
+            },
+            "currency": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The ISO 4217 currency code (e.g., 'USD', 'EUR')."
+            },
+            "decimals": {
+              "$ref": "common_types.json#/$defs/DynamicNumber",
+              "description": "Optional. The number of decimal places to show. Defaults to 0 or 2 depending on locale."
+            },
+            "grouping": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean",
+              "description": "Optional. If true, uses locale-specific grouping separators (e.g. '1,000'). If false, returns raw digits (e.g. '1000'). Defaults to true."
+            }
+          },
+          "required": [
+            "currency",
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "formatDate": {
+      "type": "object",
+      "description": "Formats a timestamp into a string using a pattern.",
+      "returnType": "string",
+      "properties": {
+        "@call": {
+          "const": "formatDate"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicValue",
+              "description": "The date to format."
+            },
+            "format": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "A Unicode TR35 date pattern string.\n\n Token Reference:\n- Year: 'yy' (26), 'yyyy' (2026)\n- Month: 'M' (1), 'MM' (01), 'MMM' (Jan), 'MMMM' (January)\n- Day: 'd' (1), 'dd' (01), 'E' (Tue), 'EEEE' (Tuesday)\n- Hour (12h): 'h' (1-12), 'hh' (01-12) - requires 'a' for AM/PM\n- Hour (24h): 'H' (0-23), 'HH' (00-23) - Military Time\n- Minute: 'mm' (00-59)\n- Second: 'ss' (00-59)\n- Period: 'a' (AM/PM)\n\n Examples:\n- 'MMM dd, yyyy' -> 'Jan 16, 2026'\n- 'HH:mm' -> '14:30' (Military)\n- 'h:mm a' -> '2:30 PM'\n- 'EEEE, d MMMM' -> 'Friday, 16 January'"
+            }
+          },
+          "required": [
+            "format",
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "pluralize": {
+      "type": "object",
+      "description": "Returns a localized string based on the Common Locale Data Repository (CLDR) plural category of the count (zero, one, two, few, many, other). Requires an 'other' fallback. For English, just use 'one' and 'other'.",
+      "returnType": "string",
+      "properties": {
+        "@call": {
+          "const": "pluralize"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicNumber",
+              "description": "The numeric value used to determine the plural category."
+            },
+            "zero": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "String for the 'zero' category (e.g., 0 items)."
+            },
+            "one": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "String for the 'one' category (e.g., 1 item)."
+            },
+            "two": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "String for the 'two' category (used in Arabic, Welsh, etc.)."
+            },
+            "few": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "String for the 'few' category (e.g., small groups in Slavic languages)."
+            },
+            "many": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "String for the 'many' category (e.g., large groups in various languages)."
+            },
+            "other": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The default/fallback string (used for general plural cases)."
+            }
+          },
+          "required": [
+            "value",
+            "other"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "openUrl": {
+      "type": "object",
+      "description": "Opens the specified URL in a browser or handler (requires user activation). This function has no return value.",
+      "returnType": "void",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "openUrl"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The URL to open.",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "and": {
+      "type": "object",
+      "description": "Performs a logical AND operation on a list of boolean values.",
+      "returnType": "boolean",
+      "properties": {
+        "@call": {
+          "const": "and"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "description": "The list of boolean values to evaluate.",
+              "items": {
+                "$ref": "common_types.json#/$defs/DynamicBoolean"
+              },
+              "minItems": 2
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "or": {
+      "type": "object",
+      "description": "Performs a logical OR operation on a list of boolean values.",
+      "returnType": "boolean",
+      "properties": {
+        "@call": {
+          "const": "or"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "description": "The list of boolean values to evaluate.",
+              "items": {
+                "$ref": "common_types.json#/$defs/DynamicBoolean"
+              },
+              "minItems": 2
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "not": {
+      "type": "object",
+      "description": "Performs a logical NOT operation on a boolean value.",
+      "returnType": "boolean",
+      "properties": {
+        "@call": {
+          "const": "not"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean",
+              "description": "The boolean value to negate."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "allowedCallers": "rendererOnly"
+    },
+    "sumBy": {
+      "type": "object",
+      "description": "Суммирует числовое поле записей коллекции. Пустая коллекция даёт 0. Некорректное или нечисловое поле завершается ошибкой.",
+      "returnType": "number",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "sumBy"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            }
+          },
+          "required": [
+            "items",
+            "field"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "greaterThan": {
+      "type": "object",
+      "description": "Сравнивает два конечных числа.",
+      "returnType": "boolean",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "greaterThan"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            },
+            "right": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "numberMatches": {
+      "type": "object",
+      "description": "Сравнивает десятичный ответ с эталоном в заданном абсолютном допуске. Пустой и некорректный ответ дают false.",
+      "returnType": "boolean",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "numberMatches"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "answer": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "expected": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            },
+            "tolerance": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "answer",
+            "expected",
+            "tolerance"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "itemField": {
+      "type": "object",
+      "description": "Возвращает поле записи по индексу с нуля. Для отсутствующей записи или поля возвращает fallback.",
+      "returnType": "any",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "itemField"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            },
+            "index": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            },
+            "fallback": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "items",
+            "index",
+            "field",
+            "fallback"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "stepIndex": {
+      "type": "object",
+      "description": "Сдвигает индекс на один шаг в пределах коллекции. Для пустой коллекции оставляет индекс равным 0.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "stepIndex"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+              "maxLength": 256
+            },
+            "items": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            },
+            "delta": {
+              "enum": [
+                -1,
+                1
+              ]
+            }
+          },
+          "required": [
+            "target",
+            "items",
+            "delta"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "setValue": {
+      "type": "object",
+      "description": "Записывает значение в объявленный изменяемый путь с проверкой типа и границ.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "setValue"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+              "maxLength": 256
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "target",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "appendItem": {
+      "type": "object",
+      "description": "Добавляет запись в коллекцию. Хост проверяет схему и назначает уникальный id.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "appendItem"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+              "maxLength": 256
+            },
+            "item": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "target",
+            "item"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "removeItem": {
+      "type": "object",
+      "description": "Удаляет запись по стабильному id. Отсутствующий id не меняет коллекцию.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "removeItem"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+              "maxLength": 256
+            },
+            "id": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "target",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "makeItem": {
+      "type": "object",
+      "description": "Создаёт JSON-запись из непустого заголовка. Пробелы по краям удаляются, максимум 200 символов после обрезки.",
+      "returnType": "object",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "makeItem"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "chooseText": {
+      "type": "object",
+      "description": "Возвращает одну из двух строк по логическому условию.",
+      "returnType": "string",
+      "allowedCallers": "rendererOnly",
+      "properties": {
+        "@call": {
+          "const": "chooseText"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "condition": {
+              "$ref": "common_types.json#/$defs/DynamicBoolean"
+            },
+            "whenTrue": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "whenFalse": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "condition",
+            "whenTrue",
+            "whenFalse"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "equals": {
+      "type": "object",
+      "description": "Сравнивает два скалярных значения без приведения типов.",
+      "returnType": "boolean",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "equals"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "right": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "arithmetic": {
+      "type": "object",
+      "description": "Применяет указанную числовую операцию. Деление на ноль и нечисловой результат дают ошибку.",
+      "returnType": "number",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "arithmetic"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "add",
+                "subtract",
+                "multiply",
+                "divide",
+                "min",
+                "max"
+              ]
+            },
+            "left": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            },
+            "right": {
+              "$ref": "common_types.json#/$defs/DynamicNumber"
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "filterRows": {
+      "type": "object",
+      "description": "Фильтрует записи по равенству либо вхождению строки. Сохраняет порядок.",
+      "returnType": "array",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "filterRows"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "equals",
+                "contains"
+              ]
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "items",
+            "field",
+            "op",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "sortRows": {
+      "type": "object",
+      "description": "Стабильно сортирует записи по однотипному полю.",
+      "returnType": "array",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "sortRows"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            },
+            "order": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          "required": [
+            "items",
+            "field",
+            "order"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "groupRows": {
+      "type": "object",
+      "description": "Группирует записи по текстовому полю и возвращает массив {key, items}.",
+      "returnType": "array",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "groupRows"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            }
+          },
+          "required": [
+            "items",
+            "field"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "countItems": {
+      "type": "object",
+      "description": "Возвращает длину массива.",
+      "returnType": "number",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "countItems"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {},
+                  "minItems": 0,
+                  "maxItems": 200
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "shuffleRows": {
+      "type": "object",
+      "description": "Возвращает новый порядок записей, воспроизводимый по целочисленному seed.",
+      "returnType": "array",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "shuffleRows"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RecordList"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "seed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            }
+          },
+          "required": [
+            "items",
+            "seed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "updateItem": {
+      "type": "object",
+      "description": "Меняет объявленное поле записи по id. Идентификатор записи сохраняется.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "updateItem"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+              "maxLength": 256
+            },
+            "id": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "target",
+            "id",
+            "field",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "moveItem": {
+      "type": "object",
+      "description": "Перемещает запись по id на нулевой индекс в той же коллекции.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "moveItem"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+              "maxLength": 256
+            },
+            "id": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "index": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            }
+          },
+          "required": [
+            "target",
+            "id",
+            "index"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "resetValue": {
+      "type": "object",
+      "description": "Восстанавливает начальное значение объявленного пути из снимка хоста.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "resetValue"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    },
+    "applyAssignments": {
+      "type": "object",
+      "description": "Атомарно применяет до восьми присваиваний. Условия и значения вычисляются по состоянию перед действием.",
+      "returnType": "void",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": true,
+      "properties": {
+        "@call": {
+          "const": "applyAssignments"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "pattern": "^/user(?:/(?:[^~/]|~[01])+)+$",
+                    "maxLength": 256
+                  },
+                  "value": {
+                    "$ref": "common_types.json#/$defs/DynamicValue"
+                  },
+                  "when": {
+                    "$ref": "common_types.json#/$defs/DynamicBoolean"
+                  }
+                },
+                "required": [
+                  "target",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "steps"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
+    }
+  },
+  "$defs": {
+    "Weight": {
+      "type": "number",
+      "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
+    },
+    "Option": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "TableColumn": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "boolean",
+            "date"
+          ]
+        },
+        "editable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "Record": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "propertyNames": {
+        "not": {
+          "pattern": "^@"
+        }
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "CategorySeries": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "category",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "id",
+        "points"
+      ],
+      "additionalProperties": false
+    },
+    "XYSeries": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "id",
+        "points"
+      ],
+      "additionalProperties": false
+    },
+    "Point": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "GeoPoint": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      },
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "additionalProperties": false
+    },
+    "Region": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "ChoiceList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Option"
+      },
+      "minItems": 1,
+      "maxItems": 200
+    },
+    "TableColumns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TableColumn"
+      },
+      "minItems": 1,
+      "maxItems": 24
+    },
+    "RecordList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Record"
+      },
+      "minItems": 0,
+      "maxItems": 200
+    },
+    "CategorySeriesList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CategorySeries"
+      },
+      "minItems": 1,
+      "maxItems": 12
+    },
+    "XYSeriesList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/XYSeries"
+      },
+      "minItems": 1,
+      "maxItems": 12
+    },
+    "ClockState": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "running",
+            "paused",
+            "completed"
+          ]
+        },
+        "elapsedMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400000
+        }
+      },
+      "required": [
+        "status",
+        "elapsedMs"
+      ],
+      "additionalProperties": false
+    },
+    "anyComponent": {
+      "oneOf": [
+        {
+          "$ref": "#/components/Accordion"
+        },
+        {
+          "$ref": "#/components/AudioPlayer"
+        },
+        {
+          "$ref": "#/components/Avatar"
+        },
+        {
+          "$ref": "#/components/Badge"
+        },
+        {
+          "$ref": "#/components/BarChart"
+        },
+        {
+          "$ref": "#/components/Button"
+        },
+        {
+          "$ref": "#/components/Calendar"
+        },
+        {
+          "$ref": "#/components/Card"
+        },
+        {
+          "$ref": "#/components/Carousel"
+        },
+        {
+          "$ref": "#/components/CheckBox"
+        },
+        {
+          "$ref": "#/components/ChoicePicker"
+        },
+        {
+          "$ref": "#/components/Code"
+        },
+        {
+          "$ref": "#/components/ColorPicker"
+        },
+        {
+          "$ref": "#/components/Column"
+        },
+        {
+          "$ref": "#/components/Conditional"
+        },
+        {
+          "$ref": "#/components/Counter"
+        },
+        {
+          "$ref": "#/components/DateTimeInput"
+        },
+        {
+          "$ref": "#/components/Divider"
+        },
+        {
+          "$ref": "#/components/DrawingCanvas"
+        },
+        {
+          "$ref": "#/components/EditableDataGrid"
+        },
+        {
+          "$ref": "#/components/FileInput"
+        },
+        {
+          "$ref": "#/components/Flashcard"
+        },
+        {
+          "$ref": "#/components/Gallery"
+        },
+        {
+          "$ref": "#/components/Grid"
+        },
+        {
+          "$ref": "#/components/Heatmap"
+        },
+        {
+          "$ref": "#/components/Icon"
+        },
+        {
+          "$ref": "#/components/Image"
+        },
+        {
+          "$ref": "#/components/ImageAnnotation"
+        },
+        {
+          "$ref": "#/components/InteractivePlot"
+        },
+        {
+          "$ref": "#/components/Kanban"
+        },
+        {
+          "$ref": "#/components/LineChart"
+        },
+        {
+          "$ref": "#/components/List"
+        },
+        {
+          "$ref": "#/components/Map"
+        },
+        {
+          "$ref": "#/components/Markdown"
+        },
+        {
+          "$ref": "#/components/Math"
+        },
+        {
+          "$ref": "#/components/Matrix"
+        },
+        {
+          "$ref": "#/components/Metric"
+        },
+        {
+          "$ref": "#/components/Modal"
+        },
+        {
+          "$ref": "#/components/NodeGraph"
+        },
+        {
+          "$ref": "#/components/NumberInput"
+        },
+        {
+          "$ref": "#/components/Pagination"
+        },
+        {
+          "$ref": "#/components/PieChart"
+        },
+        {
+          "$ref": "#/components/PlaybackControls"
+        },
+        {
+          "$ref": "#/components/ProgressBar"
+        },
+        {
+          "$ref": "#/components/RadioGroup"
+        },
+        {
+          "$ref": "#/components/RangeSlider"
+        },
+        {
+          "$ref": "#/components/ResizablePanel"
+        },
+        {
+          "$ref": "#/components/RichTextEditor"
+        },
+        {
+          "$ref": "#/components/Row"
+        },
+        {
+          "$ref": "#/components/ScatterPlot"
+        },
+        {
+          "$ref": "#/components/ScrollArea"
+        },
+        {
+          "$ref": "#/components/SearchInput"
+        },
+        {
+          "$ref": "#/components/Select"
+        },
+        {
+          "$ref": "#/components/Slider"
+        },
+        {
+          "$ref": "#/components/SortableList"
+        },
+        {
+          "$ref": "#/components/SpatialCanvas"
+        },
+        {
+          "$ref": "#/components/SplitPane"
+        },
+        {
+          "$ref": "#/components/Stepper"
+        },
+        {
+          "$ref": "#/components/Stopwatch"
+        },
+        {
+          "$ref": "#/components/Switch"
+        },
+        {
+          "$ref": "#/components/Table"
+        },
+        {
+          "$ref": "#/components/Tabs"
+        },
+        {
+          "$ref": "#/components/Text"
+        },
+        {
+          "$ref": "#/components/TextArea"
+        },
+        {
+          "$ref": "#/components/TextField"
+        },
+        {
+          "$ref": "#/components/Timeline"
+        },
+        {
+          "$ref": "#/components/Timer"
+        },
+        {
+          "$ref": "#/components/Tooltip"
+        },
+        {
+          "$ref": "#/components/TreeView"
+        },
+        {
+          "$ref": "#/components/Video"
+        },
+        {
+          "$ref": "#/components/VirtualList"
+        }
+      ]
+    },
+    "anyFunction": {
+      "oneOf": [
+        {
+          "$ref": "#/functions/and"
+        },
+        {
+          "$ref": "#/functions/appendItem"
+        },
+        {
+          "$ref": "#/functions/applyAssignments"
+        },
+        {
+          "$ref": "#/functions/arithmetic"
+        },
+        {
+          "$ref": "#/functions/chooseText"
+        },
+        {
+          "$ref": "#/functions/countItems"
+        },
+        {
+          "$ref": "#/functions/email"
+        },
+        {
+          "$ref": "#/functions/equals"
+        },
+        {
+          "$ref": "#/functions/filterRows"
+        },
+        {
+          "$ref": "#/functions/formatCurrency"
+        },
+        {
+          "$ref": "#/functions/formatDate"
+        },
+        {
+          "$ref": "#/functions/formatNumber"
+        },
+        {
+          "$ref": "#/functions/formatString"
+        },
+        {
+          "$ref": "#/functions/greaterThan"
+        },
+        {
+          "$ref": "#/functions/groupRows"
+        },
+        {
+          "$ref": "#/functions/itemField"
+        },
+        {
+          "$ref": "#/functions/length"
+        },
+        {
+          "$ref": "#/functions/makeItem"
+        },
+        {
+          "$ref": "#/functions/moveItem"
+        },
+        {
+          "$ref": "#/functions/not"
+        },
+        {
+          "$ref": "#/functions/numberMatches"
+        },
+        {
+          "$ref": "#/functions/numeric"
+        },
+        {
+          "$ref": "#/functions/openUrl"
+        },
+        {
+          "$ref": "#/functions/or"
+        },
+        {
+          "$ref": "#/functions/pluralize"
+        },
+        {
+          "$ref": "#/functions/regex"
+        },
+        {
+          "$ref": "#/functions/removeItem"
+        },
+        {
+          "$ref": "#/functions/required"
+        },
+        {
+          "$ref": "#/functions/resetValue"
+        },
+        {
+          "$ref": "#/functions/setValue"
+        },
+        {
+          "$ref": "#/functions/shuffleRows"
+        },
+        {
+          "$ref": "#/functions/sortRows"
+        },
+        {
+          "$ref": "#/functions/stepIndex"
+        },
+        {
+          "$ref": "#/functions/sumBy"
+        },
+        {
+          "$ref": "#/functions/updateItem"
+        }
+      ]
+    }
+  }
+}
