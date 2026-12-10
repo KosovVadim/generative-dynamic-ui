@@ -25,37 +25,106 @@ function Circle({ label, icon, pressed, children, onClick, className = "" }: {
   </button>;
 }
 
-function TabBar({ ids, tabs, active, select, close, add }: {
-  ids: string[]; tabs: Record<string, Tab>; active: string; select: (id: string) => void; close: (id: string) => void; add: () => void;
+function TabBar({ ids, tabs, active, select, close, add, move }: {
+  ids: string[]; tabs: Record<string, Tab>; active: string;
+  select: (id: string) => void; close: (id: string) => void; add: () => string;
+  move: (id: string, index: number) => void;
 }) {
   const track = useRef<HTMLDivElement>(null);
-  const pill = useRef<HTMLSpanElement>(null);
+  const plus = useRef<HTMLButtonElement>(null);
+  const opening = useRef<{ id: string; left: number } | null>(null);
+  const drag = useRef<{ id: string; pointer: number; x: number; started: boolean } | null>(null);
+  const moved = useRef(false);
+  const previous = useRef<Map<string, number>>(new Map());
+  const [dragging, setDragging] = useState<string>();
+
+  function tabElements() {
+    return Array.from(track.current?.querySelectorAll<HTMLElement>("[data-tab-id]") ?? []);
+  }
+
   useLayoutEffect(() => {
     const rail = track.current;
-    const indicator = pill.current;
-    const selected = rail?.querySelector<HTMLElement>("[data-active=true]");
-    if (!rail || !indicator || !selected) return;
-    const measure = () => {
-      const group = selected.offsetParent;
-      if (!(group instanceof HTMLElement)) return;
-      indicator.style.width = `${selected.offsetWidth}px`;
-      indicator.style.transform = `translateX(${selected.offsetLeft + group.offsetLeft}px)`;
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(rail);
-    observer.observe(selected);
-    return () => observer.disconnect();
-  }, [active, ids]);
-  return <div className="tab-track" ref={track}>
-    <span ref={pill} className="active-pill" />
+    if (!rail?.getClientRects().length) {
+      previous.current.clear();
+      opening.current = null;
+      return;
+    }
+    const animate = rail.closest("[data-motion]")?.getAttribute("data-motion") !== "false"
+      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const elements = tabElements();
+    const positions = new Map(elements.map(element => [element.dataset.tabId!, element.offsetLeft]));
+    if (animate) {
+      const timing = { duration: 230, easing: "cubic-bezier(.22, 1, .32, 1)" };
+      for (const element of elements) {
+        const id = element.dataset.tabId!;
+        const before = previous.current.get(id);
+        if (before !== undefined && before !== element.offsetLeft) {
+          for (const animation of element.getAnimations()) animation.cancel();
+          element.animate([{ transform: `translateX(${before - element.offsetLeft}px)` }, { transform: "none" }], timing);
+        }
+      }
+      const entry = opening.current;
+      if (entry && plus.current) {
+        const offset = entry.left - plus.current.offsetLeft;
+        const background = elements.find(element => element.dataset.tabId === entry.id)?.querySelector(".tab-background");
+        if (offset) plus.current.animate([{ translate: `${offset}px` }, { translate: "0" }], timing);
+        background?.animate([{ transform: "scaleX(.12)", opacity: .4 }, { transform: "scaleX(1)", opacity: 1 }], timing);
+      }
+    }
+    opening.current = null;
+    previous.current = positions;
+  }, [ids]);
+
+  function finish() {
+    drag.current = null;
+    setDragging(undefined);
+  }
+
+  return <div className="tab-track" ref={track}
+    onPointerMove={event => {
+      const gesture = drag.current;
+      if (!gesture || gesture.pointer !== event.pointerId) return;
+      if (event.pointerType === "mouse" && !(event.buttons & 1)) return finish();
+      if (!gesture.started) {
+        if (Math.abs(event.clientX - gesture.x) < 6) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        gesture.started = true;
+        moved.current = true;
+        setDragging(gesture.id);
+      }
+      const group = event.currentTarget.querySelector(".tab-items");
+      if (!group) return;
+      const x = event.clientX - group.getBoundingClientRect().left;
+      const index = tabElements().filter(tab => tab.dataset.tabId !== gesture.id && x > tab.offsetLeft + tab.offsetWidth / 2).length;
+      if (ids[index] !== gesture.id) move(gesture.id, index);
+    }}
+    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
+    onClickCapture={event => {
+      if (event.detail && moved.current) {
+        moved.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }}>
     <div className="tab-items" role="tablist" aria-label="Открытые задачи">
-      {ids.map((id, i) => <div key={id} className="tab" data-active={id === active}>
+      {ids.map((id, i) => <div key={id} className="tab" data-tab-id={id} data-active={id === active}
+        data-dragging={dragging === id} data-divider={i < ids.length - 1 && id !== active && ids[i + 1] !== active}>
+        <span className="tab-background" aria-hidden="true" />
         <button id={`tab-${id}`} className="tab-label" role="tab" aria-selected={id === active} aria-controls={`panel-${id}`} tabIndex={id === active ? 0 : -1}
+          onPointerDown={event => {
+            moved.current = false;
+            if (event.button === 0 && event.isPrimary) drag.current = { id, pointer: event.pointerId, x: event.clientX, started: false };
+          }}
           onClick={() => select(id)} onKeyDown={event => {
             if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
               event.preventDefault();
-              const next = ids[(i + (event.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length];
+              const direction = event.key === "ArrowRight" ? 1 : -1;
+              if (event.altKey) {
+                move(id, i + direction);
+                requestAnimationFrame(() => document.getElementById(`tab-${id}`)?.focus());
+                return;
+              }
+              const next = ids[(i + direction + ids.length) % ids.length];
               select(next);
               document.getElementById(`tab-${next}`)?.focus();
             }
@@ -63,10 +132,11 @@ function TabBar({ ids, tabs, active, select, close, add }: {
           {tabs[id].busy && <span className="tab-loading" />}
           <span>{tabs[id].title}</span>
         </button>
-        <button className="tab-close" aria-label={`Закрыть «${tabs[id].title}»`} onClick={() => close(id)}><Icon name="close" /></button>
+        <button className="tab-close" aria-label={`Закрыть «${tabs[id].title}»`} onPointerDown={() => { moved.current = false; }} onClick={() => close(id)}><Icon name="close" /></button>
       </div>)}
     </div>
-    <button className="tab-add" aria-label="Новая вкладка" onClick={add}><Icon name="plus" /></button>
+    <button ref={plus} className="tab-add" aria-label="Новая вкладка" onPointerDown={() => { moved.current = false; }}
+      onClick={event => { opening.current = { left: event.currentTarget.offsetLeft, id: add() }; }}><Icon name="plus" /></button>
   </div>;
 }
 
@@ -176,8 +246,9 @@ export default function Workspace({ demo }: { demo: boolean }) {
   }, [tab.busy, active, motion]);
 
   function create() {
-    app.openNew();
+    const id = app.openNew();
     setOverview(false);
+    return id;
   }
 
   function toggleLeft() {
@@ -188,7 +259,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
   return <main className="workbench" data-focus={focused} data-motion={motion} data-left={left && !focused} data-right={right && !focused}>
     <header className="chrome" inert={focused}>
       <Circle label="История" icon="history" pressed={left} onClick={toggleLeft} />
-      <TabBar ids={open} tabs={tabs} active={active} select={app.select} close={app.close} add={create} />
+      <TabBar ids={open} tabs={tabs} active={active} select={app.select} close={app.close} add={create} move={app.move} />
       <button className="mobile-tabs" onClick={() => setOverview(!overview)} aria-expanded={overview} aria-label="Открытые задачи"><LayoutGrid /><span>{open.length}</span></button>
       <Circle label="Настройки" icon="settings" pressed={right} onClick={() => setRight(!right)} />
     </header>
@@ -236,11 +307,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
       <button className="mobile-tile mobile-add" aria-label="Новая вкладка" onClick={create}><Icon name="plus" /></button>
     </section>}
 
-    <Circle label="Панели" icon="tools" className="tools-toggle" pressed={left && right} onClick={() => {
-      const both = left && right;
-      setLeft(!both); setRight(!both);
-      if (!both) void app.loadHistory();
-    }} />
+    <span className="circle tools-toggle" aria-hidden="true"><Icon name="tools" /></span>
     <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
       onClick={() => setFocused(!focused)} />
 

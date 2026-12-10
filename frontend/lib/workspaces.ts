@@ -71,6 +71,16 @@ export function useWorkspaces(demo: boolean) {
     change(state => ({ ...state, open: state.open.includes(id) ? state.open : [...state.open, id], active: id }));
   }
 
+  function move(id: string, index: number) {
+    const from = ref.current.open.indexOf(id);
+    if (from < 0 || from === index || index < 0 || index >= ref.current.open.length) return;
+    change(state => {
+      const open = state.open.filter(tab => tab !== id);
+      open.splice(index, 0, id);
+      return { ...state, open };
+    });
+  }
+
   function close(id: string) {
     change(state => {
       const at = state.open.indexOf(id);
@@ -271,7 +281,7 @@ export function useWorkspaces(demo: boolean) {
 
   return {
     store, catalog, history: demo ? Object.values(store.tabs).filter(tab => !store.open.includes(tab.id) && tab.submitted) : history,
-    historyError, loadHistory, openNew, select, close, reopen, submit, cancel, edit, action, decide,
+    historyError, loadHistory, openNew, select, close, move, reopen, submit, cancel, edit, action, decide,
     isOpen: (id: string) => store.open.some(local => local === id || remoteIds.get(local) === id),
     setDraft: (id: string, draft: string) => patch(id, { draft }),
     dismissError: (id: string) => patch(id, { error: "" }),
