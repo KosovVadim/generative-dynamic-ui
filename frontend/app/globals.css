@@ -1,4 +1,4 @@
-@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/mulish";
 
 :root {
   color-scheme: light;
@@ -8,11 +8,11 @@
   --paper: #fff;
   --morph: cubic-bezier(.22, 1, .32, 1);
   --duration: 520ms;
-  --shadow: 0 2px 40px rgb(11 13 16 / 3%);
+  --shadow: 0 2px 33px rgb(11 13 16 / 3%);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-body { color: var(--ink); background: var(--canvas); font-family: "Manrope Variable", Arial, sans-serif; }
+body { color: var(--ink); background: var(--canvas); font-family: "Mulish Variable", Arial, sans-serif; }
 button, input, select { font: inherit; }
 button { border: 0; color: inherit; background: none; padding: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #6c7484; outline-offset: 3px; }
@@ -20,7 +20,7 @@ button img { pointer-events: none; }
 [hidden] { display: none !important; }
 
 .workbench {
-  --u: max(.29px, calc(100vw / 3923));
+  --u: calc(max(.29px, 100vw / 3923) * .82);
   --inset: calc(var(--u) * 70);
   --edge-y: calc(var(--u) * 44);
   --panel-top: calc(var(--edge-y) + var(--u) * 160);
@@ -136,7 +136,7 @@ button img { pointer-events: none; }
 .composer-end:hover { background: #e6e6e8; }
 .composer-end:active { transform: scale(.9); }
 .composer-end[aria-pressed=true], .composer-end.send { background: #26282c; color: white; }
-.composer-form input { width: 100%; border: 0; background: transparent; padding: 0; outline: none; color: var(--ink); font-size: max(14px, calc(var(--u) * 40)); }
+.composer-form input { width: 100%; border: 0; background: transparent; padding: 0; outline: none; color: var(--ink); font-size: max(12px, calc(var(--u) * 40)); }
 .composer-form input::placeholder { color: #4d5157; opacity: .42; }
 .voice-error { position: absolute; top: -25px; left: 0; right: 0; text-align: center; font-size: 12px; }
 .cancel-run { position: absolute; z-index: 4; bottom: var(--edge-y); left: 50%; transform: translateX(-50%); width: var(--round); height: var(--round); display: grid; place-items: center; border-radius: 50%; background: white; box-shadow: var(--shadow); color: #6b6d72; }
@@ -207,26 +207,26 @@ button img { pointer-events: none; }
 .mobile-tabs, .mobile-overview { display: none; }
 
 @media (max-width: 670px) {
-  .workbench { --u: .36px; --inset: 14px; --edge-y: 10px; --panel-w: min(74vw, 310px); border-radius: 0; }
+  .workbench { --u: .2952px; --inset: 12px; --edge-y: 9px; --panel-w: min(72vw, 254px); border-radius: 0; }
   .chrome { justify-content: space-between; }
   .tab-track { display: none; }
   .mobile-tabs { display: flex; align-items: center; gap: 8px; height: var(--round); padding-inline: 16px; border-radius: 99px; background: white; box-shadow: var(--shadow); font-size: 13px; }
   .mobile-tabs svg { width: 16px; }
-  .mobile-overview { display: grid; position: absolute; z-index: 6; inset: 68px 14px 80px; grid-template-columns: 1fr 1fr; grid-auto-rows: 105px; align-content: start; gap: 10px; background: var(--canvas); overflow: auto; animation: emerge var(--duration) var(--morph) both; }
+  .mobile-overview { display: grid; position: absolute; z-index: 6; inset: 56px 12px 66px; grid-template-columns: 1fr 1fr; grid-auto-rows: 86px; align-content: start; gap: 10px; background: var(--canvas); overflow: auto; animation: emerge var(--duration) var(--morph) both; }
   .mobile-tile { display: flex; align-items: start; gap: 4px; padding: 12px; background: white; border-radius: 15px; box-shadow: var(--shadow); }
   .mobile-tile[data-active=true] { outline: 1px solid #dddde0; outline-offset: -1px; }
   .mobile-tile button:first-child { flex: 1; text-align: left; overflow-wrap: anywhere; }
   .mobile-tile svg { width: 15px; }
   .mobile-add { justify-content: center; align-items: center; }
   .mobile-add img { width: 23px; }
-  .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 14px; right: 14px; }
-  .side-panel { top: 68px; max-height: 65dvh; }
+  .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 12px; right: 12px; }
+  .side-panel { top: 56px; max-height: 65dvh; }
   .right-panel { z-index: 4; }
-  .composer-anchor { --composer-w: calc(100vw - 120px); --composer-h: 50px; }
-  .composer-anchor[data-first=true] { --composer-w: calc(100vw - 38px); }
+  .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; }
+  .composer-anchor[data-first=true] { --composer-w: min(82vw, calc(100vw - 24px)); }
   .composer-form { gap: 3px; padding: 5px; }
   .composer-form input { font-size: 14px; }
-  .composer-add, .composer-end { width: 39px; height: 39px; }
+  .composer-add, .composer-end { width: 32px; height: 32px; }
   .generated-grid { grid-template-columns: 1fr !important; }
 }
 @media (prefers-reduced-motion: reduce) {
