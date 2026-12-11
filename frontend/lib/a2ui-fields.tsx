@@ -3,7 +3,7 @@
 import { createComponentImplementation } from "@a2ui/react";
 import { CommonSchemas as C } from "@a2ui/web_core/v1_0";
 import { ButtonApi, CardApi, CheckBoxApi, ChoicePickerApi, DateTimeInputApi, SliderApi, TextFieldApi } from "@a2ui/web_core/catalogs/basic/v1";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 
 export function bindingPath(fields: Record<string, unknown>, key: string) {
@@ -21,11 +21,13 @@ function InputGroup({ label, errors, errorsRef, dirty, children }: {
   </label>;
 }
 
-const Card = createComponentImplementation(CardApi, ({ props, buildChild }) =>
-  <section className="ui-panel">{buildChild(props.child)}</section>);
+const Card = createComponentImplementation({
+  ...CardApi, schema: CardApi.schema.extend({ selected: C.DynamicBoolean.optional() }),
+}, ({ props, buildChild }) =>
+  <section className="ui-panel ui-card" data-selected={props.selected || undefined}>{buildChild(props.child)}</section>);
 
 const Button = createComponentImplementation(ButtonApi, ({ props, buildChild }) =>
-  <button type="button" className="ui-button" data-variant={props.variant ?? "default"} disabled={props.isValid === false}
+  <button type="button" className="ui-button ui-action-button" data-variant={props.variant ?? "default"} disabled={props.isValid === false}
     onClick={() => void props.action()}>{buildChild(props.child)}</button>);
 
 const TextField = createComponentImplementation(TextFieldApi, function TextFieldView({ props, context, accessibilityRef, validationErrorsRef }) {
@@ -106,12 +108,18 @@ const Slider = createComponentImplementation(SliderApi, ({ props, context }) => 
 
 const SearchInput = createComponentImplementation({
   name: "SearchInput", schema: z.object({ label: C.DynamicString, value: C.DynamicString, placeholder: C.DynamicString.optional(), maxLength: z.number().optional(), submitAction: C.Action.optional() }),
-}, ({ props, context, accessibilityRef }) => {
+}, function SearchInputView({ props, context, accessibilityRef }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const editable = !!bindingPath(context.componentModel.properties, "value");
   return <form className="generated-field" onSubmit={event => { event.preventDefault(); void props.submitAction?.(); }}>
-    <label className="generated-field"><span>{props.label}</span><input ref={accessibilityRef} type="search" value={props.value ?? ""}
-      placeholder={props.placeholder} readOnly={!editable} maxLength={props.maxLength ?? 150}
-      onChange={event => props.setValue(event.currentTarget.value)} /></label>
+    <label className="ui-field-label" htmlFor={id}>{props.label}</label>
+    <span className="ui-search-control">
+      <input id={id} ref={element => { input.current = element; accessibilityRef?.(element); }} type="search" value={props.value ?? ""} placeholder={props.placeholder} readOnly={!editable}
+        maxLength={props.maxLength ?? 150} onChange={event => props.setValue(event.currentTarget.value)} />
+      {editable && props.value && <button type="button" aria-label="Очистить поиск"
+        onClick={() => { props.setValue(""); input.current?.focus(); }}>×</button>}
+    </span>
     {props.submitAction && <button className="ui-button" type="submit">Найти</button>}
   </form>;
 });

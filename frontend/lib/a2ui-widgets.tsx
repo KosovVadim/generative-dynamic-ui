@@ -105,13 +105,14 @@ const Stepper = createComponentImplementation({
   const current = Math.min(steps.length - 1, Math.max(0, Math.trunc(finite(props.activeIndex))));
   const canEdit = !!bindingPath(context.componentModel.properties, "activeIndex");
   if (!steps.length) return null;
+  const complete = !!props.completed && steps.every(step => props.completed?.includes(str(step.id)));
   return <section className="ui-panel ui-stepper" aria-label="Шаги">
-    <div className="ui-between"><strong>Шаг {current + 1} из {steps.length}</strong></div>
+    <div className="ui-between"><span className="ui-chip" role="status">{complete ? "Готово" : `Шаг ${current + 1} из ${steps.length}`}</span></div>
     <ol>{steps.map((step, index) => {
       const completed = props.completed ? props.completed.includes(str(step.id)) : index < current;
       const disabled = !canEdit || props.linear && index > current + 1;
       return <li key={str(step.id)} data-completed={completed}>
-        <button type="button" disabled={disabled} aria-current={index === current ? "step" : undefined} onClick={() => props.setActiveIndex(index)}>
+        <button type="button" disabled={disabled} aria-current={!complete && index === current ? "step" : undefined} onClick={() => props.setActiveIndex(index)}>
           <span aria-hidden="true">{completed ? "✓" : index + 1}</span><b>{str(step.label)}</b>
         </button>
       </li>;
@@ -193,6 +194,11 @@ const SortableList = createComponentImplementation({
   const path = listPath(context, "items");
   const { all, visible } = boundRecords(props.items);
   const drag = useRef(-1);
+  const [dropTarget, setDropTarget] = useState(-1);
+  function endDrag() {
+    drag.current = -1;
+    setDropTarget(-1);
+  }
   function move(from: number, to: number) {
     if (!path || from < 0 || to < 0 || to >= all.length || from === to) return;
     const updated = [...all];
@@ -204,12 +210,20 @@ const SortableList = createComponentImplementation({
       const child = props.templates[index];
       const previous = visible[position - 1];
       const next = visible[position + 1];
-      return <li key={str(record.id) || index} onDragOver={allowDrop} onDrop={event => {
-        event.preventDefault(); move(drag.current, index); drag.current = -1;
+      return <li key={str(record.id) || index} data-drop-target={dropTarget === index || undefined} onDragOver={event => {
+        if (drag.current < 0) return;
+        allowDrop(event);
+        setDropTarget(index);
+      }} onDrop={event => {
+        if (drag.current < 0) return;
+        event.preventDefault();
+        move(drag.current, index);
+        endDrag();
       }}>
         {path && <span className="ui-grip" draggable onDragStart={event => {
-          drag.current = index; event.dataTransfer.setData("application/x-a2ui-row", "row"); event.dataTransfer.effectAllowed = "move";
-        }} onDragEnd={() => { drag.current = -1; }} aria-hidden="true">⠿</span>}
+          drag.current = index; setDropTarget(index);
+          event.dataTransfer.setData("application/x-a2ui-row", "row"); event.dataTransfer.effectAllowed = "move";
+        }} onDragEnd={endDrag} aria-hidden="true">⠿</span>}
         <div className="ui-sortable-content">{typeof child === "string" ? buildChild(child) : child && buildChild(child.id, child.basePath)}</div>
         {path && <div className="ui-actions">
           <button className="ui-button ui-icon" type="button" aria-label={`Переместить элемент ${position + 1} раньше`} disabled={!previous} onClick={() => move(index, previous.index)}>{props.direction === "horizontal" ? "‹" : "↑"}</button>
