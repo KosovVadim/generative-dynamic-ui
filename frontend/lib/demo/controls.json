@@ -1,0 +1,225 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "controls",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "components": [
+        {
+          "id": "root",
+          "component": "Grid",
+          "minColumnWidth": 300,
+          "children": [
+            "itinerary",
+            "parameters",
+            "intervals"
+          ]
+        },
+        {
+          "id": "itinerary",
+          "component": "Card",
+          "child": "itineraryContent"
+        },
+        {
+          "id": "itineraryContent",
+          "component": "Column",
+          "children": [
+            "itineraryLabel",
+            "tripSearch",
+            "depart",
+            "tripClass",
+            "route"
+          ]
+        },
+        {
+          "id": "itineraryLabel",
+          "component": "Text",
+          "text": "Параметры маршрута"
+        },
+        {
+          "id": "tripSearch",
+          "component": "SearchInput",
+          "label": "Поиск по названию",
+          "value": {
+            "@path": "/user/query"
+          },
+          "placeholder": "Город или аэропорт"
+        },
+        {
+          "id": "depart",
+          "component": "DateTimeInput",
+          "label": "Вылет",
+          "value": {
+            "@path": "/user/departure"
+          },
+          "enableDate": true,
+          "enableTime": true
+        },
+        {
+          "id": "tripClass",
+          "component": "Select",
+          "label": "Класс перелёта",
+          "value": {
+            "@path": "/user/class"
+          },
+          "options": [
+            {
+              "id": "v1",
+              "label": "Эконом"
+            },
+            {
+              "id": "v2",
+              "label": "Бизнес"
+            }
+          ]
+        },
+        {
+          "id": "route",
+          "component": "ChoicePicker",
+          "label": "Гибкость маршрута",
+          "variant": "multipleSelection",
+          "displayStyle": "chips",
+          "value": {
+            "@path": "/user/routes"
+          },
+          "options": [
+            {
+              "value": "direct",
+              "label": "Прямой"
+            },
+            {
+              "value": "single",
+              "label": "1 пересадка"
+            }
+          ]
+        },
+        {
+          "id": "parameters",
+          "component": "Card",
+          "child": "parameterContent"
+        },
+        {
+          "id": "parameterContent",
+          "component": "Column",
+          "children": [
+            "parameterLabel",
+            "passengers",
+            "fare",
+            "bag",
+            "direct"
+          ]
+        },
+        {
+          "id": "parameterLabel",
+          "component": "Text",
+          "text": "Условия перелёта"
+        },
+        {
+          "id": "passengers",
+          "component": "NumberInput",
+          "label": "Пассажиры",
+          "value": {
+            "@path": "/user/passengers"
+          },
+          "min": 1,
+          "max": 9,
+          "step": 1
+        },
+        {
+          "id": "fare",
+          "component": "RadioGroup",
+          "label": "Тариф",
+          "value": {
+            "@path": "/user/fare"
+          },
+          "options": [
+            {
+              "id": "v1",
+              "label": "Стандарт"
+            },
+            {
+              "id": "v2",
+              "label": "Гибкий"
+            }
+          ]
+        },
+        {
+          "id": "bag",
+          "component": "CheckBox",
+          "label": "Включить багаж",
+          "value": {
+            "@path": "/user/bag"
+          }
+        },
+        {
+          "id": "direct",
+          "component": "Switch",
+          "label": "Только прямые рейсы",
+          "value": {
+            "@path": "/user/direct"
+          }
+        },
+        {
+          "id": "intervals",
+          "component": "Card",
+          "child": "intervalContent"
+        },
+        {
+          "id": "intervalContent",
+          "component": "Column",
+          "children": [
+            "intervalLabel",
+            "budgetRange",
+            "seatLimit"
+          ]
+        },
+        {
+          "id": "intervalLabel",
+          "component": "Text",
+          "text": "Бюджет поездки"
+        },
+        {
+          "id": "budgetRange",
+          "component": "RangeSlider",
+          "label": "Диапазон бюджета",
+          "value": {
+            "@path": "/user/range"
+          },
+          "min": 0,
+          "max": 100000,
+          "step": 1000
+        },
+        {
+          "id": "seatLimit",
+          "component": "Slider",
+          "label": "Лимит на билет",
+          "value": {
+            "@path": "/user/limit"
+          },
+          "min": 1000,
+          "max": 100000,
+          "steps": 99
+        }
+      ],
+      "dataModel": {
+        "user": {
+          "query": "",
+          "departure": "2026-12-18T07:40",
+          "class": "v1",
+          "routes": [
+            "direct"
+          ],
+          "passengers": 2,
+          "fare": "v1",
+          "bag": false,
+          "direct": true,
+          "range": [
+            20000,
+            85000
+          ],
+          "limit": 68000
+        }
+      }
+    }
+  }
+]

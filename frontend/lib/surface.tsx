@@ -1,0 +1,79 @@
+"use client";
+
+import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
+import { MessageProcessor, type ActionPayload, type ProcessableMessage } from "@a2ui/web_core";
+import { useEffect, useRef, useState } from "react";
+import { createCatalog, rememberInitial } from "./catalog";
+import { bindingPath } from "./a2ui-fields";
+import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./protocol";
+
+// Saved canvases from the first deployment contain this stable subset ID.
+const previousCatalog = "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1/subset-8fb08245ac9a4fbe";
+const PlainText = ({ markdown }: { markdown: string }) => <>{markdown}</>;
+
+function rendererNode(node: Node): Node {
+  const templateKey = node.component === "Kanban" ? "cardTemplate" : node.component === "SortableList" ? "itemTemplate" : undefined;
+  if (!templateKey) return node;
+  const { [templateKey]: componentId, ...properties } = node;
+  const path = bindingPath(node, "items");
+  // ChildList gives the SDK a separate data context for each template instance.
+  return { ...properties, templates: path && typeof componentId === "string" ? { componentId, path } : [] };
+}
+
+export default function Surface({ canvas, spec, onEdit, onAction, inert = false }: {
+  canvas: Canvas; spec: CatalogSpec; onEdit?: (user: Model) => void; onAction?: (action: ActionPayload) => void; inert?: boolean;
+}) {
+  const snapshot = useRef(canvas);
+  const callbacks = useRef({ onEdit, onAction });
+  callbacks.current = { onEdit, onAction };
+  const [surface, setSurface] = useState<ReturnType<MessageProcessor<ReturnType<typeof createCatalog>["components"] extends ReadonlyMap<string, infer T> ? T : never>["model"]["surfacesMap"]["get"]>>();
+  const [failed, setFailed] = useState(false);
+  const compatible = canvas.catalogId === spec.catalogId || canvas.catalogId === previousCatalog;
+
+  useEffect(() => {
+    const current = snapshot.current;
+    if (current.version !== "1.0" || !compatible) return;
+    const processor = new MessageProcessor([createCatalog({ ...spec, catalogId: current.catalogId })], action => callbacks.current.onAction?.(action));
+    let unsubscribe: (() => void) | undefined;
+    try {
+      processor.processMessages([{
+        version: "1.0",
+        createSurface: { surfaceId: current.surfaceId, catalogId: current.catalogId, components: Object.values(current.components).map(rendererNode), dataModel: structuredClone(current.state) },
+      }] as ProcessableMessage[]);
+      const model = processor.model.surfacesMap.get(current.surfaceId);
+      if (!model) throw new Error("Missing surface");
+      rememberInitial(model.dataModel, current.state);
+      const data = model.dataModel;
+      const nativeSet = data.set.bind(data);
+      data.set = (path, value, preserveNull) => {
+        const segments = keys(path);
+        if (segments[0] !== "user" || !data.hasPath(path)) return data;
+        const previous = data.get(path);
+        if (value !== null && previous !== null && value !== undefined &&
+            (typeof previous !== typeof value || Array.isArray(previous) !== Array.isArray(value))) return data;
+        if (typeof value === "number" && !Number.isFinite(value)) return data;
+        if (JSON.stringify(value)?.length > 160_000) return data;
+        return nativeSet(path, value, preserveNull);
+      };
+      const subscription = data.subscribe<Model>("/user", value => {
+        if (value && typeof value === "object") callbacks.current.onEdit?.(structuredClone(value));
+      });
+      unsubscribe = () => subscription.unsubscribe();
+      setSurface(model);
+    } catch (error) {
+      console.warn("A2UI surface rejected", error);
+      setFailed(true);
+    }
+    return () => {
+      unsubscribe?.();
+      processor.dispose();
+    };
+  }, [spec, compatible]);
+
+  if (canvas.version !== "1.0" || !compatible || failed) {
+    return <p className="workspace-note" role="status">Этот холст использует недоступные компоненты или версию каталога.</p>;
+  }
+  return <div className="generated-surface" inert={inert} aria-busy={!surface}>
+    {surface && <MarkdownComponentContext.Provider value={PlainText}><A2uiSurface surface={surface} /></MarkdownComponentContext.Provider>}
+  </div>;
+}

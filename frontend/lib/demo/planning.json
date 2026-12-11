@@ -1,0 +1,274 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "planning",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "overview",
+            "board",
+            "collections"
+          ]
+        },
+        {
+          "id": "overview",
+          "component": "Grid",
+          "minColumnWidth": 330,
+          "children": [
+            "calendar",
+            "map",
+            "timeline"
+          ]
+        },
+        {
+          "id": "calendar",
+          "component": "Calendar",
+          "events": [
+            {
+              "id": "flight",
+              "label": "Перелёт в Стамбул",
+              "date": "2026-12-18"
+            },
+            {
+              "id": "hotel",
+              "label": "Заселение",
+              "date": "2026-12-19"
+            },
+            {
+              "id": "visit",
+              "label": "Экскурсия",
+              "date": "2026-12-21"
+            }
+          ],
+          "selectedDate": {
+            "@path": "/user/date"
+          }
+        },
+        {
+          "id": "map",
+          "component": "Map",
+          "markers": [
+            {
+              "id": "moscow",
+              "position": {
+                "lat": 55.75,
+                "lon": 37.62
+              },
+              "label": "Москва"
+            },
+            {
+              "id": "istanbul",
+              "position": {
+                "lat": 41.01,
+                "lon": 28.98
+              },
+              "label": "Стамбул"
+            }
+          ],
+          "routes": [
+            {
+              "id": "route",
+              "points": [
+                {
+                  "lat": 55.75,
+                  "lon": 37.62
+                },
+                {
+                  "lat": 41.01,
+                  "lon": 28.98
+                }
+              ]
+            }
+          ],
+          "selectedId": {
+            "@path": "/user/point"
+          }
+        },
+        {
+          "id": "timeline",
+          "component": "Timeline",
+          "children": {
+            "componentId": "timeLabel",
+            "path": "/fixed/events"
+          }
+        },
+        {
+          "id": "timeLabel",
+          "component": "Text",
+          "text": {
+            "@path": "label"
+          }
+        },
+        {
+          "id": "board",
+          "component": "Kanban",
+          "items": {
+            "@path": "/user/cards"
+          },
+          "groups": [
+            {
+              "id": "v1",
+              "label": "План"
+            },
+            {
+              "id": "v2",
+              "label": "В работе"
+            },
+            {
+              "id": "v3",
+              "label": "Готово"
+            }
+          ],
+          "groupField": "status",
+          "cardTemplate": "cardTitle"
+        },
+        {
+          "id": "cardTitle",
+          "component": "Text",
+          "text": {
+            "@path": "title"
+          }
+        },
+        {
+          "id": "collections",
+          "component": "Grid",
+          "minColumnWidth": 330,
+          "children": [
+            "expenses",
+            "checklist"
+          ]
+        },
+        {
+          "id": "expenses",
+          "component": "EditableDataGrid",
+          "rows": {
+            "@path": "/user/expenses"
+          },
+          "columns": [
+            {
+              "key": "title",
+              "label": "Статья",
+              "editable": true
+            },
+            {
+              "key": "amount",
+              "label": "План, ₽",
+              "format": "number",
+              "editable": true
+            }
+          ],
+          "addAction": {
+            "functionCall": {
+              "@call": "appendItem",
+              "args": {
+                "target": "/user/expenses",
+                "item": {
+                  "title": "Новая статья",
+                  "amount": 0
+                }
+              }
+            }
+          },
+          "removeAction": {
+            "functionCall": {
+              "@call": "removeItem",
+              "args": {
+                "target": "/user/expenses",
+                "id": {
+                  "@path": "id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "checklist",
+          "component": "SortableList",
+          "items": {
+            "@path": "/user/checklist"
+          },
+          "itemTemplate": "checkTitle"
+        },
+        {
+          "id": "checkTitle",
+          "component": "Text",
+          "text": {
+            "@path": "title"
+          }
+        }
+      ],
+      "dataModel": {
+        "user": {
+          "date": "2026-12-18",
+          "point": "istanbul",
+          "cards": [
+            {
+              "id": "c1",
+              "title": "Подобрать рейсы",
+              "status": "v1"
+            },
+            {
+              "id": "c2",
+              "title": "Сверить тарифы",
+              "status": "v2"
+            },
+            {
+              "id": "c3",
+              "title": "Задать даты",
+              "status": "v3"
+            }
+          ],
+          "expenses": [
+            {
+              "id": "fly",
+              "title": "Перелёт",
+              "amount": 38000
+            },
+            {
+              "id": "stay",
+              "title": "Жильё",
+              "amount": 30000
+            }
+          ],
+          "checklist": [
+            {
+              "id": "dates",
+              "title": "Выбрать даты"
+            },
+            {
+              "id": "hotel",
+              "title": "Забронировать жильё"
+            },
+            {
+              "id": "docs",
+              "title": "Собрать документы"
+            }
+          ]
+        },
+        "fixed": {
+          "events": [
+            {
+              "id": "flight",
+              "label": "Перелёт в Стамбул",
+              "date": "2026-12-18"
+            },
+            {
+              "id": "hotel",
+              "label": "Заселение",
+              "date": "2026-12-19"
+            },
+            {
+              "id": "visit",
+              "label": "Экскурсия",
+              "date": "2026-12-21"
+            }
+          ]
+        }
+      }
+    }
+  }
+]

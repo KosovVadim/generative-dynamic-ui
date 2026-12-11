@@ -1,0 +1,325 @@
+"use client";
+
+import { ArrowUp, Check, LayoutGrid, StopCircle, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { localRoute } from "../lib/api";
+import { demoCatalogId } from "../lib/demo";
+import { demoCatalog } from "../lib/catalog";
+import { useWorkspaces, type Tab } from "../lib/workspaces";
+
+const Surface = dynamic(() => import("../lib/surface"), { ssr: false });
+const demoSpec = demoCatalog(demoCatalogId);
+
+function Icon({ name }: { name: string }) {
+  // Individual vector icons are extracted from the supplied Figma export.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img alt="" aria-hidden="true" draggable="false" src={`/icons/${name}.svg`} />;
+}
+
+function Circle({ label, icon, pressed, children, onClick, className = "" }: {
+  label: string; icon?: string; pressed?: boolean; children?: ReactNode; onClick: () => void; className?: string;
+}) {
+  return <button type="button" className={`circle ${className}`} aria-label={label} aria-pressed={pressed} onClick={onClick}>
+    {icon ? <Icon name={icon} /> : children}
+  </button>;
+}
+
+function TabBar({ ids, tabs, active, select, close, add, move }: {
+  ids: string[]; tabs: Record<string, Tab>; active: string;
+  select: (id: string) => void; close: (id: string) => void; add: () => string;
+  move: (id: string, index: number) => void;
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const plus = useRef<HTMLButtonElement>(null);
+  const opening = useRef<{ id: string; left: number } | null>(null);
+  const drag = useRef<{ id: string; pointer: number; x: number; started: boolean } | null>(null);
+  const moved = useRef(false);
+  const previous = useRef<Map<string, number>>(new Map());
+  const [dragging, setDragging] = useState<string>();
+
+  function tabElements() {
+    return Array.from(track.current?.querySelectorAll<HTMLElement>("[data-tab-id]") ?? []);
+  }
+
+  useLayoutEffect(() => {
+    const rail = track.current;
+    if (!rail?.getClientRects().length) {
+      previous.current.clear();
+      opening.current = null;
+      return;
+    }
+    const animate = rail.closest("[data-motion]")?.getAttribute("data-motion") !== "false"
+      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const elements = tabElements();
+    const positions = new Map(elements.map(element => [element.dataset.tabId!, element.offsetLeft]));
+    if (animate) {
+      const timing = { duration: 230, easing: "cubic-bezier(.22, 1, .32, 1)" };
+      for (const element of elements) {
+        const id = element.dataset.tabId!;
+        const before = previous.current.get(id);
+        if (before !== undefined && before !== element.offsetLeft) {
+          for (const animation of element.getAnimations()) animation.cancel();
+          element.animate([{ transform: `translateX(${before - element.offsetLeft}px)` }, { transform: "none" }], timing);
+        }
+      }
+      const entry = opening.current;
+      if (entry && plus.current) {
+        const offset = entry.left - plus.current.offsetLeft;
+        const background = elements.find(element => element.dataset.tabId === entry.id)?.querySelector(".tab-background");
+        if (offset) plus.current.animate([{ translate: `${offset}px` }, { translate: "0" }], timing);
+        background?.animate([{ transform: "scaleX(.12)", opacity: .4 }, { transform: "scaleX(1)", opacity: 1 }], timing);
+      }
+    }
+    opening.current = null;
+    previous.current = positions;
+  }, [ids]);
+
+  function finish() {
+    drag.current = null;
+    setDragging(undefined);
+  }
+
+  return <div className="tab-track" ref={track}
+    onPointerMove={event => {
+      const gesture = drag.current;
+      if (!gesture || gesture.pointer !== event.pointerId) return;
+      if (event.pointerType === "mouse" && !(event.buttons & 1)) return finish();
+      if (!gesture.started) {
+        if (Math.abs(event.clientX - gesture.x) < 6) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        gesture.started = true;
+        moved.current = true;
+        setDragging(gesture.id);
+      }
+      const group = event.currentTarget.querySelector(".tab-items");
+      if (!group) return;
+      const x = event.clientX - group.getBoundingClientRect().left;
+      const index = tabElements().filter(tab => tab.dataset.tabId !== gesture.id && x > tab.offsetLeft + tab.offsetWidth / 2).length;
+      if (ids[index] !== gesture.id) move(gesture.id, index);
+    }}
+    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
+    onClickCapture={event => {
+      if (event.detail && moved.current) {
+        moved.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }}>
+    <div className="tab-items" role="tablist" aria-label="Открытые задачи">
+      {ids.map((id, i) => <div key={id} className="tab" data-tab-id={id} data-active={id === active}
+        data-dragging={dragging === id} data-divider={i < ids.length - 1 && id !== active && ids[i + 1] !== active}>
+        <span className="tab-background" aria-hidden="true" />
+        <button id={`tab-${id}`} className="tab-label" role="tab" aria-selected={id === active} aria-controls={`panel-${id}`} tabIndex={id === active ? 0 : -1}
+          onPointerDown={event => {
+            moved.current = false;
+            if (event.button === 0 && event.isPrimary) drag.current = { id, pointer: event.pointerId, x: event.clientX, started: false };
+          }}
+          onClick={() => select(id)} onKeyDown={event => {
+            if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+              event.preventDefault();
+              const direction = event.key === "ArrowRight" ? 1 : -1;
+              if (event.altKey) {
+                move(id, i + direction);
+                requestAnimationFrame(() => document.getElementById(`tab-${id}`)?.focus());
+                return;
+              }
+              const next = ids[(i + direction + ids.length) % ids.length];
+              select(next);
+              document.getElementById(`tab-${next}`)?.focus();
+            }
+          }}>
+          {tabs[id].busy && <span className="tab-loading" />}
+          <span>{tabs[id].title}</span>
+        </button>
+        <button className="tab-close" aria-label={`Закрыть «${tabs[id].title}»`} onPointerDown={() => { moved.current = false; }} onClick={() => close(id)}><Icon name="close" /></button>
+      </div>)}
+    </div>
+    <button ref={plus} className="tab-add" aria-label="Новая вкладка" onPointerDown={() => { moved.current = false; }}
+      onClick={event => { opening.current = { left: event.currentTarget.offsetLeft, id: add() }; }}><Icon name="plus" /></button>
+  </div>;
+}
+
+type Recognition = {
+  lang: string; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null; onerror: (() => void) | null; start(): void; abort(): void;
+};
+function Composer({ first, tab, change, send }: { first: boolean; tab: Tab; change: (value: string) => void; send: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const recognition = useRef<Recognition | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    recognition.current?.abort();
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+  }, []);
+  const shown = first || expanded;
+  const open = (focus = false) => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    setExpanded(true);
+    if (focus) requestAnimationFrame(() => input.current?.focus());
+  };
+
+  function dictate() {
+    if (recording) {
+      recognition.current?.abort();
+      return;
+    }
+    const browser = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+    const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+    if (!Speech) {
+      setVoiceError("Голосовой ввод недоступен в этом браузере.");
+      return;
+    }
+    const mic = new Speech();
+    recognition.current = mic;
+    mic.lang = "ru-RU";
+    mic.onresult = ({ results }) => {
+      change([tab.draft, results[0]?.[0]?.transcript].filter(Boolean).join(" "));
+      input.current?.focus();
+    };
+    mic.onend = () => setRecording(false);
+    mic.onerror = () => { setRecording(false); setVoiceError("Не удалось распознать речь."); };
+    try {
+      mic.start();
+      setVoiceError("");
+      setRecording(true);
+    } catch { setVoiceError("Микрофон недоступен."); }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!tab.draft.trim()) return;
+    setExpanded(false);
+    send();
+  }
+
+  return <div ref={box} className="composer-anchor" data-first={first} data-open={shown}
+    onPointerEnter={event => { if (!first && event.pointerType === "mouse") open(); }}
+    onPointerLeave={() => {
+      if (!first) hideTimer.current = setTimeout(() => {
+        if (!box.current?.contains(document.activeElement) && !recording) setExpanded(false);
+      }, 160);
+    }}
+    onBlur={event => {
+      if (!first && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
+    }}
+    onKeyDown={event => {
+      if (!first && event.key === "Escape") { input.current?.blur(); setExpanded(false); }
+    }}>
+    <div className="composer-morph" />
+    <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown} onClick={() => open(true)} />
+    <form className="composer-form" inert={!shown} onSubmit={submit}>
+      <span className="composer-add" aria-hidden="true"><Icon name="plus" /></span>
+      <input ref={input} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
+        placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
+        onChange={event => change(event.currentTarget.value)} />
+      {tab.draft.trim() && !recording
+        ? <button className="composer-end send" type="submit" aria-label="Отправить"><ArrowUp /></button>
+        : <button className="composer-end" type="button" aria-label={recording ? "Остановить запись" : "Голосовой ввод"}
+            aria-pressed={recording} onClick={dictate}>{recording ? <StopCircle /> : <Icon name="mic" />}</button>}
+    </form>
+    {voiceError && shown && <span className="voice-error" role="status">{voiceError}</span>}
+  </div>;
+}
+
+export default function Workspace({ demo }: { demo: boolean }) {
+  const app = useWorkspaces(demo);
+  const { active, open, tabs } = app.store;
+  const tab = tabs[active];
+  const [focused, setFocused] = useState(false);
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
+  const [overview, setOverview] = useState(false);
+  const [motion, setMotion] = useState(true);
+  const [previewSequence, setPreviewSequence] = useState(0);
+  const spec = demo ? demoSpec : app.catalog;
+  const visibleHistory = app.history.filter(item => !app.isOpen(item.id));
+
+  useEffect(() => {
+    if (!tab.busy || !motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setPreviewSequence(current => (current + 1) % 4), 660);
+    return () => clearInterval(timer);
+  }, [tab.busy, active, motion]);
+
+  function create() {
+    const id = app.openNew();
+    setOverview(false);
+    return id;
+  }
+
+  function toggleLeft() {
+    if (!left) void app.loadHistory();
+    setLeft(!left);
+  }
+
+  return <main className="workbench" data-focus={focused} data-motion={motion} data-left={left && !focused} data-right={right && !focused}>
+    <header className="chrome" inert={focused}>
+      <Circle label="История" icon="history" pressed={left} onClick={toggleLeft} />
+      <TabBar ids={open} tabs={tabs} active={active} select={app.select} close={app.close} add={create} move={app.move} />
+      <button className="mobile-tabs" onClick={() => setOverview(!overview)} aria-expanded={overview} aria-label="Открытые задачи"><LayoutGrid /><span>{open.length}</span></button>
+      <Circle label="Настройки" icon="settings" pressed={right} onClick={() => setRight(!right)} />
+    </header>
+
+    <aside className="side-panel left-panel" aria-label="История" inert={!left || focused}>
+      <h2>История</h2>
+      {app.historyError && <p role="status">{app.historyError}</p>}
+      {visibleHistory.length
+        ? <ul>{visibleHistory.map(item => <li key={item.id}><button onClick={() => void app.reopen(item.id)}>{item.title}</button></li>)}</ul>
+        : <p>Здесь появятся сохранённые задачи.</p>}
+    </aside>
+    <aside className="side-panel right-panel" aria-label="Настройки" inert={!right || focused}>
+      <h2>Настройки</h2>
+      <label className="setting">Анимация<input type="checkbox" checked={motion} onChange={event => setMotion(event.currentTarget.checked)} /></label>
+      {tab.sources?.some(source => localRoute(source.url, "/sources/")) && <><h2>Источники</h2><ul>{tab.sources.map(source => {
+        const path = localRoute(source.url, "/sources/");
+        return path ? <li key={path}><a href={path} target="_blank" rel="noreferrer">{source.title}</a></li> : null;
+      })}</ul></>}
+    </aside>
+
+    <div className="canvas">
+      {Object.values(tabs).filter(item => item.canvas || item.id === active).map(item => (
+        <section key={item.id} id={`panel-${item.id}`} aria-label={item.title} role="tabpanel" hidden={item.id !== active}
+          className="canvas-task" aria-busy={!!item.busy}>
+          {item.canvas && spec && <div className="canvas-content" data-loading={!!item.busy}>
+            <Surface key={item.epoch} canvas={item.canvas} spec={spec} inert={!!item.busy}
+              onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} />
+          </div>}
+          {item.id === active && item.busy && (
+            item.preview && spec
+              ? <div className="canvas-preview" aria-label="Предварительный вид"><Surface key={JSON.stringify(item.preview)} canvas={item.preview} spec={spec} inert /></div>
+              : <div className="loader" data-step={previewSequence} role="status" aria-label="Собираем интерфейс">
+                <i /><i /><i /><i /><i />
+              </div>
+          )}
+        </section>
+      ))}
+    </div>
+
+    {overview && !focused && <section className="mobile-overview" aria-label="Открытые задачи">
+      {open.map(id => <div className="mobile-tile" key={id} data-active={id === active}>
+        <button onClick={() => { app.select(id); setOverview(false); }}>{tabs[id].title}</button>
+        <button aria-label={`Закрыть «${tabs[id].title}»`} onClick={() => app.close(id)}><X /></button>
+      </div>)}
+      <button className="mobile-tile mobile-add" aria-label="Новая вкладка" onClick={create}><Icon name="plus" /></button>
+    </section>}
+
+    <span className="circle tools-toggle" aria-hidden="true"><Icon name="tools" /></span>
+    <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
+      onClick={() => setFocused(!focused)} />
+
+    {tab.busy ? <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>
+      : <Composer key={active} first={!tab.canvas && !tab.submitted && !focused} tab={tab} change={value => app.setDraft(active, value)}
+        send={() => { setPreviewSequence(0); void app.submit(active); }} />}
+
+    {tab.proposal && <div className="confirmation-backdrop"><section className="confirmation" role="dialog" aria-modal="true" aria-label="Подтверждение">
+      <h2>Подтвердить изменение?</h2>
+      <pre>{JSON.stringify(tab.proposal.payload ?? {}, null, 2)}</pre>
+      <div><button onClick={() => void app.decide(active, false)}>Отмена</button><button onClick={() => void app.decide(active, true)}><Check /> Подтвердить</button></div>
+    </section></div>}
+    {tab.error && <div className="error-toast" role="alert">{tab.error}<button aria-label="Закрыть уведомление" onClick={() => app.dismissError(active)}><X /></button></div>}
+  </main>;
+}

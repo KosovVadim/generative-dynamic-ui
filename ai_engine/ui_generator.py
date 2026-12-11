@@ -1,0 +1,63 @@
+"""UI Generator agent runner."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ai_engine.catalog import A2UICatalog
+from ai_engine.context_builder import build_ui_generator_user_message
+from ai_engine.llm_client import BaseLLMClient, LLMOutputParseError
+from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT
+from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
+from ai_engine.token_budget import TokenBudgetManager
+
+
+async def run_ui_generator(
+    request: AgentRequest,
+    analysis: AnalysisResult,
+    catalog: A2UICatalog,
+    sources: list[SourceRef],
+    tool_results: dict[str, Any],
+    llm_client: BaseLLMClient,
+    budget: TokenBudgetManager,
+    validation_feedback: list[str] | None = None,
+) -> dict[str, Any]:
+    """Run UI Generator within remaining token budget and return raw JSON payload."""
+    sys_tokens = budget.estimate_text_tokens(UI_GENERATOR_SYSTEM_PROMPT)
+    max_context = max(800, budget.remaining_input_tokens() - sys_tokens - 100)
+
+    user_msg = build_ui_generator_user_message(
+        request=request,
+        analysis=analysis,
+        catalog=catalog,
+        sources=sources,
+        tool_results=tool_results,
+        max_context_tokens=max_context,
+    )
+    if validation_feedback:
+        user_msg += "\n\nPrevious output failed validation. Fix these errors:\n- " + "\n- ".join(validation_feedback)
+
+    est_in = sys_tokens + budget.estimate_text_tokens(user_msg)
+    max_out = budget.reserve_call(estimated_input=est_in, min_output_reserve=250)
+
+    try:
+        raw, usage = await llm_client.complete_json(
+            role="ui_generator",
+            system_prompt=UI_GENERATOR_SYSTEM_PROMPT,
+            user_prompt=user_msg,
+            max_tokens=max_out,
+        )
+    except LLMOutputParseError as exc:
+        budget.record_call(
+            input_tokens=exc.usage.get("input_tokens", est_in),
+            output_tokens=exc.usage.get("output_tokens", 0),
+            reasoning_tokens=exc.usage.get("reasoning_tokens", 0),
+        )
+        raise
+
+    budget.record_call(
+        input_tokens=usage.get("input_tokens", est_in),
+        output_tokens=usage.get("output_tokens", 0),
+        reasoning_tokens=usage.get("reasoning_tokens", 0),
+    )
+    return raw

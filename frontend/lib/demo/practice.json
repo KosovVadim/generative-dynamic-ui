@@ -1,0 +1,105 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "practice",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "steps",
+            "practiceGrid"
+          ]
+        },
+        {
+          "id": "steps",
+          "component": "Stepper",
+          "steps": [
+            {
+              "id": "v1",
+              "label": "Карточка"
+            },
+            {
+              "id": "v2",
+              "label": "Ответ"
+            },
+            {
+              "id": "v3",
+              "label": "Разбор"
+            }
+          ],
+          "activeIndex": {
+            "@path": "/user/step"
+          },
+          "linear": true
+        },
+        {
+          "id": "practiceGrid",
+          "component": "Grid",
+          "minColumnWidth": 280,
+          "children": [
+            "flash",
+            "flow"
+          ]
+        },
+        {
+          "id": "flash",
+          "component": "Flashcard",
+          "front": "question",
+          "back": "answer",
+          "flipped": {
+            "@path": "/user/flipped"
+          }
+        },
+        {
+          "id": "question",
+          "component": "Text",
+          "text": "Чему равен log₂ 8?"
+        },
+        {
+          "id": "answer",
+          "component": "Text",
+          "text": "3, потому что 2³ = 8."
+        },
+        {
+          "id": "flow",
+          "component": "Column",
+          "children": [
+            "timer",
+            "progress"
+          ]
+        },
+        {
+          "id": "timer",
+          "component": "Timer",
+          "durationMs": 60000,
+          "state": {
+            "@path": "/user/clock"
+          },
+          "label": "Время на задание"
+        },
+        {
+          "id": "progress",
+          "component": "ProgressBar",
+          "value": {
+            "@path": "/user/step"
+          },
+          "max": 2,
+          "label": "Прогресс прохождения"
+        }
+      ],
+      "dataModel": {
+        "user": {
+          "step": 0,
+          "flipped": false,
+          "clock": {
+            "status": "idle",
+            "elapsedMs": 0
+          }
+        }
+      }
+    }
+  }
+]

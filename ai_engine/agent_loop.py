@@ -1,0 +1,224 @@
+"""Bounded asynchronous Agent Loop orchestrating Analyst, MCP RAG, tools, UI Generator, and A2UIValidator."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from collections.abc import Awaitable, Callable
+from typing import Any, AsyncIterator
+from uuid import uuid4
+
+from ai_engine.a2ui_validator import A2UIValidator
+from ai_engine.analyst import run_analyst
+from ai_engine.catalog import A2UICatalog, get_catalog
+from ai_engine.config import AISettings, get_settings
+from ai_engine.llm_client import BaseLLMClient, create_llm_client
+from ai_engine.schemas import AgentEvent, AgentRequest, SourceRef
+from ai_engine.security import scan_prompt_injection
+from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
+from ai_engine.ui_generator import run_ui_generator
+from rag.retriever import LocalVectorRetriever, VectorRetriever
+from tools.registry import run_flight_search
+
+
+def _default_retriever(settings: AISettings) -> LocalVectorRetriever:
+    retriever = LocalVectorRetriever(Path(settings.rag_index_path))
+    if not retriever.chunks and Path(settings.rag_docs_dir).exists():
+        retriever.build_from_dir(
+            Path(settings.rag_docs_dir),
+            chunk_tokens=settings.rag_chunk_tokens,
+            overlap_tokens=settings.rag_chunk_overlap,
+        )
+    return retriever
+
+
+async def run_agent_loop(
+    request: AgentRequest,
+    settings: AISettings | None = None,
+    llm_client: BaseLLMClient | None = None,
+    retriever: VectorRetriever | None = None,
+    catalog: A2UICatalog | None = None,
+    cancel_event: asyncio.Event | None = None,
+    search_docs: Callable[[str, int], Awaitable[list[SourceRef]]] | None = None,
+) -> AsyncIterator[AgentEvent]:
+    """Execute the bounded Agent Loop and stream validated AgentEvent objects."""
+    cfg = settings or get_settings()
+    client = llm_client or create_llm_client(cfg)
+    ui_catalog = catalog or get_catalog()
+    validator = A2UIValidator(ui_catalog)
+    budget = TokenBudgetManager(
+        max_calls=cfg.max_llm_calls,
+        max_input_tokens=cfg.max_input_tokens,
+        max_output_tokens=cfg.max_output_tokens,
+    )
+    trace_id = uuid4().hex[:12]
+
+    def _is_cancelled() -> bool:
+        return cancel_event is not None and cancel_event.is_set()
+
+    # Audit incoming query for prompt injection patterns (without blocking normal queries)
+    injection_flags = scan_prompt_injection(request.query)
+    if injection_flags:
+        yield AgentEvent(
+            trace_id=trace_id,
+            type="status",
+            payload={"stage": "security_audit", "injection_flags": injection_flags},
+        )
+
+    validation_feedback: list[str] | None = None
+    try:
+        async with asyncio.timeout(cfg.request_timeout_seconds):
+            if _is_cancelled():
+                yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled", "message": "Cancelled"})
+                return
+
+            # Step 1: Analyst
+            yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "analyzing"})
+            analysis = await run_analyst(request=request, llm_client=client, budget=budget)
+            yield AgentEvent(trace_id=trace_id, type="analysis", payload=analysis.model_dump())
+
+            if _is_cancelled():
+                yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled", "message": "Cancelled"})
+                return
+
+            # Step 2: Bounded tool calls (RAG via MCP/retriever + optional flights)
+            sources: list[SourceRef] = []
+            tool_results: dict[str, Any] = {}
+            steps_used = 0
+
+            if analysis.rag_queries and steps_used < cfg.max_agent_steps:
+                steps_used += 1
+                yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "retrieving_docs"})
+                query_text = analysis.rag_queries[0]
+                if search_docs is None:
+                    rag_retriever = retriever or _default_retriever(cfg)
+                    sources = rag_retriever.search(query_text, top_k=cfg.rag_top_k)
+                else:
+                    try:
+                        async with asyncio.timeout(cfg.mcp_call_timeout_seconds):
+                            sources = await search_docs(query_text, cfg.rag_top_k)
+                    except Exception:
+                        yield AgentEvent(trace_id=trace_id, type="error", payload={"code":"search_unavailable"})
+                        return
+                yield AgentEvent(
+                    trace_id=trace_id,
+                    type="sources",
+                    payload={"sources": [s.model_dump() for s in sources]},
+                )
+
+            if analysis.needs_flights_tool and steps_used < cfg.max_agent_steps:
+                steps_used += 1
+                yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "calling_flights_tool"})
+                flight_args = dict(analysis.flight_params)
+                flight_args["params_version"] = request.params_version
+                flight_res = await run_flight_search(flight_args, timeout_seconds=cfg.mcp_call_timeout_seconds)
+                tool_results["search_flights"] = flight_res
+                yield AgentEvent(trace_id=trace_id, type="tool_result", payload={"tool": "search_flights", "result": flight_res})
+
+            if _is_cancelled():
+                yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled", "message": "Cancelled"})
+                return
+
+            # Step 3: UI Generator + A2UI Validation (max 1 retry within budget)
+            yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "generating_ui"})
+            final_validation = None
+
+            for attempt in range(2):
+                final_validation = None
+                try:
+                    raw_ui = await run_ui_generator(
+                        request=request,
+                        analysis=analysis,
+                        catalog=ui_catalog,
+                        sources=sources,
+                        tool_results=tool_results,
+                        llm_client=client,
+                        budget=budget,
+                        validation_feedback=validation_feedback,
+                    )
+                except ValueError as exc:
+                    validation_feedback = [str(exc)]
+                    if budget.remaining_calls() <= 0:
+                        final_validation = None
+                        break
+                    continue
+
+                yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "validating_ui", "attempt": attempt + 1})
+                current = request.current_ui_spec or {}
+                starts_with_create = any("createSurface" in msg for msg in raw_ui.get("messages", []) if isinstance(msg, dict))
+                existing = {current["surfaceId"]} if current.get("surfaceId") and not starts_with_create else set()
+                final_validation = validator.validate(raw_ui, grounded_sources=sources, existing_surfaces=existing)
+                if final_validation.valid:
+                    break
+                validation_feedback = final_validation.errors
+                yield AgentEvent(
+                    trace_id=trace_id,
+                    type="status",
+                    payload={"stage": "validation_retry", "attempt": attempt + 1, "errors": validation_feedback},
+                )
+                if budget.remaining_calls() <= 0:
+                    break
+
+            if final_validation is None or not final_validation.valid or final_validation.sanitized_spec is None:
+                err_list = (
+                    final_validation.errors
+                    if final_validation is not None
+                    else (validation_feedback or ["Unknown validation error"])
+                )
+                yield AgentEvent(
+                    trace_id=trace_id,
+                    type="error",
+                    payload={
+                        "code": "validation_failed",
+                        "errors": err_list,
+                    },
+                )
+            else:
+                # Attach flight tool rows as an A2UI 1.0 updateDataModel message when flights were fetched
+                spec = final_validation.sanitized_spec
+                if (
+                    "search_flights" in tool_results
+                    and tool_results["search_flights"].get("status") == "ok"
+                ):
+                    offers = []
+                    for opt in tool_results["search_flights"].get("options", []):
+                        price_str = f"{opt['price']} {opt['currency']}" if opt.get("price") is not None else "тариф уточняется"
+                        offers.append({
+                            **opt,
+                            "title": f"[ДЕМО] {opt['airline']} · {opt['origin']} — {opt['destination']} · {price_str}",
+                        })
+                    messages = spec.get("messages", [])
+                    surface_id = "flights"
+                    for m in messages:
+                        if "createSurface" in m:
+                            surface_id = m["createSurface"].get("surfaceId", "flights")
+                            break
+                    messages.append({
+                        "version": "1.0",
+                        "updateDataModel": {
+                            "surfaceId": surface_id,
+                            "path": "/server/offers",
+                            "value": offers,
+                        },
+                    })
+
+                yield AgentEvent(
+                    trace_id=trace_id,
+                    type="a2ui_spec",
+                    payload={
+                        **spec,
+                        "warnings": final_validation.warnings,
+                    },
+                )
+
+    except BudgetExceededError as exc:
+        err_payload: dict[str, Any] = {"code": "budget_exceeded", "message": str(exc)}
+        if validation_feedback:
+            err_payload["previous_errors"] = validation_feedback
+        yield AgentEvent(trace_id=trace_id, type="error", payload=err_payload)
+    except asyncio.TimeoutError:
+        yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "timeout", "message": "Generation timed out."})
+    except Exception as exc:
+        yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "internal_error", "message": type(exc).__name__})
+    yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
+    yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})

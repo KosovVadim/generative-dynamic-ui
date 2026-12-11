@@ -1,0 +1,90 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "flights",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "dataModel": {
+        "user": {
+          "date": ""
+        },
+        "server": {
+          "offers": []
+        }
+      }
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "flights",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "date",
+            "search",
+            "offers"
+          ]
+        },
+        {
+          "id": "date",
+          "component": "DateTimeInput",
+          "label": "Дата вылета",
+          "enableDate": true,
+          "value": {
+            "@path": "/user/date"
+          }
+        },
+        {
+          "id": "search",
+          "component": "Button",
+          "child": "searchLabel",
+          "action": {
+            "event": {
+              "name": "search_flights",
+              "context": {
+                "date": {
+                  "@path": "/user/date"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "searchLabel",
+          "component": "Text",
+          "text": "Найти варианты"
+        },
+        {
+          "id": "offers",
+          "component": "List",
+          "children": {
+            "path": "/server/offers",
+            "componentId": "offer"
+          }
+        },
+        {
+          "id": "offer",
+          "component": "Text",
+          "text": {
+            "@path": "title"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "version": "1.0",
+    "updateDataModel": {
+      "surfaceId": "flights",
+      "path": "/server/offers",
+      "value": [
+        {
+          "title": "Учебные данные · Москва — Казань"
+        }
+      ]
+    }
+  }
+]
