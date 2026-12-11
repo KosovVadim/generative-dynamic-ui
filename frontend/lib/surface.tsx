@@ -7,8 +7,10 @@ import { createCatalog, rememberInitial } from "./catalog";
 import { bindingPath } from "./a2ui-fields";
 import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./protocol";
 
-// Saved canvases from the first deployment contain this stable subset ID.
-const previousCatalog = "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1/subset-8fb08245ac9a4fbe";
+// These subsets remain renderable after backward-compatible catalog additions.
+const previousCatalogs = new Set(["8fb08245ac9a4fbe", "ee86bc39ac210cde"].map(
+  id => `https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1/subset-${id}`,
+));
 const PlainText = ({ markdown }: { markdown: string }) => <>{markdown}</>;
 
 function rendererNode(node: Node): Node {
@@ -28,7 +30,7 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false 
   callbacks.current = { onEdit, onAction };
   const [surface, setSurface] = useState<ReturnType<MessageProcessor<ReturnType<typeof createCatalog>["components"] extends ReadonlyMap<string, infer T> ? T : never>["model"]["surfacesMap"]["get"]>>();
   const [failed, setFailed] = useState(false);
-  const compatible = canvas.catalogId === spec.catalogId || canvas.catalogId === previousCatalog;
+  const compatible = canvas.catalogId === spec.catalogId || previousCatalogs.has(canvas.catalogId);
 
   useEffect(() => {
     const current = snapshot.current;

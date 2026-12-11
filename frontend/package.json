@@ -3,6 +3,7 @@
     "@a2ui/react": "0.17.0",
     "@a2ui/web_core": "0.17.0",
     "@fontsource-variable/mulish": "5.3.1",
+    "figma-squircle": "1.1.0",
     "leaflet": "1.9.4",
     "lucide-react": "1.89.0",
     "next": "16.2.0",

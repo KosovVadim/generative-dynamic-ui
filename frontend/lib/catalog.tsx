@@ -6,11 +6,11 @@ import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 import { CommonSchemas as C } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CatalogSpec, Model } from "./protocol";
 import { keys } from "./protocol";
-import { fieldComponents } from "./a2ui-fields";
+import { bindingPath, fieldComponents } from "./a2ui-fields";
 import { widgetComponents } from "./a2ui-widgets";
 
 const MapView = dynamic(() => import("./map"), { ssr: false });
@@ -53,16 +53,49 @@ const Badge = createComponentImplementation({
 
 const NumberInput = createComponentImplementation({
   name: "NumberInput", schema: z.object({ label: text, value: number, min: number.optional(), max: number.optional(), step: number.optional(), "@checks": C.Checkable.shape["@checks"] }),
-}, ({ props, accessibilityRef }) => <label className="generated-field">{props.label}<input ref={accessibilityRef} type="number" value={props.value ?? ""} min={props.min} max={props.max} step={props.step ?? "any"} onChange={event => {
-  if (event.currentTarget.validity.valid) props.setValue(event.currentTarget.value === "" ? null : event.currentTarget.valueAsNumber);
-}} /></label>);
+}, function NumberInputView({ props, context, accessibilityRef, validationErrorsRef }) {
+  const inputId = useId();
+  const [dirty, setDirty] = useState(false);
+  const readOnly = !bindingPath(context.componentModel.properties, "value");
+  const invalid = dirty && props.isValid === false;
+  const value = props.value;
+  const step = (props.step ?? 0) > 0 ? props.step! : 1;
+  const increment = (direction: number) => {
+    const next = value == null ? direction > 0 ? props.min ?? step : props.max ?? -step : value + direction * step;
+    if (Number.isFinite(next)) props.setValue(Math.min(props.max ?? Infinity, Math.max(props.min ?? -Infinity, Number(next.toPrecision(15)))));
+  };
+  return <div className="generated-field" data-invalid={invalid}>
+    <label className="ui-field-label" htmlFor={inputId}>{props.label}</label>
+      <div className="ui-number-control">
+        <button type="button" aria-label={`Уменьшить: ${props.label}`} disabled={readOnly || (value != null && props.min != null && value <= props.min)} onClick={() => increment(-1)}>−</button>
+        <input id={inputId} ref={accessibilityRef} type="number" value={value ?? ""} min={props.min} max={props.max}
+          readOnly={readOnly} aria-invalid={invalid || undefined} step={props.step ?? "any"} onBlur={() => setDirty(true)}
+          onChange={event => {
+            const input = event.currentTarget;
+            if (input.validity.valid) props.setValue(input.value === "" ? null : input.valueAsNumber);
+          }} />
+        <button type="button" aria-label={`Увеличить: ${props.label}`} disabled={readOnly || (value != null && props.max != null && value >= props.max)} onClick={() => increment(1)}>+</button>
+      </div>
+    {invalid && !!props.validationErrors?.length && <small ref={validationErrorsRef}>{props.validationErrors.join(". ")}</small>}
+  </div>;
+});
 
 const Select = createComponentImplementation({
   name: "Select", schema: z.object({ label: text, value: text, options: z.union([z.array(z.object({ id: z.string(), label: text })), data]), placeholder: text.optional(), "@checks": C.Checkable.shape["@checks"] }),
-}, ({ props, accessibilityRef }) => <label className="generated-field">{props.label}<select ref={accessibilityRef} value={props.value ?? ""} onChange={event => props.setValue(event.currentTarget.value)}>
-  <option value="">{props.placeholder || "Выберите вариант"}</option>
-  {rows(props.options).map(option => <option key={str(option.id)} value={str(option.id)}>{str(option.label)}</option>)}
-</select></label>);
+}, function SelectView({ props, context, accessibilityRef, validationErrorsRef }) {
+  const [dirty, setDirty] = useState(false);
+  const invalid = dirty && props.isValid === false;
+  return <label className="generated-field ui-select" data-invalid={invalid}>
+    <span>{props.label}</span>
+    <select ref={accessibilityRef} value={props.value ?? ""} data-placeholder={!props.value}
+      disabled={!bindingPath(context.componentModel.properties, "value")} aria-invalid={invalid || undefined}
+      onBlur={() => setDirty(true)} onChange={event => props.setValue(event.currentTarget.value)}>
+      <option value="">{props.placeholder || "Выберите вариант"}</option>
+      {rows(props.options).map(option => <option key={str(option.id)} value={str(option.id)}>{str(option.label)}</option>)}
+    </select>
+    {invalid && !!props.validationErrors?.length && <small ref={validationErrorsRef}>{props.validationErrors.join(". ")}</small>}
+  </label>;
+});
 
 const Table = createComponentImplementation({
   name: "Table", schema: z.object({ rows: data, columns: data, selectedId: text.optional(), sortable: z.boolean().optional(), emptyText: text.optional() }),
@@ -104,12 +137,20 @@ function Chart({ series, line, xLabel, yLabel, legend, select }: { series?: unkn
     points.set(name, row);
   }));
   const items = [...points.values()];
-  const axes = <><CartesianGrid vertical={false} stroke="#ededee" /><XAxis dataKey="category" label={xLabel} tick={{ fontSize: 11 }} /><YAxis label={yLabel} tick={{ fontSize: 11 }} /><Tooltip /></>;
+  const formatTick = new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 });
+  const axes = <>
+    <CartesianGrid vertical={false} stroke="var(--a2ui-line)" />
+    <XAxis dataKey="category" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} tickMargin={8} minTickGap={12} />
+    <YAxis width="auto" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} tickMargin={8} tickFormatter={value => formatTick.format(value)} />
+    <Tooltip />
+  </>;
   const choose = (event: { activeLabel?: unknown }) => { if (typeof event.activeLabel === "string") select?.(event.activeLabel); };
-  return <div className="generated-chart"><ResponsiveContainer width="100%" height={225}>
+  return <div className="generated-chart"><ResponsiveContainer width="100%" height={200}>
     {line ? <LineChart data={items} onClick={choose}>{axes}{sets.map((set, i) => <Line key={i} name={str(set.label || set.id)} dataKey={`series${i}`} stroke={palette[i % palette.length]} strokeWidth={2} dot={{ r: 3 }} />)}</LineChart>
       : <BarChart data={items} onClick={choose}>{axes}{sets.map((set, i) => <Bar key={i} name={str(set.label || set.id)} dataKey={`series${i}`} fill={palette[i % palette.length]} radius={[5, 5, 0, 0]} />)}</BarChart>}
-  </ResponsiveContainer>{legend && <div className="chart-legend">{sets.map((set, i) => <span key={i}><i style={{ background: palette[i % palette.length] }} />{str(set.label || set.id)}</span>)}</div>}</div>;
+  </ResponsiveContainer>
+  {(xLabel || yLabel) && <div className="chart-caption">{[xLabel, yLabel].filter(Boolean).join(" · ")}</div>}
+  {legend && <div className="chart-legend">{sets.map((set, i) => <span key={i}><i style={{ background: palette[i % palette.length] }} />{str(set.label || set.id)}</span>)}</div>}</div>;
 }
 const Bars = createComponentImplementation({ name: "BarChart", schema: chartSchema }, ({ props }) => <Chart {...props} select={props.setSelectedCategory} line={false} />);
 const Lines = createComponentImplementation({ name: "LineChart", schema: chartSchema }, ({ props }) => <Chart {...props} select={props.setSelectedCategory} line />);
@@ -117,9 +158,10 @@ const PieView = createComponentImplementation({
   name: "PieChart", schema: z.object({ slices: data, legend: flag.optional(), selectedId: text.optional() }),
 }, ({ props }) => {
   const slices = rows(props.slices).slice(0, 30).map(row => ({ id: str(row.id), label: str(row.label), value: Math.max(0, displayNumber(row.value)) }));
-  return <div className="generated-chart"><ResponsiveContainer width="100%" height={215}><PieChart><Tooltip /><Pie data={slices} nameKey="label" dataKey="value" innerRadius="50%" outerRadius="80%" onClick={slice => props.setSelectedId?.(slice?.payload.id)}>
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  return <div className="generated-chart generated-pie" data-legend={!!props.legend}><ResponsiveContainer width="100%" height={176}><PieChart><Tooltip /><Pie data={slices} nameKey="label" dataKey="value" innerRadius="57%" outerRadius="83%" onClick={slice => props.setSelectedId?.(slice?.payload.id)}>
     {slices.map((slice, index) => <Cell key={slice.id} fill={palette[index % palette.length]} />)}
-  </Pie></PieChart></ResponsiveContainer>{props.legend && <div className="chart-legend">{slices.map((slice, i) => <span key={slice.id}><i style={{ background: palette[i % palette.length] }} />{slice.label}</span>)}</div>}</div>;
+  </Pie></PieChart></ResponsiveContainer>{props.legend && <div className="chart-legend">{slices.map((slice, i) => <span key={slice.id}><i style={{ background: palette[i % palette.length] }} />{slice.label}{total > 0 && ` · ${Math.round(slice.value / total * 100)}%`}</span>)}</div>}</div>;
 });
 const Routes = createComponentImplementation({
   name: "Map", schema: z.object({ markers: data, routes: data.optional(), center: data.optional(), zoom: number.optional(), selectedId: text.optional() }),

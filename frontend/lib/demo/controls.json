@@ -96,7 +96,10 @@
         {
           "id": "parameters",
           "component": "Card",
-          "child": "parameterContent"
+          "child": "parameterContent",
+          "selected": {
+            "@path": "/user/direct"
+          }
         },
         {
           "id": "parameterContent",
