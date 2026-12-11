@@ -253,37 +253,39 @@ button img { pointer-events: none; }
 .cancel-run { position: absolute; z-index: 4; bottom: var(--edge-y); left: 50%; transform: translateX(-50%); width: var(--round); height: var(--round); display: grid; place-items: center; border-radius: 50%; background: white; box-shadow: var(--shadow); color: #6b6d72; }
 .cancel-run svg { width: 56%; height: 56%; }
 
+.composer-anchor[data-generating=true] .composer-morph {
+  background: var(--paper); opacity: 0;
+  transition: width var(--duration) var(--morph), height var(--duration) var(--morph),
+    transform var(--duration) var(--morph), opacity 240ms 220ms;
+}
+.generation-glow {
+  position: absolute; inset: 0; z-index: 10; pointer-events: none;
+  border-radius: inherit; opacity: 0;
+  box-shadow: inset 0 0 18px rgb(78 186 121 / 32%), inset 0 0 52px rgb(103 205 145 / 17%);
+}
 .loader {
-  position: absolute;
-  inset: calc(10% + var(--canvas-lead)) max(8%, calc((100% - 880px) / 2)) calc(10% + var(--canvas-trail));
-  pointer-events: none;
+  position: absolute; top: calc(clamp(40px, 7dvh, 64px) + 4px); left: 50%;
+  width: min(calc(100% - 8px), 992px); height: min(49%, 340px);
+  transform: translateX(-50%); pointer-events: none;
 }
 .loader i {
   position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h);
-  border-radius: clamp(14px, 2vw, 29px); background: white; box-shadow: var(--shadow);
-  transition: left var(--duration) var(--morph), top var(--duration) var(--morph), width var(--duration) var(--morph), height var(--duration) var(--morph);
-  animation: emerge .6s var(--morph) both;
+  border-radius: clamp(14px, 2vw, 24px); background: white; box-shadow: var(--shadow);
+  animation: assemble 950ms cubic-bezier(.22, 1, .36, 1) both;
 }
-.loader i:nth-child(1) { --x:0%; --y:0%; --w:66%; --h:24%; }
-.loader i:nth-child(2) { --x:69%; --y:0%; --w:31%; --h:24%; }
-.loader i:nth-child(3) { --x:0%; --y:29%; --w:66%; --h:47%; }
-.loader i:nth-child(4) { --x:69%; --y:29%; --w:31%; --h:47%; }
-.loader i:nth-child(5) { --x:0%; --y:81%; --w:100%; --h:19%; }
-.loader[data-step="1"] i:nth-child(1) { --w:100%; --h:17%; }
-.loader[data-step="1"] i:nth-child(2) { --x:68%; --y:22%; --w:32%; --h:78%; }
-.loader[data-step="1"] i:nth-child(3) { --y:22%; --w:32%; --h:37%; }
-.loader[data-step="1"] i:nth-child(4) { --x:35%; --y:22%; --w:30%; --h:37%; }
-.loader[data-step="1"] i:nth-child(5) { --y:64%; --w:65%; --h:36%; }
-.loader[data-step="2"] i:nth-child(1) { --w:32%; --h:35%; }
-.loader[data-step="2"] i:nth-child(2) { --x:35%; --w:30%; --h:35%; }
-.loader[data-step="2"] i:nth-child(3) { --x:68%; --y:0%; --w:32%; --h:35%; }
-.loader[data-step="2"] i:nth-child(4) { --x:0%; --y:40%; --w:65%; --h:60%; }
-.loader[data-step="2"] i:nth-child(5) { --x:68%; --y:40%; --w:32%; --h:60%; }
-.loader[data-step="3"] i:nth-child(1) { --w:32%; --h:100%; }
-.loader[data-step="3"] i:nth-child(2) { --x:35%; --w:65%; --h:20%; }
-.loader[data-step="3"] i:nth-child(3) { --x:35%; --y:25%; --w:65%; --h:32%; }
-.loader[data-step="3"] i:nth-child(4) { --x:35%; --y:62%; --w:32%; --h:38%; }
-.loader[data-step="3"] i:nth-child(5) { --x:70%; --y:62%; --w:30%; --h:38%; }
+@keyframes assemble {
+  0% { left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.98); box-shadow: none; }
+  18% { left: 0; top: 0; width: 100%; height: 100%; opacity: 1; transform: none; box-shadow: none; }
+  60% { left: var(--split-x); top: 0; width: var(--split-w); height: 100%; box-shadow: none; }
+  100% { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
+}
+.loader i:nth-child(-n+2) { --split-x: 0%; --split-w: 61%; }
+.loader i:nth-child(n+3) { --split-x: 63%; --split-w: 37%; }
+.loader i:nth-child(1) { --x: 0%; --y: 0%; --w: 61%; --h: 67%; }
+.loader i:nth-child(2) { --x: 0%; --y: 71%; --w: 61%; --h: 29%; }
+.loader i:nth-child(3) { --x: 63%; --y: 0%; --w: 37%; --h: 31%; }
+.loader i:nth-child(4) { --x: 63%; --y: 35%; --w: 37%; --h: 31%; }
+.loader i:nth-child(5) { --x: 63%; --y: 70%; --w: 37%; --h: 30%; }
 
 .generated-surface { --a2ui-color-surface: white; --a2ui-font-family: inherit; --a2ui-color-primary: #424a56; }
 .generated-grid { display: grid; align-items: start; }
@@ -341,6 +343,7 @@ button img { pointer-events: none; }
   .mobile-add img { width: 23px; }
   .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 12px; right: 12px; }
   .workbench:not([data-focus=true]) .canvas-scroll { padding-block-start: 34px; }
+  .loader { top: 38px; }
   .side-panel { top: 56px; max-height: 65dvh; }
   .right-panel { z-index: 4; }
   .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; --composer-start: 5px; }
