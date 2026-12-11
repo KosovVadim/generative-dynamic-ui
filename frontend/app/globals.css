@@ -123,9 +123,10 @@ button img { pointer-events: none; }
 .canvas-scroll {
   position: absolute; inset: 0;
   display: flex; flex-direction: column; overflow: auto;
-  padding-block: var(--canvas-lead) var(--canvas-trail);
+  padding-block: clamp(40px, 7dvh, 64px) var(--canvas-trail);
   scrollbar-color: #dbdce0 transparent; scrollbar-width: thin;
 }
+.workbench[data-focus=true] .canvas-scroll { padding-block-start: var(--canvas-lead); }
 .canvas-content { flex: 0 0 auto; width: min(100%, 1000px); margin: 0 auto; padding: 4px; animation: emerge var(--duration) var(--morph) both; }
 .canvas-content[data-loading=true] { opacity: .24; filter: blur(1px); }
 .canvas-preview { pointer-events: none; }
@@ -339,6 +340,7 @@ button img { pointer-events: none; }
   .mobile-add { justify-content: center; align-items: center; }
   .mobile-add img { width: 23px; }
   .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 12px; right: 12px; }
+  .workbench:not([data-focus=true]) .canvas-scroll { padding-block-start: 34px; }
   .side-panel { top: 56px; max-height: 65dvh; }
   .right-panel { z-index: 4; }
   .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; --composer-start: 5px; }
