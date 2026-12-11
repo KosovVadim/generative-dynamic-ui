@@ -141,7 +141,7 @@ class A2UICatalog:
         ordered = {k: v for k, v in props.items() if k not in {"id", "component"}}
         return ordered, required
 
-    def to_compact_prompt_spec(self) -> str:
+    def to_compact_prompt_spec(self, component_names: set[str] | None = None) -> str:
         """Return a token-efficient summary of the A2UI 1.0 subset catalog with enums and shapes."""
         lines = [
             f"A2UI 1.0 Catalog ID: {self.catalog_id}",
@@ -149,6 +149,8 @@ class A2UICatalog:
             "Components (flat list with 'id', 'component'; * = required):",
         ]
         for name, schema in sorted(self.components.items()):
+            if component_names is not None and name not in component_names:
+                continue
             props, required = self._extract_props_and_required(schema)
             formatted: list[str] = []
             for p, pmeta in list(props.items())[:12]:

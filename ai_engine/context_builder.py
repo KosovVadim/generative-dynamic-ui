@@ -3,12 +3,34 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from ai_engine.catalog import A2UICatalog
 from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
 from ai_engine.security import wrap_untrusted
 from rag.chunker import count_tokens
+
+
+# Only the prompt view is narrowed; validation still uses the normal MVP catalog.
+_BASE = {"Column", "Row", "Text", "Button", "Conditional", "Badge"}
+_DOMAIN_COMPONENTS = (
+    ({"travel", "trip", "itinerary", "route"}, {"List", "Table", "Timeline", "NumberInput", "DateTimeInput", "SortableList", "EditableDataGrid", "Select", "Map"}),
+    ({"flights", "flight"}, {"List", "Table", "Select", "CheckBox", "DateTimeInput", "RangeSlider", "NumberInput"}),
+    ({"workload", "assignment", "team", "kanban"}, {"Kanban", "List", "SortableList", "Select", "Table", "EditableDataGrid", "ProgressBar"}),
+    ({"practice", "education", "quiz", "learning", "math", "exercise"}, {"NumberInput", "TextField", "ChoicePicker", "Stepper", "Flashcard", "ProgressBar", "Timer"}),
+    ({"comparison", "compare", "diff"}, {"Table", "List", "Card", "Select", "SearchInput", "SortableList", "BarChart"}),
+)
+
+
+def _prompt_components(domain: str, editing: bool) -> set[str] | None:
+    if editing:
+        return None
+    labels = set(re.findall(r"[a-z]+", domain.casefold()))
+    matches = [components for keys, components in _DOMAIN_COMPONENTS if labels & keys]
+    if not matches:
+        return None
+    return _BASE.union(*matches)
 
 
 def build_analyst_user_message(request: AgentRequest) -> str:
@@ -38,8 +60,13 @@ def build_ui_generator_user_message(
     max_context_tokens: int,
 ) -> str:
     """Assemble UI Generator context within remaining token budget."""
+    components = _prompt_components(analysis.domain, request.current_ui_spec is not None)
+    catalog_text = (
+        catalog.to_compact_prompt_spec()
+        if components is None else catalog.to_compact_prompt_spec(component_names=components)
+    )
     sections: list[str] = [
-        catalog.to_compact_prompt_spec(),
+        catalog_text,
         "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False),
         "Original user request:\n" + wrap_untrusted("user_query", request.query),
     ]
