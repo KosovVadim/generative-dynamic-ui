@@ -253,7 +253,7 @@ function GenerationFeedback({ busy, ready, motion, canvas }: {
     const glow = edge.current?.animate(
       [
         { opacity: 0, easing: "ease-out" },
-        { opacity: 1, offset: .29, easing: "cubic-bezier(.42, 0, .3, 1)" },
+        { opacity: 1, offset: .32, easing: "ease-in-out" },
         { opacity: 0 },
       ],
       { duration: 760 },
