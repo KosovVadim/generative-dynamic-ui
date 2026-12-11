@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+cd /opt/dgi
+exec 9>.deploy.lock
+flock -n 9 || exit 1
+IFS= read -r revision
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || exit 1
+previous=$(cat current 2>/dev/null || true)
+export DGI_IMAGE="dgi:$revision"
+docker load
+docker image inspect "$DGI_IMAGE" >/dev/null
+if docker compose up -d --wait --wait-timeout 160 &&
+   curl -fsS --max-time 10 http://127.0.0.1/health &&
+   curl -fsS --max-time 10 http://127.0.0.1/ -o /dev/null; then
+  echo "$DGI_IMAGE" > current.new
+  mv current.new current
+  docker image ls dgi --format '{{.Repository}}:{{.Tag}}' |
+    while read -r tag; do
+      if [[ "$tag" =~ ^dgi:[0-9a-f]{40}$ && "$tag" != "$previous" && "$tag" != "$DGI_IMAGE" ]]; then
+        docker image rm "$tag" || true
+      fi
+    done
+else
+  if [[ -n "$previous" && "$previous" != "$DGI_IMAGE" ]]; then
+    DGI_IMAGE="$previous" docker compose up -d --wait --wait-timeout 160
+  fi
+  exit 1
+fi

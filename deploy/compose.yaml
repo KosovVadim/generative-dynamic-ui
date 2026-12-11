@@ -1,0 +1,64 @@
+name: dgi
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: "3"
+services:
+  db:
+    <<: *service
+    image: postgres:18
+    environment:
+      POSTGRES_DB: forma
+      POSTGRES_USER: forma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing database password}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "forma", "-d", "forma"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  mcp:
+    <<: *service
+    image: ${DGI_IMAGE:?missing application image}
+    command: ["python", "-m", "mcp_server.server"]
+    environment:
+      MCP_SERVER_HOST: 0.0.0.0
+      MCP_SERVER_PORT: 8001
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8001),2).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  app:
+    <<: *service
+    image: ${DGI_IMAGE:?missing application image}
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://forma:${POSTGRES_PASSWORD}@db:5432/forma
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://212.193.164.87}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+      TEAM_MCP_URL: http://mcp:8001/mcp
+      MCP_SERVER_URL: http://mcp:8001/mcp
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      AI_STAR_API_KEY: ${AI_STAR_API_KEY:-}
+    volumes:
+      - sources:/app/sources
+    ports:
+      - "80:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=4).read()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  pgdata:
+  sources:

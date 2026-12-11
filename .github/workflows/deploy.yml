@@ -1,0 +1,58 @@
+name: Deploy to REG Cloud
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reg-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify application
+        run: |
+          docker build -t "dgi:$GITHUB_SHA" .
+          export DGI_IMAGE="dgi:$GITHUB_SHA" POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          docker compose -f deploy/compose.yaml up -d --wait --wait-timeout 150 || {
+            docker compose -f deploy/compose.yaml logs --tail 60
+            exit 1
+          }
+          curl -fsS http://localhost/health
+          curl -fsS http://localhost/ -o /dev/null
+          docker save "$DGI_IMAGE" | gzip -1 > release.tar.gz
+      - name: Keep a short-lived copy for manual recovery
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release.tar.gz
+          compression-level: 0
+          retention-days: 1
+      - name: Install verified release
+        env:
+          DEPLOY_KEY: ${{ secrets.DGI_SSH_KEY }}
+          KNOWN_HOST: ${{ secrets.DGI_KNOWN_HOST }}
+        run: |
+          if [[ -z "$DEPLOY_KEY" || -z "$KNOWN_HOST" ]]; then
+            echo "::error::Set DGI_SSH_KEY and DGI_KNOWN_HOST before deploying"
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/deploy_key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$KNOWN_HOST" > "$RUNNER_TEMP/known_hosts"
+          { echo "$GITHUB_SHA"; cat release.tar.gz; } |
+            ssh -T -i "$key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+              -o ServerAliveInterval=20 dgi-deploy@212.193.164.87
