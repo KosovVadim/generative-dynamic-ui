@@ -7,7 +7,7 @@ import { localRoute } from "../lib/api";
 import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
-import { AttachmentPicker, type Attachment } from "./attachments";
+import { AttachmentComposer, type Attachment } from "./attachments";
 
 const Surface = dynamic(() => import("../lib/surface"), { ssr: false });
 const demoSpec = demoCatalog(demoCatalogId);
@@ -150,6 +150,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
   files: Attachment[]; addFiles: (files: File[]) => void; removeFile: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -160,7 +161,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
     recognition.current?.abort();
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
-  const shown = first || expanded;
+  const shown = first || expanded || attachmentsOpen;
   const open = (focus = false) => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     setExpanded(true);
@@ -197,37 +198,45 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!tab.draft.trim()) return;
+    setAttachmentsOpen(false);
     setExpanded(false);
     send();
   }
 
-  return <div ref={box} className="composer-anchor" data-first={first} data-open={shown}
-    onPointerEnter={event => { if (!first && event.pointerType === "mouse") open(); }}
-    onPointerLeave={() => {
-      if (!first) hideTimer.current = setTimeout(() => {
-        if (!box.current?.contains(document.activeElement) && !recording) setExpanded(false);
-      }, 160);
-    }}
-    onBlur={event => {
-      if (!first && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
-    }}
-    onKeyDown={event => {
-      if (!first && event.key === "Escape") { input.current?.blur(); setExpanded(false); }
-    }}>
-    <div className="composer-morph" />
-    <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown} onClick={() => open(true)} />
-    <form className="composer-form" inert={!shown} onSubmit={submit}>
-      <AttachmentPicker files={files} onAdd={addFiles} onRemove={removeFile}><Icon name="plus" /></AttachmentPicker>
-      <input ref={input} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
-        placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
-        onChange={event => change(event.currentTarget.value)} />
-      {tab.draft.trim() && !recording
-        ? <button className="composer-end send" type="submit" aria-label="Отправить"><ArrowUp /></button>
-        : <button className="composer-end" type="button" aria-label={recording ? "Остановить запись" : "Голосовой ввод"}
-            aria-pressed={recording} onClick={dictate}>{recording ? <StopCircle /> : <Icon name="mic" />}</button>}
-    </form>
-    {voiceError && shown && <span className="voice-error" role="status">{voiceError}</span>}
-  </div>;
+  return <>
+    <div className="attachment-backdrop" data-open={attachmentsOpen} aria-hidden="true" onClick={() => {
+      box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
+      setAttachmentsOpen(false);
+    }} />
+    <div ref={box} className="composer-anchor" data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
+      onPointerEnter={event => { if (!first && event.pointerType === "mouse") open(); }}
+      onPointerLeave={() => {
+        if (!first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
+          if (!box.current?.contains(document.activeElement) && !recording) setExpanded(false);
+        }, 160);
+      }}
+      onBlur={event => {
+        if (!first && !attachmentsOpen && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
+      }}
+      onKeyDown={event => {
+        if (!first && event.key === "Escape") { input.current?.blur(); setExpanded(false); }
+      }}>
+      <div className="composer-morph" />
+      <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown} onClick={() => open(true)} />
+      <form className="composer-form" inert={!shown} onSubmit={submit}>
+        <AttachmentComposer open={attachmentsOpen} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
+          <input ref={input} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
+            placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
+            onChange={event => change(event.currentTarget.value)} />
+          {tab.draft.trim() && !recording
+            ? <button className="composer-end send" type="submit" aria-label="Отправить"><ArrowUp /></button>
+            : <button className="composer-end" type="button" aria-label={recording ? "Остановить запись" : "Голосовой ввод"}
+                aria-pressed={recording} onClick={dictate}>{recording ? <StopCircle /> : <Icon name="mic" />}</button>}
+        </AttachmentComposer>
+      </form>
+      {voiceError && shown && <span className="voice-error" role="status">{voiceError}</span>}
+    </div>
+  </>;
 }
 
 export default function Workspace({ demo }: { demo: boolean }) {

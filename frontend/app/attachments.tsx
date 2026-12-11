@@ -1,9 +1,16 @@
 "use client";
 
-import { FileText, Image, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { getSvgPath } from "figma-squircle";
+import { X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
 export type Attachment = { id: string; file: File };
+
+function AttachmentIcon({ name }: { name: "plus" | "image" | "file" | "camera" }) {
+  // Original vectors from Mysl's AttachmentComposer (Mindex-cloud 40942d78).
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`/icons/attachments/${name}.svg`} alt="" draggable={false} />;
+}
 
 function AttachmentPreview({ file }: { file: File }) {
   const [preview, setPreview] = useState("");
@@ -17,41 +24,67 @@ function AttachmentPreview({ file }: { file: File }) {
 
   return <span className="attachment-preview" aria-hidden="true">
     {preview
-      // The local object URL is released when the preview leaves the composer.
       // eslint-disable-next-line @next/next/no-img-element
       ? <img src={preview} alt="" draggable={false} onError={() => setPreview("")} />
-      : <FileText size={17} />}
+      : <AttachmentIcon name="file" />}
   </span>;
 }
 
-export function AttachmentPicker({ files, onAdd, onRemove, children }: {
-  files: Attachment[];
-  onAdd: (files: File[]) => void;
-  onRemove: (id: string) => void;
-  children: ReactNode;
+export function AttachmentComposer({ open, onOpen, files, onAdd, onRemove, children }: {
+  open: boolean; onOpen: (open: boolean) => void; files: Attachment[];
+  onAdd: (files: File[]) => void; onRemove: (id: string) => void; children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const id = useId();
-  const box = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const surface = useRef<SVGPathElement>(null);
+  const space = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const firstOption = useRef<HTMLButtonElement>(null);
   const photos = useRef<HTMLInputElement>(null);
   const documents = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gesture = useRef<{ id: number; y: number; time: number; height: number } | null>(null);
+  const suppressClick = useRef(false);
+  const [dragHeight, setDragHeight] = useState<number>();
+
+  useLayoutEffect(() => {
+    const node = shell.current;
+    const options = space.current;
+    const inputRow = row.current;
+    if (!node || !options || !inputRow) return;
+
+    function measure() {
+      if (!node || !options || !inputRow) return;
+      const style = getComputedStyle(node);
+      const width = parseFloat(style.width);
+      const height = parseFloat(style.height);
+      if (!width || !height) return;
+      const radius = inputRow.offsetHeight / 2;
+      const fraction = Math.min(1, options.offsetHeight / 126);
+      const expandedRadius = Math.min(36, 33.333333 * width / 373);
+      // Keep the fill and hit-testing contour in sync with the current animation frame.
+      const path = getSvgPath({
+        width, height,
+        cornerRadius: radius + (expandedRadius - radius) * fraction, cornerSmoothing: 0.6 * fraction,
+      });
+      surface.current?.setAttribute("d", path);
+      node.style.clipPath = `path('${path}')`;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    observer.observe(inputRow);
+    measure();
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
-    firstOption.current?.focus();
-    function dismiss(event: PointerEvent) {
-      if (event.target instanceof Node && !box.current?.contains(event.target)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
+    if (open) firstOption.current?.focus({ preventScroll: true });
   }, [open]);
 
-  function choose(input: HTMLInputElement | null) {
-    trigger.current?.focus();
-    setOpen(false);
-    input?.click();
+  function close() {
+    trigger.current?.focus({ preventScroll: true });
+    onOpen(false);
   }
 
   function picked(event: ChangeEvent<HTMLInputElement>) {
@@ -60,38 +93,82 @@ export function AttachmentPicker({ files, onAdd, onRemove, children }: {
     if (selection.length) onAdd(selection);
   }
 
-  return <div className="attachment-picker" ref={box} onBlur={event => {
-    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-  }} onKeyDown={event => {
-    if (event.key === "Escape" && open) {
-      event.preventDefault();
-      event.stopPropagation();
-      trigger.current?.focus();
-      setOpen(false);
-    }
-  }}>
-    <button ref={trigger} className="composer-add" type="button" aria-label="Добавить вложения"
-      aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>{children}</button>
-    <input type="file" ref={photos} accept="image/*" multiple hidden onChange={picked} />
-    <input type="file" ref={documents} multiple hidden onChange={picked} />
-    <div className="attachment-extras">
-      {files.length > 0 && <div className="attachment-tray">
-        <ul className="attachment-list" aria-label="Вложения в черновике">
-          {files.map(({ id, file }) => <li className="attachment-chip" key={id}>
-            <AttachmentPreview file={file} />
-            <span className="attachment-name" dir="auto" title={file.name}>{file.name}</span>
-            <button type="button" aria-label={`Убрать ${file.name}`} onClick={() => {
-              trigger.current?.focus();
-              onRemove(id);
-            }}><X size={14} /></button>
-          </li>)}
-        </ul>
-        <p>Пока отправляется только текст</p>
-      </div>}
-      <div id={id} className="attachment-options" hidden={!open}>
-        <button ref={firstOption} type="button" onClick={() => choose(photos.current)}><Image size={17} aria-hidden="true" /> Фото</button>
-        <button type="button" onClick={() => choose(documents.current)}><FileText size={17} aria-hidden="true" /> Файлы</button>
+  const actions = [
+    { name: "Фото", icon: "image", input: photos },
+    { name: "Файл", icon: "file", input: documents },
+    { name: "Камера", icon: "camera", input: camera },
+  ] as const;
+
+  return <div ref={shell} className="attachment-shell" data-attachments-open={open}
+    role={open ? "dialog" : undefined} aria-modal={open || undefined} aria-label={open ? "Вложения" : undefined}
+    onKeyDown={event => {
+      if (!open) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      } else if (event.key === "Tab") {
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not([hidden]):not(:disabled)"));
+        const edge = event.shiftKey ? controls[0] : controls.at(-1);
+        if (document.activeElement === edge) {
+          event.preventDefault();
+          (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+        }
+      }
+    }}>
+    <svg className="attachment-surface" width="100%" height="100%" aria-hidden="true"><path ref={surface} /></svg>
+    <div id={id} ref={space} className="attachment-space" inert={!open} aria-hidden={!open}
+      data-dragging={dragHeight !== undefined} style={{ height: dragHeight }}>
+      <button className="attachment-handle" type="button" aria-label="Свернуть панель вложений"
+        onClick={() => { if (!suppressClick.current) close(); suppressClick.current = false; }}
+        onPointerDown={event => {
+          if (event.button !== 0 || !space.current) return;
+          suppressClick.current = false;
+          gesture.current = { id: event.pointerId, y: event.clientY, time: performance.now(), height: space.current.offsetHeight };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={event => {
+          const start = gesture.current;
+          if (start?.id === event.pointerId) setDragHeight(Math.max(0, start.height - Math.max(0, event.clientY - start.y)));
+        }}
+        onPointerUp={event => {
+          const start = gesture.current;
+          if (start?.id !== event.pointerId) return;
+          const distance = event.clientY - start.y;
+          const velocity = distance / Math.max(1, performance.now() - start.time);
+          gesture.current = null;
+          suppressClick.current = Math.abs(distance) > 5;
+          setDragHeight(undefined);
+          if (distance > 40 || (distance > 12 && velocity > 0.5)) close();
+        }}
+        onPointerCancel={() => { gesture.current = null; setDragHeight(undefined); }}><span /></button>
+      <div className="attachment-actions">
+        {actions.map(({ name, icon, input }, index) => <button key={icon} type="button" ref={index === 0 ? firstOption : undefined}
+          onClick={() => { input.current?.click(); close(); }}><span><AttachmentIcon name={icon} /></span>{name}</button>)}
       </div>
+    </div>
+    <input type="file" ref={photos} accept="image/*,video/*" multiple hidden onChange={picked} />
+    <input type="file" ref={documents} multiple hidden onChange={picked} />
+    <input type="file" ref={camera} accept="image/*" capture="environment" hidden onChange={picked} />
+    {files.length > 0 && <div className="attachment-tray">
+      <ul className="attachment-list" aria-label="Вложения в черновике">
+        {files.map(({ id, file }) => <li className="attachment-chip" key={id}>
+          <AttachmentPreview file={file} />
+          <span className="attachment-name" dir="auto" title={file.name}>{file.name}</span>
+          <button type="button" aria-label={`Убрать ${file.name}`} onClick={() => {
+            trigger.current?.focus();
+            onRemove(id);
+          }}><X size={14} /></button>
+        </li>)}
+      </ul>
+      <p>Пока отправляется только текст</p>
+    </div>}
+    <div className="composer-row" ref={row}>
+      <button ref={trigger} className="composer-add" type="button" aria-label={open ? "Закрыть вложения" : "Добавить вложения"}
+        aria-haspopup="dialog" aria-expanded={open} aria-controls={id} onClick={() => open ? close() : onOpen(true)}>
+        <AttachmentIcon name="plus" />
+      </button>
+      {children}
     </div>
   </div>;
 }

@@ -131,40 +131,61 @@ button img { pointer-events: none; }
   transform: translate(-50%, 50%); border-radius: 999px; background: var(--muted);
   transition: width var(--duration) var(--morph), height var(--duration) var(--morph), transform var(--duration) var(--morph), background 210ms, box-shadow 210ms;
 }
-.composer-anchor[data-open=true] .composer-morph { width: 100%; height: 100%; transform: translateX(-50%); background: var(--paper); box-shadow: var(--shadow); }
+.composer-anchor[data-open=true] .composer-morph { width: 100%; height: 100%; transform: translateX(-50%); background: transparent; }
 .composer-trigger { pointer-events: auto; position: absolute; z-index: 2; width: calc(var(--u) * 620); height: 32px; bottom: -16px; left: 50%; transform: translateX(-50%); border-radius: 99px; }
 .composer-form {
-  position: absolute; inset: 0; display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto;
-  padding: calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 35); gap: calc(var(--u) * 25);
+  position: absolute; inset: auto 0 0;
+  filter: drop-shadow(0 2px 16px rgb(11 13 16 / 4%));
   opacity: 0; transform: translateY(8px) scale(.95);
   transition: opacity 170ms ease-out, transform var(--duration) var(--morph);
 }
+.composer-row {
+  height: var(--composer-h); display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 35); gap: calc(var(--u) * 25);
+}
 .composer-anchor[data-open=true] .composer-form { pointer-events: auto; opacity: 1; transform: none; transition-delay: 80ms, 0ms; }
 .composer-add, .composer-end { width: var(--round); height: var(--round); border-radius: 50%; display: grid; place-items: center; transition: background .2s, transform .2s; }
-.composer-add img, .composer-end img, .composer-end svg { width: 60%; height: 60%; }
-.composer-add:is(:hover, [aria-expanded=true]) { background: #f0f0f0; }
-.composer-add img { transition: transform 230ms var(--morph); }
+.composer-end img, .composer-end svg { width: 60%; height: 60%; }
+.composer-add:hover { background: #f0f0f0; }
+.composer-add img { width: 100%; height: 100%; transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
 .composer-add[aria-expanded=true] img { transform: rotate(45deg); }
-.attachment-picker { min-width: 0; }
-.attachment-extras {
-  position: absolute; z-index: 3; inset: auto 0 calc(100% + 10px);
-  display: grid; align-items: end; gap: 8px; pointer-events: none;
+.composer-anchor[data-attachments-open=true] { z-index: 7; }
+.attachment-backdrop { position: absolute; inset: 0; z-index: 5; background: rgb(11 13 16 / 30%); opacity: 0; pointer-events: none; transition: opacity 320ms; }
+.attachment-backdrop[data-open=true] { opacity: 1; pointer-events: auto; }
+.attachment-shell { position: relative; isolation: isolate; overflow: hidden; }
+.attachment-surface { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.attachment-surface path { fill: var(--paper); }
+.attachment-space { position: relative; height: 0; overflow: hidden; transition: height 320ms cubic-bezier(.22, 1, .36, 1); }
+.attachment-shell[data-attachments-open=true] .attachment-space { height: 126px; }
+.attachment-space[data-dragging=true] { transition: none; }
+.attachment-actions {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 29px 9px 10px;
+  opacity: 0; transform: translateY(8px);
+  transition: opacity 100ms, transform 100ms cubic-bezier(.22, 1, .36, 1);
 }
-.attachment-tray, .attachment-options {
-  pointer-events: auto; min-width: 0; background: var(--paper);
-  border: 1px solid #eeeff0; box-shadow: 0 8px 26px rgb(11 13 16 / 7%);
-  animation: attachment-in 220ms var(--morph) both;
+.attachment-shell[data-attachments-open=true] .attachment-actions {
+  opacity: 1; transform: none; transition-duration: 200ms; transition-delay: 40ms;
 }
-@keyframes attachment-in { from { opacity: 0; transform: translateY(5px) scale(.98); } to { opacity: 1; transform: none; } }
-.attachment-options { width: min(174px, 100%); display: grid; gap: 2px; padding: 5px; border-radius: 16px; }
-.attachment-options button {
-  display: flex; align-items: center; gap: 9px; min-height: 36px;
-  padding: 6px 9px; border-radius: 11px; text-align: left; font-size: 13px;
+.attachment-actions button {
+  display: grid; justify-items: center; align-content: start; gap: 8px; border-radius: 16px;
+  color: #222426; font-size: 13px;
 }
-.attachment-options button svg { flex: 0 0 auto; color: #666970; }
-.attachment-options button:is(:hover, :focus-visible) { background: #f0f0f0; }
-.attachment-options button:focus-visible { outline-offset: -2px; }
-.attachment-tray { border-radius: 18px; padding: 8px; }
+.attachment-actions button > span {
+  display: grid; place-items: center; width: 60px; height: 60px;
+  border-radius: 50%; background: #f0f0f0; transition: background .15s, transform .15s;
+}
+.attachment-actions button:hover > span { background: #e7e7e8; }
+.attachment-actions button:active > span { transform: scale(.96); }
+.attachment-actions button img { width: 23.333333px; height: 23.333333px; object-fit: contain; }
+.attachment-handle {
+  position: absolute; top: 0; left: calc(50% - 35px); width: 70px; height: 28px;
+  display: grid; justify-items: center; align-items: start; padding-top: 7px;
+  cursor: grab; touch-action: none; opacity: 0; transition: opacity 120ms;
+}
+.attachment-handle:active { cursor: grabbing; }
+.attachment-shell[data-attachments-open=true] .attachment-handle { opacity: 1; }
+.attachment-handle span { width: 50px; height: 5px; border-radius: 4px; background: #f0f0f0; }
+.attachment-tray { padding: 8px 16px 0; }
 .attachment-list {
   display: flex; gap: 6px; list-style: none; margin: 0; padding: 2px;
   overflow: auto; scrollbar-width: thin;
@@ -179,6 +200,7 @@ button img { pointer-events: none; }
   border-radius: 8px; background: var(--paper); color: #666970;
 }
 .attachment-preview img { width: 100%; height: 100%; object-fit: cover; }
+.attachment-preview img[src^="/icons/"] { width: 15px; height: 17px; object-fit: contain; }
 .attachment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .attachment-chip button {
   display: grid; place-items: center; flex: 0 0 25px; height: 25px; border-radius: 50%; color: #56595e;
@@ -280,10 +302,11 @@ button img { pointer-events: none; }
   .right-panel { z-index: 4; }
   .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; }
   .composer-anchor[data-first=true] { --composer-w: min(82vw, calc(100vw - 24px)); }
-  .composer-form { gap: 3px; padding: 5px; }
+  .composer-row { gap: 3px; padding: 5px; }
   .composer-form input { font-size: 14px; }
   .composer-add, .composer-end { width: 32px; height: 32px; }
-  .attachment-extras { bottom: calc(100% + 6px); }
+  .attachment-actions { gap: 5px; }
+  .attachment-actions button > span { width: min(52px, 14vw); height: min(52px, 14vw); }
   .generated-grid { grid-template-columns: 1fr !important; }
 }
 @media (prefers-reduced-motion: reduce) {
