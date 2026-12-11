@@ -251,8 +251,12 @@ function GenerationFeedback({ busy, ready, motion, canvas }: {
     seen.current = ready;
     if (!motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const glow = edge.current?.animate(
-      [{ opacity: 0 }, { opacity: 1, offset: .26 }, { opacity: 0 }],
-      { duration: 760, easing: "ease-out" },
+      [
+        { opacity: 0, easing: "ease-out" },
+        { opacity: 1, offset: .29, easing: "cubic-bezier(.42, 0, .3, 1)" },
+        { opacity: 0 },
+      ],
+      { duration: 760 },
     );
     const pulse = canvas.current?.animate(
       [{ transform: "scale(1)" }, { transform: "scale(1.004)", offset: .32 }, { transform: "scale(1)" }],
