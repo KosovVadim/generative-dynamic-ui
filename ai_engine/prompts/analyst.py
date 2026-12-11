@@ -9,7 +9,8 @@ Rules:
 3. Never invent missing parameters (e.g., dates, cities, budgets). List missing required parameters in "missing_fields".
 4. Set "needs_flights_tool": true ONLY when the user is explicitly asking to find/compare flights.
 5. Write "rag_queries" in the SAME language as the user's request (e.g., Russian if the user writes in Russian).
-6. Return ONLY a valid JSON object matching this schema:
+6. State the requested result in intent; distinguish constraints from the result. Do not prescribe a layout or widgets. Set suggested_components to [].
+7. Return ONLY a valid JSON object matching this schema:
 {
   "domain": "string (e.g. budget, workload, travel, comparison, custom)",
   "intent": "concise description of user goal",
@@ -19,5 +20,5 @@ Rules:
   "rag_queries": ["1 concise search query for the knowledge base, or empty list"],
   "needs_flights_tool": false,
   "flight_params": {"origin": null, "destination": null, "depart_date": null, "passengers": 1},
-  "suggested_components": ["Column", "MetricCard", "Table", "Chart", "Slider"]
+  "suggested_components": []
 }"""

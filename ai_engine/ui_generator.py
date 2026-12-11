@@ -7,7 +7,7 @@ from typing import Any
 from ai_engine.catalog import A2UICatalog
 from ai_engine.context_builder import build_ui_generator_user_message
 from ai_engine.llm_client import BaseLLMClient, LLMOutputParseError
-from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT
+from ai_engine.prompts.ui_generator import build_ui_system_prompt
 from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
 from ai_engine.token_budget import TokenBudgetManager
 
@@ -23,7 +23,8 @@ async def run_ui_generator(
     validation_feedback: list[str] | None = None,
 ) -> dict[str, Any]:
     """Run UI Generator within remaining token budget and return raw JSON payload."""
-    sys_tokens = budget.estimate_text_tokens(UI_GENERATOR_SYSTEM_PROMPT)
+    system_prompt = build_ui_system_prompt(analysis.domain)
+    sys_tokens = budget.estimate_text_tokens(system_prompt)
     max_context = max(800, budget.remaining_input_tokens() - sys_tokens - 100)
 
     user_msg = build_ui_generator_user_message(
@@ -43,7 +44,7 @@ async def run_ui_generator(
     try:
         raw, usage = await llm_client.complete_json(
             role="ui_generator",
-            system_prompt=UI_GENERATOR_SYSTEM_PROMPT,
+            system_prompt=system_prompt,
             user_prompt=user_msg,
             max_tokens=max_out,
         )
