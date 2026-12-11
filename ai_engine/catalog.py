@@ -46,6 +46,18 @@ DEFAULT_MVP_COMPONENTS: list[str] = [
     "LineChart",
     "PieChart",
     "Map",
+    "RangeSlider",
+    "RadioGroup",
+    "Switch",
+    "SearchInput",
+    "Calendar",
+    "Kanban",
+    "SortableList",
+    "EditableDataGrid",
+    "ProgressBar",
+    "Stepper",
+    "Timer",
+    "Flashcard",
 ]
 
 DEFAULT_MVP_FUNCTIONS: list[str] = [
@@ -61,6 +73,13 @@ DEFAULT_MVP_FUNCTIONS: list[str] = [
     "updateItem",
     "resetValue",
     "applyAssignments",
+    "formatNumber",
+    "required",
+    "makeItem",
+    "itemField",
+    "numberMatches",
+    "stepIndex",
+    "setValue",
 ]
 
 ALLOWED_SERVER_ACTIONS: set[str] = {
@@ -152,6 +171,14 @@ class A2UICatalog:
             "Prop shapes: Select options=[{id,label}]; ChoicePicker options=[{value,label}]; "
             "Table columns=[{key,label,format?}] & rows=[{id,...}]; "
             "BarChart/LineChart series=[{id,label?,points:[{category,value}]}]; "
+            "Calendar events=[{id,label,date:'YYYY-MM-DD',endDate?}]; "
+            "Stepper steps and Kanban groups=[{id,label}]; "
+            "Kanban cardTemplate and SortableList itemTemplate are child IDs, use relative @path in those templates; "
+            "EditableDataGrid columns are Table columns with editable:true where editing is allowed; "
+            "For row removal use a local removeItem action with relative item ID; "
+            "Flashcard front/back are child IDs; RangeSlider.value binds [min,max]; "
+            "Timer.state binds {status:'idle',elapsedMs:0}; "
+            "Initialize all editable bindings under /user with the right type. "
             "Metric.value is DynamicString (use string or formatCurrency(...), NOT raw number)."
         )
         lines.append("Allowed server action.event.name: " + ", ".join(sorted(self.allowed_actions)))

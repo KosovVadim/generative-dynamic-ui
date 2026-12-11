@@ -4,9 +4,21 @@ import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
 import { MessageProcessor, type ActionPayload, type ProcessableMessage } from "@a2ui/web_core";
 import { useEffect, useRef, useState } from "react";
 import { createCatalog, rememberInitial } from "./catalog";
-import { keys, type Canvas, type CatalogSpec, type Model } from "./protocol";
+import { bindingPath } from "./a2ui-fields";
+import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./protocol";
 
+// Saved canvases from the first deployment contain this stable subset ID.
+const previousCatalog = "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1/subset-8fb08245ac9a4fbe";
 const PlainText = ({ markdown }: { markdown: string }) => <>{markdown}</>;
+
+function rendererNode(node: Node): Node {
+  const templateKey = node.component === "Kanban" ? "cardTemplate" : node.component === "SortableList" ? "itemTemplate" : undefined;
+  if (!templateKey) return node;
+  const { [templateKey]: componentId, ...properties } = node;
+  const path = bindingPath(node, "items");
+  // ChildList gives the SDK a separate data context for each template instance.
+  return { ...properties, templates: path && typeof componentId === "string" ? { componentId, path } : [] };
+}
 
 export default function Surface({ canvas, spec, onEdit, onAction, inert = false }: {
   canvas: Canvas; spec: CatalogSpec; onEdit?: (user: Model) => void; onAction?: (action: ActionPayload) => void; inert?: boolean;
@@ -16,16 +28,17 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false 
   callbacks.current = { onEdit, onAction };
   const [surface, setSurface] = useState<ReturnType<MessageProcessor<ReturnType<typeof createCatalog>["components"] extends ReadonlyMap<string, infer T> ? T : never>["model"]["surfacesMap"]["get"]>>();
   const [failed, setFailed] = useState(false);
+  const compatible = canvas.catalogId === spec.catalogId || canvas.catalogId === previousCatalog;
 
   useEffect(() => {
     const current = snapshot.current;
-    if (current.version !== "1.0" || current.catalogId !== spec.catalogId) return;
-    const processor = new MessageProcessor([createCatalog(spec)], action => callbacks.current.onAction?.(action));
+    if (current.version !== "1.0" || !compatible) return;
+    const processor = new MessageProcessor([createCatalog({ ...spec, catalogId: current.catalogId })], action => callbacks.current.onAction?.(action));
     let unsubscribe: (() => void) | undefined;
     try {
       processor.processMessages([{
         version: "1.0",
-        createSurface: { surfaceId: current.surfaceId, catalogId: current.catalogId, components: Object.values(current.components), dataModel: structuredClone(current.state) },
+        createSurface: { surfaceId: current.surfaceId, catalogId: current.catalogId, components: Object.values(current.components).map(rendererNode), dataModel: structuredClone(current.state) },
       }] as ProcessableMessage[]);
       const model = processor.model.surfacesMap.get(current.surfaceId);
       if (!model) throw new Error("Missing surface");
@@ -55,9 +68,9 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false 
       unsubscribe?.();
       processor.dispose();
     };
-  }, [spec]);
+  }, [spec, compatible]);
 
-  if (canvas.version !== "1.0" || canvas.catalogId !== spec.catalogId || failed) {
+  if (canvas.version !== "1.0" || !compatible || failed) {
     return <p className="workspace-note" role="status">Этот холст использует недоступные компоненты или версию каталога.</p>;
   }
   return <div className="generated-surface" inert={inert} aria-busy={!surface}>

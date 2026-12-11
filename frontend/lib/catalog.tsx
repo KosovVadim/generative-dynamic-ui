@@ -10,13 +10,14 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CatalogSpec, Model } from "./protocol";
 import { keys } from "./protocol";
+import { fieldComponents } from "./a2ui-fields";
+import { widgetComponents } from "./a2ui-widgets";
 
 const MapView = dynamic(() => import("./map"), { ssr: false });
 const text = C.DynamicString;
 const number = C.DynamicNumber;
 const flag = C.DynamicBoolean;
 const data = C.DynamicValue;
-const binding = C.DataBinding;
 const rows = (value: unknown): Model[] => Array.isArray(value)
   ? value.filter((row): row is Model => !!row && typeof row === "object" && !Array.isArray(row))
   : [];
@@ -57,7 +58,7 @@ const NumberInput = createComponentImplementation({
 }} /></label>);
 
 const Select = createComponentImplementation({
-  name: "Select", schema: z.object({ label: text, value: text, options: z.union([z.array(z.object({ id: z.string(), label: text })), binding]), placeholder: text.optional(), "@checks": C.Checkable.shape["@checks"] }),
+  name: "Select", schema: z.object({ label: text, value: text, options: z.union([z.array(z.object({ id: z.string(), label: text })), data]), placeholder: text.optional(), "@checks": C.Checkable.shape["@checks"] }),
 }, ({ props, accessibilityRef }) => <label className="generated-field">{props.label}<select ref={accessibilityRef} value={props.value ?? ""} onChange={event => props.setValue(event.currentTarget.value)}>
   <option value="">{props.placeholder || "Выберите вариант"}</option>
   {rows(props.options).map(option => <option key={str(option.id)} value={str(option.id)}>{str(option.label)}</option>)}
@@ -91,7 +92,7 @@ const Timeline = createComponentImplementation({
   name: "Timeline", schema: z.object({ children: C.ChildList, orientation: z.string().optional() }),
 }, ({ props, buildChild }) => <ol className="generated-timeline" data-orientation={props.orientation}>{props.children.map((child, i) => <li key={typeof child === "string" ? child : i}>{typeof child === "string" ? buildChild(child) : buildChild(child.id, child.basePath)}</li>)}</ol>);
 
-const palette = ["#5d677a", "#a9b5c5", "#dbbdb1", "#b8c5b4", "#d9d3be", "#8e879e"];
+const palette = ["#5d677a", "#a9b5c5", "#d4d9e1", "#b8c5b4", "#d9d3be", "#8e879e"];
 const chartSchema = z.object({ series: data, xLabel: text.optional(), yLabel: text.optional(), legend: flag.optional(), selectedCategory: text.optional() });
 function Chart({ series, line, xLabel, yLabel, legend, select }: { series?: unknown; line: boolean; xLabel?: string; yLabel?: string; legend?: boolean; select?: (category: string) => void }) {
   const sets = rows(series).slice(0, 12);
@@ -122,11 +123,11 @@ const PieView = createComponentImplementation({
 });
 const Routes = createComponentImplementation({
   name: "Map", schema: z.object({ markers: data, routes: data.optional(), center: data.optional(), zoom: number.optional(), selectedId: text.optional() }),
-}, ({ props }) => <MapView markers={rows(props.markers)} routes={rows(props.routes)} center={props.center} zoom={props.zoom} select={props.setSelectedId} />);
+}, ({ props }) => <MapView markers={rows(props.markers)} routes={rows(props.routes)} center={props.center} zoom={props.zoom} selected={props.selectedId} select={props.setSelectedId} />);
 
-const components = new Map<string, typeof Grid>([Grid, Conditional, Metric, Badge, NumberInput, Select, Table, Timeline, Bars, Lines, PieView, Routes]
+const components = new Map<string, typeof Grid>([Grid, Conditional, Metric, Badge, NumberInput, Select, Table, Timeline, Bars, Lines, PieView, Routes, ...fieldComponents, ...widgetComponents]
   .map(component => [component.name, component as unknown as typeof Grid]));
-const baseNames = ["Column", "Row", "Card", "Tabs", "Text", "TextField", "Button", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput", "List"];
+const baseNames = ["Column", "Row", "Tabs", "Text", "List"];
 const baseFunctions = ["formatCurrency", "formatNumber", "and", "or", "not", "required", "numeric"];
 const initial = new WeakMap<object, Model>();
 export function rememberInitial(model: object, state: Model) {

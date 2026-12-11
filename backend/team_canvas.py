@@ -27,6 +27,12 @@ def references(node):
         for key in ("whenTrue", "whenFalse"):
             if key in node:
                 yield node[key]
+    for key in {
+        "Flashcard": ("front", "back"),
+        "Kanban": ("cardTemplate",),
+        "SortableList": ("itemTemplate",),
+    }.get(node["component"], ()):
+        yield node[key]
     if node["component"] == "Tabs":
         yield from (tab["child"] for tab in node["tabs"])
 
