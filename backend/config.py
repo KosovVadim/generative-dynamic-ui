@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, HttpUrl
+from pydantic import Field, HttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,3 +18,12 @@ class Settings(BaseSettings):
     input_per_million: float | None = Field(default=None, ge=0)
     output_per_million: float | None = Field(default=None, ge=0)
     currency: str | None = Field(default=None, pattern="^[A-Z]{3}$")
+
+    @field_validator("database_url")
+    @classmethod
+    def use_async_postgres_driver(cls, url: str) -> str:
+        # Managed PostgreSQL services commonly omit the SQLAlchemy driver.
+        scheme, separator, address = url.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return f"postgresql+asyncpg://{address}"
+        return url
