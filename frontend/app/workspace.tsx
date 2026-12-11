@@ -7,7 +7,7 @@ import { localRoute } from "../lib/api";
 import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
-import { AttachmentComposer, type Attachment } from "./attachments";
+import { AttachmentComposer, useTouchAttachmentTray, type Attachment } from "./attachments";
 
 const Surface = dynamic(() => import("../lib/surface"), { ssr: false });
 const demoSpec = demoCatalog(demoCatalogId);
@@ -151,6 +151,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
 }) {
   const [expanded, setExpanded] = useState(false);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const touchAttachments = useTouchAttachmentTray();
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -204,7 +205,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
   }
 
   return <>
-    <div className="attachment-backdrop" data-open={attachmentsOpen} aria-hidden="true" onClick={() => {
+    <div className="attachment-backdrop" data-open={attachmentsOpen && touchAttachments} aria-hidden="true" onClick={() => {
       box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
       setAttachmentsOpen(false);
     }} />
@@ -216,7 +217,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
         }, 160);
       }}
       onBlur={event => {
-        if (!first && !attachmentsOpen && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
+        if (!first && !(attachmentsOpen && touchAttachments) && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
       }}
       onKeyDown={event => {
         if (!first && event.key === "Escape") { input.current?.blur(); setExpanded(false); }
@@ -224,7 +225,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
       <div className="composer-morph" />
       <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown} onClick={() => open(true)} />
       <form className="composer-form" inert={!shown} onSubmit={submit}>
-        <AttachmentComposer open={attachmentsOpen} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
+        <AttachmentComposer open={attachmentsOpen} touch={touchAttachments} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <input ref={input} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
             placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
             onChange={event => change(event.currentTarget.value)} />

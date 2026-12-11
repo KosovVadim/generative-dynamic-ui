@@ -121,6 +121,7 @@ button img { pointer-events: none; }
 .composer-anchor {
   --composer-w: min(calc(var(--u) * 1200), calc(100vw - var(--inset) * 2 - var(--round) * 2 - 20px));
   --composer-h: calc(var(--u) * 160);
+  --composer-start: calc(var(--u) * 35);
   position: absolute; z-index: 5; left: 50%; bottom: calc(var(--edge-y) + env(safe-area-inset-bottom)); width: var(--composer-w); height: var(--composer-h);
   transform: translateX(-50%); pointer-events: none;
   transition: bottom var(--duration) var(--morph), transform var(--duration) var(--morph);
@@ -141,7 +142,7 @@ button img { pointer-events: none; }
 }
 .composer-row {
   height: var(--composer-h); display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto;
-  padding: calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 35); gap: calc(var(--u) * 25);
+  padding: calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 20) var(--composer-start); gap: calc(var(--u) * 25);
 }
 .composer-anchor[data-open=true] .composer-form { pointer-events: auto; opacity: 1; transform: none; transition-delay: 80ms, 0ms; }
 .composer-add, .composer-end { width: var(--round); height: var(--round); border-radius: 50%; display: grid; place-items: center; transition: background .2s, transform .2s; }
@@ -185,6 +186,28 @@ button img { pointer-events: none; }
 .attachment-handle:active { cursor: grabbing; }
 .attachment-shell[data-attachments-open=true] .attachment-handle { opacity: 1; }
 .attachment-handle span { width: 50px; height: 5px; border-radius: 4px; background: #f0f0f0; }
+.attachment-menu {
+  position: absolute; z-index: 1;
+  inset: auto auto calc(var(--composer-h) + 7px) var(--composer-start);
+  display: grid; gap: 2px; width: min(164px, calc(100% - var(--composer-start)));
+  padding: 5px; border: 1px solid #eeeff0; border-radius: 17px;
+  background: var(--paper); box-shadow: 0 7px 25px rgb(11 13 16 / 9%);
+  opacity: 0; pointer-events: none; transform: translateY(5px);
+  clip-path: inset(calc(100% - 25px) calc(100% - 30px) 0 0 round 15px);
+  transition: clip-path 190ms cubic-bezier(.22, 1, .36, 1), transform 190ms cubic-bezier(.22, 1, .36, 1), opacity 120ms;
+}
+.attachment-menu[data-open=true] { opacity: 1; pointer-events: auto; transform: none; clip-path: inset(0 round 17px); }
+.attachment-menu button {
+  min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 4px 7px;
+  border-radius: 11px; text-align: left; font-size: 13px;
+}
+.attachment-menu button:is(:hover, :focus-visible) { background: #f0f0f0; }
+.attachment-menu button:focus-visible { outline-offset: -2px; }
+.attachment-menu button > span {
+  width: 25px; height: 25px; display: grid; place-items: center; flex: 0 0 25px;
+  border-radius: 50%; background: #f0f0f0;
+}
+.attachment-menu button img { width: 14px; height: 14px; object-fit: contain; }
 .attachment-tray { padding: 8px 16px 0; }
 .attachment-list {
   display: flex; gap: 6px; list-style: none; margin: 0; padding: 2px;
@@ -300,7 +323,7 @@ button img { pointer-events: none; }
   .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 12px; right: 12px; }
   .side-panel { top: 56px; max-height: 65dvh; }
   .right-panel { z-index: 4; }
-  .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; }
+  .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; --composer-start: 5px; }
   .composer-anchor[data-first=true] { --composer-w: min(82vw, calc(100vw - 24px)); }
   .composer-row { gap: 3px; padding: 5px; }
   .composer-form input { font-size: 14px; }
