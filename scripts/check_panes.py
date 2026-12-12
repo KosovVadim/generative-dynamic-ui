@@ -87,6 +87,7 @@ def check(p):
         ),
     ]
     state = {"user": {"stops": stops, "city": "0"}}
+    state["fixed"] = {"guide": {"target": "map", "text": "Выбери город на карте"}}
     spec = {
         "surfaceId": "trip",
         "catalogId": cat.catalog_id,
@@ -111,6 +112,7 @@ def check(p):
         "revision": 0,
         "epoch": 0,
         "submitted": True,
+        "showGuide": True,
         "draft": "",
         "canvas": canvas,
     }
@@ -139,7 +141,14 @@ def check(p):
             assert abs(a[1] - b[1]) < 1 and a[2] > 1.5 * b[2]
 
     layout(1440)
+    guide = p.locator(".task-guide")
+    expect(guide).to_have_attribute("data-side", "left")
+    layout(390)
+    expect(guide).to_have_attribute("data-side", "inline")
+    layout(1440)
+    expect(guide).to_have_attribute("data-side", "left")
     p.get_by_role("button", name="Вена", exact=True).click()
+    expect(guide).to_have_count(0)
     expect(panes.first.locator("a2ui-basic-text")).to_have_text("Вена")
     for _ in range(2):
         p.get_by_label("Увеличить: Вена", exact=True).click()

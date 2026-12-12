@@ -250,6 +250,7 @@
           ]
         },
         "fixed": {
+          "guide": { "target": "calendar", "text": "Выбери день, чтобы увидеть планы" },
           "events": [
             {
               "id": "flight",

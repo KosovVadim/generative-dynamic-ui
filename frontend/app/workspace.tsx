@@ -398,7 +398,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
           className="canvas-task" aria-busy={!!item.busy}>
           {item.canvas && spec && <div className="canvas-scroll">
             <div className="canvas-content" data-loading={!!item.busy}>
-              <Surface key={item.epoch} canvas={item.canvas} spec={spec} inert={!!item.busy}
+              <Surface key={item.epoch} canvas={item.canvas} guide={item.showGuide} spec={spec} inert={!!item.busy}
                 onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} />
             </div>
           </div>}

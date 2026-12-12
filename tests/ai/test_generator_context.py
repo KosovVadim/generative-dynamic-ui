@@ -105,3 +105,32 @@ def test_system_contract_example_passes_agent_and_backend_validation():
     result = A2UIValidator(catalog).validate(payload, grounded_sources=[])
     assert result.valid, result.errors
     apply_messages({}, result.sanitized_spec["messages"])
+
+
+def test_unfamiliar_task_keeps_guide_optional_and_validates_fixed_data():
+    from ai_engine.a2ui_validator import A2UIValidator
+    from ai_engine.prompts.ui_generator import build_ui_system_prompt
+    from backend.canvas import apply_messages
+
+    prompt = build_ui_system_prompt("rehearsal_cues")
+    assert "Illustration only." not in prompt
+    assert "For unfamiliar tasks" in prompt and "dataModel.fixed.guide" in prompt
+    catalog = get_catalog()
+    spec = {
+        "surfaceId": "rehearsal", "catalogId": catalog.catalog_id,
+        "components": [
+            {"id": "root", "component": "Column", "children": ["cue", "line"]},
+            {"id": "cue", "component": "CheckBox", "label": "Подсказка", "value": {"@path": "/user/show"}},
+            {"id": "line", "component": "Conditional", "condition": {"@path": "/user/show"}, "whenTrue": "first"},
+            {"id": "first", "component": "Text", "text": "Первое слово — Солнце"},
+        ],
+        "dataModel": {
+            "user": {"show": False},
+            "fixed": {"guide": {"target": "cue", "text": "Открой первое слово реплики"}},
+        },
+    }
+    payload = {"messages": [{"version": "1.0", "createSurface": spec}]}
+    result = A2UIValidator(catalog).validate(payload, grounded_sources=[])
+    assert result.valid, result.errors
+    canvas = apply_messages({}, result.sanitized_spec["messages"])
+    assert canvas["state"]["fixed"] == spec["dataModel"]["fixed"]

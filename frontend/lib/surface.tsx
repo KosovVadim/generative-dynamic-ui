@@ -4,6 +4,7 @@ import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
 import { MessageProcessor, type ActionPayload, type ProcessableMessage } from "@a2ui/web_core";
 import { useEffect, useRef, useState } from "react";
 import { createCatalog, rememberInitial } from "./catalog";
+import { Guide } from "./guide";
 import { bindingPath } from "./a2ui-fields";
 import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./protocol";
 
@@ -22,8 +23,8 @@ function rendererNode(node: Node): Node {
   return { ...properties, templates: path && typeof componentId === "string" ? { componentId, path } : [] };
 }
 
-export default function Surface({ canvas, spec, onEdit, onAction, inert = false }: {
-  canvas: Canvas; spec: CatalogSpec; onEdit?: (user: Model) => void; onAction?: (action: ActionPayload) => void; inert?: boolean;
+export default function Surface({ canvas, spec, onEdit, onAction, inert = false, guide = false }: {
+  canvas: Canvas; spec: CatalogSpec; onEdit?: (user: Model) => void; onAction?: (action: ActionPayload) => void; inert?: boolean; guide?: boolean;
 }) {
   const snapshot = useRef(canvas);
   const callbacks = useRef({ onEdit, onAction });
@@ -76,6 +77,7 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false 
     return <p className="workspace-note" role="status">Этот холст использует недоступные компоненты или версию каталога.</p>;
   }
   return <div className="generated-surface" inert={inert} aria-busy={!surface}>
+    {surface && guide && !inert && <Guide canvas={snapshot.current} />}
     {surface && <MarkdownComponentContext.Provider value={PlainText}><A2uiSurface surface={surface} /></MarkdownComponentContext.Provider>}
   </div>;
 }

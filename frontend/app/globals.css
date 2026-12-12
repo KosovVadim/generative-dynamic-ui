@@ -550,3 +550,24 @@ button img { pointer-events: none; }
 .generated-pie[data-legend=true] { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; }
 .generated-pie .chart-legend { flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .generated-pie .chart-legend i { flex: 0 0 9px; border-radius: 50%; }
+
+.generated-surface { position: relative; isolation: isolate; }
+.task-guide {
+  position: absolute; z-index: 1100;
+  padding: 12px 15px; border-radius: 28px; background: var(--paper);
+  color: var(--ink); box-shadow: var(--shadow); font-size: 14px; line-height: 1.35;
+  text-align: center; overflow-wrap: anywhere;
+  animation: guide-in .42s var(--morph) .32s both;
+}
+.task-guide[data-side=left] { right: calc(100% + 32px); }
+.task-guide[data-side=right] { left: calc(100% + 32px); }
+.task-guide[data-side=inline] { position: relative; display: block; margin: 0 auto 16px; max-width: 100%; }
+.task-guide svg {
+  width: 168px; position: absolute; top: 100%; right: -62px; pointer-events: none;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 240; animation: guide-line .52s var(--morph) .55s both;
+}
+.task-guide[data-side=right] svg { left: -62px; right: auto; transform: scaleX(-1); }
+@keyframes guide-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes guide-line { from { stroke-dashoffset: 240; } to { stroke-dashoffset: 0; } }
+.guide-anchor { display: flow-root; }
