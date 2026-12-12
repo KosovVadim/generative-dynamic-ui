@@ -154,7 +154,9 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
   const touchAttachments = useTouchAttachmentTray();
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const base = useRef<HTMLSpanElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const recognition = useRef<Recognition | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -163,6 +165,42 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
   const shown = !tab.busy && (first || expanded || attachmentsOpen);
+  useLayoutEffect(() => {
+    const anchor = box.current;
+    const field = input.current;
+    const baseWidth = base.current;
+    const mirror = measure.current;
+    if (!anchor || !field || !baseWidth || !mirror || !shown) return;
+
+    function resize() {
+      if (!anchor || !field || !baseWidth || !mirror) return;
+      const style = getComputedStyle(field);
+      const lineHeight = parseFloat(style.lineHeight);
+      const controls = anchor.offsetWidth - field.offsetWidth;
+      const available = Math.max(1, baseWidth.offsetWidth - controls);
+      const text = tab.draft + "\u200b";
+      mirror.style.width = "max-content";
+      mirror.textContent = text;
+      const maxWidth = Math.min(96, Math.max(0, window.innerWidth - 24 - baseWidth.offsetWidth));
+      const extra = Math.min(maxWidth, Math.max(0, mirror.offsetWidth - available + (tab.draft ? 2 : 0)));
+      const previous = parseFloat(anchor.style.getPropertyValue("--composer-extra-width")) || 0;
+      mirror.style.width = `${available + extra}px`;
+      const height = Math.min(6 * lineHeight, Math.max(lineHeight, mirror.scrollHeight));
+      anchor.style.setProperty("--composer-grow-delay", extra > previous ? "90ms" : "0ms");
+      anchor.style.setProperty("--composer-extra-width", `${extra}px`);
+      anchor.style.setProperty("--composer-text-height", `${height}px`);
+      field.dataset.scroll = String(mirror.scrollHeight > 6 * lineHeight);
+    }
+
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(baseWidth);
+    document.fonts.addEventListener("loadingdone", resize);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", resize);
+    };
+  }, [tab.draft, shown]);
   const open = (focus = false) => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     setExpanded(true);
@@ -222,13 +260,20 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
       onKeyDown={event => {
         if (!first && event.key === "Escape") { input.current?.blur(); setExpanded(false); }
       }}>
+      <span className="composer-base" ref={base} aria-hidden="true" />
+      <div className="composer-measure" ref={measure} aria-hidden="true" />
       <div className="composer-morph" />
       <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown || tab.busy} onClick={() => open(true)} />
       <form className="composer-form" inert={!shown} onSubmit={submit}>
         <AttachmentComposer open={attachmentsOpen} touch={touchAttachments} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
-          <input ref={input} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
+          <textarea ref={input} rows={1} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
             placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
-            onChange={event => change(event.currentTarget.value)} />
+            onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }} />
           {tab.draft.trim() && !recording
             ? <button className="composer-end send" type="submit" aria-label="Отправить"><ArrowUp /></button>
             : <button className="composer-end" type="button" aria-label={recording ? "Остановить запись" : "Голосовой ввод"}

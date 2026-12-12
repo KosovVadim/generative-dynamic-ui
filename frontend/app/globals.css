@@ -136,9 +136,11 @@ button img { pointer-events: none; }
   --composer-w: min(calc(var(--u) * 1200), calc(100vw - var(--inset) * 2 - var(--round) * 2 - 20px));
   --composer-h: calc(var(--u) * 160);
   --composer-start: calc(var(--u) * 35);
-  position: absolute; z-index: 5; left: 50%; bottom: calc(var(--edge-y) + env(safe-area-inset-bottom)); width: var(--composer-w); height: var(--composer-h);
+  --composer-line: max(18px, calc(var(--u) * 54));
+  --composer-row-h: calc(var(--composer-h) + max(0px, var(--composer-text-height, var(--composer-line)) - var(--composer-line)));
+  position: absolute; z-index: 5; left: 50%; bottom: calc(var(--edge-y) + env(safe-area-inset-bottom)); width: min(calc(100vw - 24px), calc(var(--composer-w) + var(--composer-extra-width, 0px))); height: var(--composer-h);
   transform: translateX(-50%); pointer-events: none;
-  transition: bottom var(--duration) var(--morph), transform var(--duration) var(--morph);
+  transition: bottom var(--duration) var(--morph), transform var(--duration) var(--morph), width 220ms var(--morph);
 }
 .composer-anchor[data-first=true] { bottom: calc(50% - var(--canvas-center-offset)); transform: translate(-50%, 50%); }
 .composer-morph {
@@ -155,7 +157,7 @@ button img { pointer-events: none; }
   transition: opacity 170ms ease-out, transform var(--duration) var(--morph);
 }
 .composer-row {
-  height: var(--composer-h); display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto;
+  height: var(--composer-row-h); transition: height 220ms var(--morph) var(--composer-grow-delay, 0ms); display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto;
   padding: calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 20) var(--composer-start); gap: calc(var(--u) * 25);
 }
 .composer-anchor[data-open=true] .composer-form { pointer-events: auto; opacity: 1; transform: none; transition-delay: 80ms, 0ms; }
@@ -202,7 +204,7 @@ button img { pointer-events: none; }
 .attachment-handle span { width: 50px; height: 5px; border-radius: 4px; background: #f0f0f0; }
 .attachment-menu {
   position: absolute; z-index: 1;
-  inset: auto auto calc(var(--composer-h) + 7px) var(--composer-start);
+  inset: auto auto calc(var(--composer-row-h) + 7px) var(--composer-start);
   display: grid; gap: 2px; width: min(164px, calc(100% - var(--composer-start)));
   padding: 5px; border: 1px solid #eeeff0; border-radius: 17px;
   background: var(--paper); box-shadow: 0 7px 25px rgb(11 13 16 / 9%);
@@ -247,8 +249,20 @@ button img { pointer-events: none; }
 .composer-end:hover { background: #e6e6e8; }
 .composer-end:active { transform: scale(.9); }
 .composer-end[aria-pressed=true], .composer-end.send { background: #26282c; color: white; }
-.composer-form input { width: 100%; border: 0; background: transparent; padding: 0; outline: none; color: var(--ink); font-size: max(12px, calc(var(--u) * 40)); }
-.composer-form input::placeholder { color: #4d5157; opacity: .42; }
+.composer-base, .composer-measure { position: absolute; visibility: hidden; pointer-events: none; }
+.composer-base { width: var(--composer-w); }
+.composer-form textarea, .composer-measure {
+  min-width: 0; border: 0; background: transparent; padding: 0; font: inherit;
+  font-size: max(12px, calc(var(--u) * 40)); line-height: var(--composer-line);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.composer-form textarea {
+  width: 100%; height: var(--composer-text-height, var(--composer-line)); resize: none; outline: none;
+  color: var(--ink); overflow: hidden; min-height: 0;
+  transition: height 220ms var(--morph) var(--composer-grow-delay, 0ms);
+}
+.composer-form textarea[data-scroll=true] { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.composer-form textarea::placeholder { color: #4d5157; opacity: .42; }
 .voice-error { position: absolute; top: -25px; left: 0; right: 0; text-align: center; font-size: 12px; }
 .cancel-run { position: absolute; z-index: 4; bottom: var(--edge-y); left: 50%; transform: translateX(-50%); width: var(--round); height: var(--round); display: grid; place-items: center; border-radius: 50%; background: white; box-shadow: var(--shadow); color: #6b6d72; }
 .cancel-run svg { width: 56%; height: 56%; }
@@ -349,7 +363,7 @@ button img { pointer-events: none; }
   .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; --composer-start: 5px; }
   .composer-anchor[data-first=true] { --composer-w: min(82vw, calc(100vw - 24px)); }
   .composer-row { gap: 3px; padding: 5px; }
-  .composer-form input { font-size: 14px; }
+  .composer-form textarea, .composer-measure { font-size: 14px; }
   .composer-add, .composer-end { width: 32px; height: 32px; }
   .attachment-actions { gap: 5px; }
   .attachment-actions button > span { width: min(52px, 14vw); height: min(52px, 14vw); }

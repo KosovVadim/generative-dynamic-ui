@@ -70,7 +70,7 @@ export function AttachmentComposer({ open, touch, onOpen, files, onAdd, onRemove
       const width = parseFloat(style.width);
       const height = parseFloat(style.height);
       if (!width || !height) return;
-      const radius = inputRow.offsetHeight / 2;
+      const radius = Math.min(inputRow.offsetHeight, node.closest<HTMLElement>(".composer-anchor")?.offsetHeight ?? inputRow.offsetHeight) / 2;
       const fraction = Math.min(1, (space.current?.offsetHeight ?? 0) / 126);
       const expandedRadius = Math.min(36, 33.333333 * width / 373);
       // Keep the fill and hit-testing contour in sync with the current animation frame.
@@ -138,7 +138,7 @@ export function AttachmentComposer({ open, touch, onOpen, files, onAdd, onRemove
         break;
       case "Tab":
         onOpen(false);
-        (event.shiftKey ? trigger.current : row.current?.querySelector("input"))?.focus();
+        (event.shiftKey ? trigger.current : row.current?.querySelector("textarea"))?.focus();
         break;
       case "Home":
         items[0]?.focus();
@@ -169,7 +169,7 @@ export function AttachmentComposer({ open, touch, onOpen, files, onAdd, onRemove
           event.stopPropagation();
           close();
         } else if (event.key === "Tab") {
-          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not([hidden]):not(:disabled)"));
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), textarea:not(:disabled)"));
           const edge = event.shiftKey ? controls[0] : controls.at(-1);
           if (document.activeElement === edge) {
             event.preventDefault();
