@@ -1,0 +1,199 @@
+{
+  "fixed": {
+    "groups": [
+      {
+        "id": "prague",
+        "label": "Прага",
+        "mediaId": "prague",
+        "position": {
+          "lat": 50.0755,
+          "lon": 14.4378
+        }
+      },
+      {
+        "id": "vienna",
+        "label": "Вена",
+        "mediaId": "vienna",
+        "position": {
+          "lat": 48.2082,
+          "lon": 16.3738
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "bridge",
+        "group": "prague",
+        "mediaId": "bridge",
+        "title": "Карлов мост",
+        "description": "Пройти от башни до Малой Страны, пока город просыпается.",
+        "duration": "45 мин",
+        "category": "Прогулки",
+        "estimateEUR": 0
+      },
+      {
+        "id": "castle",
+        "group": "prague",
+        "mediaId": "castle",
+        "title": "Пражский Град",
+        "description": "Начать у собора Святого Вита и спуститься по Нерудовой.",
+        "duration": "3 часа",
+        "category": "Архитектура",
+        "estimateEUR": 18
+      },
+      {
+        "id": "letna",
+        "group": "prague",
+        "mediaId": "letna",
+        "title": "Летна",
+        "description": "Захватить кофе и встретить закат над мостами Влтавы.",
+        "duration": "1 час",
+        "category": "Прогулки",
+        "estimateEUR": 0
+      },
+      {
+        "id": "square",
+        "group": "prague",
+        "mediaId": "square",
+        "title": "Староместская площадь",
+        "description": "Разглядеть куранты и свернуть в тихий Тынский двор.",
+        "duration": "1 час",
+        "category": "Архитектура",
+        "estimateEUR": 0
+      },
+      {
+        "id": "belvedere",
+        "group": "vienna",
+        "mediaId": "belvedere",
+        "title": "Бельведер",
+        "description": "Сначала «Поцелуй» Климта, затем прогулка по садам.",
+        "duration": "2 часа",
+        "category": "Искусство",
+        "estimateEUR": 20
+      },
+      {
+        "id": "schonbrunn",
+        "group": "vienna",
+        "mediaId": "schonbrunn",
+        "title": "Шёнбрунн",
+        "description": "Пройти через парк к Глориетте за панорамой Вены.",
+        "duration": "2 часа",
+        "category": "Прогулки",
+        "estimateEUR": 0
+      },
+      {
+        "id": "prater",
+        "group": "vienna",
+        "mediaId": "prater",
+        "title": "Пратер",
+        "description": "Посмотреть на вечернюю Вену с колеса обозрения.",
+        "duration": "1 час",
+        "category": "Прогулки",
+        "estimateEUR": 15
+      },
+      {
+        "id": "opera",
+        "group": "vienna",
+        "mediaId": "opera",
+        "title": "Венская опера",
+        "description": "Заглянуть за кулисы на экскурсии, если есть места.",
+        "duration": "1 час",
+        "category": "Искусство",
+        "estimateEUR": 15
+      }
+    ]
+  },
+  "user": {
+    "selectedId": "prague",
+    "category": "Все",
+    "groups": [
+      {
+        "id": "prague",
+        "length": 3,
+        "rateEUR": 85,
+        "slots": [
+          {
+            "id": "prague1",
+            "title": "Знакомство со Старым Местом",
+            "itemIds": [
+              "square"
+            ]
+          },
+          {
+            "id": "prague2",
+            "title": "Малая Страна и дворики Кампы",
+            "itemIds": [
+              "bridge"
+            ]
+          },
+          {
+            "id": "prague3",
+            "title": "Утро в Градчанах, вечер над рекой",
+            "itemIds": [
+              "castle"
+            ]
+          },
+          {
+            "id": "prague4",
+            "title": "Вышеград и набережная",
+            "itemIds": []
+          },
+          {
+            "id": "prague5",
+            "title": "Винограды и парк Гребовка",
+            "itemIds": []
+          },
+          {
+            "id": "prague6",
+            "title": "Книжные лавки и кафе Карлина",
+            "itemIds": []
+          }
+        ]
+      },
+      {
+        "id": "vienna",
+        "length": 2,
+        "rateEUR": 110,
+        "slots": [
+          {
+            "id": "vienna1",
+            "title": "Кофе у собора Святого Стефана",
+            "itemIds": [
+              "belvedere"
+            ]
+          },
+          {
+            "id": "vienna2",
+            "title": "Музейный квартал и Ринг",
+            "itemIds": [
+              "prater"
+            ]
+          },
+          {
+            "id": "vienna3",
+            "title": "Рынок Нашмаркт и Сецессион",
+            "itemIds": []
+          },
+          {
+            "id": "vienna4",
+            "title": "Канал и дом Хундертвассера",
+            "itemIds": []
+          },
+          {
+            "id": "vienna5",
+            "title": "Виноградники Гринцинга",
+            "itemIds": []
+          },
+          {
+            "id": "vienna6",
+            "title": "Утро на Дунайском острове",
+            "itemIds": []
+          }
+        ]
+      }
+    ],
+    "departure": "Завтрак и дорога домой",
+    "dailyEUR": 35,
+    "trainEUR": 40
+  }
+}
