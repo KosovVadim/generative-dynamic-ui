@@ -253,7 +253,7 @@ def test_followup_state_replay_and_confirmation(client, agent):
             },
             "invalid_ui",
         ),
-        ({"type": "usage", "stage": "analyst", "input_tokens": 6001, "ms": 2}, "budget_exceeded"),
+        ({"type": "usage", "stage": "analyst", "input_tokens": 20001, "ms": 2}, "budget_exceeded"),
         ({"type": "error", "code": "search_unavailable"}, "search_unavailable"),
         ({"type": "result", "answer": "x", "approve": True}, "invalid_agent_response"),
     ],

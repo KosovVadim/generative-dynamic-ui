@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass
 from typing import Any
+from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 
 
 class Problem(Exception):
@@ -63,5 +64,5 @@ class Budget:
                 self.known = False
             self.inputs += inputs or 0
             self.outputs += outputs or 0
-        if self.calls > 3 or self.searches > 1 or self.inputs > 6000 or self.outputs > 2400:
+        if self.calls > 3 or self.searches > 1 or self.inputs > INPUT_TOKENS or self.outputs > OUTPUT_TOKENS:
             raise Problem("budget_exceeded")

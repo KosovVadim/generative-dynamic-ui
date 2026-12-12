@@ -406,7 +406,7 @@ class AIStarLLMClient:
             parsed = _extract_json_object(content)
         except json.JSONDecodeError as exc:
             finish = getattr(choice, "finish_reason", "unknown")
-            hint = " Generate a MUCH SHORTER JSON (<= 7 components, <= 3 items)." if finish == "length" else ""
+            hint = " Return complete compact JSON. Keep the primary interaction and bindings, remove repetition and optional detail." if finish == "length" else ""
             raise LLMOutputParseError(
                 f"Malformed JSON from {role} (finish_reason={finish}, out_tokens={out_tok}, reasoning={reasoning_tok}): {exc.msg}.{hint}",
                 usage=usage_dict,

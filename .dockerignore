@@ -13,6 +13,7 @@
 !mcp_server/
 !mcp_server/**/*.py
 !shared/
+!shared/generation_limits.py
 !shared/a2ui/**
 !data/
 !data/docs/**

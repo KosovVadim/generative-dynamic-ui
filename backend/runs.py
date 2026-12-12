@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass, field
 
 import httpx
+from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 from pydantic import ValidationError
 
 from .canvas import VERSION, apply_messages
@@ -217,8 +218,8 @@ class Runs:
                     "seconds": self.settings.turn_seconds,
                     "calls": 3,
                     "searches": 1,
-                    "input_tokens": 6000,
-                    "output_tokens": 2400,
+                    "input_tokens": INPUT_TOKENS,
+                    "output_tokens": OUTPUT_TOKENS,
                 },
             )
             async with asyncio.timeout(self.settings.turn_seconds):

@@ -10,6 +10,7 @@ from ai_engine.llm_client import BaseLLMClient, LLMOutputParseError
 from ai_engine.prompts.ui_generator import build_ui_system_prompt
 from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
 from ai_engine.token_budget import TokenBudgetManager
+from shared.generation_limits import UI_RESPONSE_TOKENS
 
 
 async def run_ui_generator(
@@ -48,7 +49,7 @@ async def run_ui_generator(
             role="ui_generator",
             system_prompt=system_prompt,
             user_prompt=user_msg,
-            max_tokens=max_out,
+            max_tokens=min(max_out, UI_RESPONSE_TOKENS),
         )
     except LLMOutputParseError as exc:
         budget.record_call(

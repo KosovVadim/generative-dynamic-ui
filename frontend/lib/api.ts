@@ -101,7 +101,7 @@ export class Api {
         feed.close();
       };
       const abort = () => { cleanup(); reject(new Error("cancelled")); };
-      const timeout = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, 45_000);
+      const timeout = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, 125_000);
       signal.addEventListener("abort", abort, { once: true });
       const stages: RunEvent["stage"][] = ["started", "analyzing", "searching", "generating", "preview", "a2ui", "sources", "confirmation_required", "completed", "cancelled", "error"];
       for (const stage of stages) {

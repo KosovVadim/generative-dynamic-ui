@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     agent_mode: Literal["team", "http"] = "team"
     team_mcp_url: HttpUrl | None = None
     source_dir: Path = Path("sources")
-    turn_seconds: float = Field(default=20, gt=0, le=120)
+    turn_seconds: float = Field(default=110, gt=0, le=120)
     input_per_million: float | None = Field(default=None, ge=0)
     output_per_million: float | None = Field(default=None, ge=0)
     currency: str | None = Field(default=None, pattern="^[A-Z]{3}$")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 from ai_engine.schemas import TokenUsage
 from rag.chunker import count_tokens
 
@@ -16,8 +17,8 @@ class TokenBudgetManager:
     def __init__(
         self,
         max_calls: int = 3,
-        max_input_tokens: int = 6000,
-        max_output_tokens: int = 2400,
+        max_input_tokens: int = INPUT_TOKENS,
+        max_output_tokens: int = OUTPUT_TOKENS,
     ) -> None:
         self.max_calls = max_calls
         self.max_input_tokens = max_input_tokens

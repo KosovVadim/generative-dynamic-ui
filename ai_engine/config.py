@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -41,11 +42,11 @@ class AISettings(BaseSettings):
 
     max_agent_steps: int = 4
     max_llm_calls: int = 3
-    max_input_tokens: int = 6000
-    max_output_tokens: int = 2400
+    max_input_tokens: int = Field(default=INPUT_TOKENS, gt=0, le=INPUT_TOKENS)
+    max_output_tokens: int = Field(default=OUTPUT_TOKENS, gt=0, le=OUTPUT_TOKENS)
 
-    request_timeout_seconds: float = 20.0
-    llm_call_timeout_seconds: float = 12.0
+    request_timeout_seconds: float = 105.0
+    llm_call_timeout_seconds: float = 65.0
     mcp_call_timeout_seconds: float = 4.0
 
 

@@ -53,7 +53,7 @@ async def test_edit_preserves_surface_and_fails_before_call_if_too_large():
     sent = client.complete_json.call_args.kwargs
     assert "saved-view" in sent["user_prompt"] and "keep-me" in sent["user_prompt"]
     assert "Illustration only." not in sent["system_prompt"]
-    request.current_data_model = {"user": {"draft": "long field " * 7000}}
+    request.current_data_model = {"user": {"draft": "long field " * TokenBudgetManager().max_input_tokens}}
     with pytest.raises(BudgetExceededError):
         await run_ui_generator(**args, budget=TokenBudgetManager())
     client.complete_json.assert_awaited_once()
@@ -135,3 +135,45 @@ def test_unfamiliar_task_keeps_guide_optional_and_validates_fixed_data():
     assert result.valid, result.errors
     canvas = apply_messages({}, result.sanitized_spec["messages"])
     assert canvas["state"]["fixed"] == spec["dataModel"]["fixed"]
+
+
+@pytest.mark.asyncio
+async def test_long_surface_still_fits_after_truncated_first_attempt():
+    import json
+    from pathlib import Path
+
+    from ai_engine.config import AISettings
+    from ai_engine.llm_client import LLMOutputParseError
+    from backend.config import Settings
+    from backend.domain import Budget, Problem
+    from shared.generation_limits import UI_RESPONSE_TOKENS
+
+    settings = AISettings(_env_file=None)
+    assert settings.llm_call_timeout_seconds < settings.request_timeout_seconds < Settings(_env_file=None).turn_seconds
+    budget = TokenBudgetManager()
+    assert (settings.max_input_tokens, settings.max_output_tokens) == (budget.max_input_tokens, budget.max_output_tokens)
+    server = Budget()
+    budget.record_call(1000, 600)
+    server.add("analyst", 1000, 600)
+    fixture = Path(__file__).parents[2] / "frontend/lib/demo/collection.json"
+    payload = {"messages": json.loads(fixture.read_text())}
+    size = budget.estimate_text_tokens(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    assert 2400 < size < UI_RESPONSE_TOKENS
+    usage = {"input_tokens": 7000, "output_tokens": UI_RESPONSE_TOKENS}
+    client = AsyncMock()
+    client.complete_json.side_effect = [
+        LLMOutputParseError("finish_reason=length", usage=usage),
+        (payload, usage),
+    ]
+    args = dict(request=AgentRequest(session_id="test", query="Спланируй путешествие"),
+                analysis=AnalysisResult(domain="travel", intent="plan"), catalog=get_catalog(),
+                sources=[], tool_results={}, llm_client=client, budget=budget)
+    with pytest.raises(LLMOutputParseError):
+        await run_ui_generator(**args)
+    assert await run_ui_generator(**args, validation_feedback=["shorten"]) == payload
+    for call in client.complete_json.await_args_list:
+        assert call.kwargs["max_tokens"] == UI_RESPONSE_TOKENS
+        server.add("ui_generator", 7000, UI_RESPONSE_TOKENS)
+    assert budget.remaining_output_tokens() == 0
+    with pytest.raises(Problem, match="budget_exceeded"):
+        Budget().add("ui_generator", 1, settings.max_output_tokens + 1)
