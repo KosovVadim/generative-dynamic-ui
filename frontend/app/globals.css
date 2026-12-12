@@ -140,9 +140,10 @@ button img { pointer-events: none; }
   --composer-row-h: calc(var(--composer-h) + max(0px, var(--composer-text-height, var(--composer-line)) - var(--composer-line)));
   position: absolute; z-index: 5; left: 50%; bottom: calc(var(--edge-y) + env(safe-area-inset-bottom)); width: min(calc(100vw - 24px), calc(var(--composer-w) + var(--composer-extra-width, 0px))); height: var(--composer-h);
   transform: translateX(-50%); pointer-events: none;
-  transition: bottom var(--duration) var(--morph), transform var(--duration) var(--morph), width 220ms var(--morph);
+  transition: bottom var(--duration) var(--morph), transform var(--duration) var(--morph), width 200ms var(--morph),
+    height 220ms var(--morph) var(--composer-grow-delay, 0ms);
 }
-.composer-anchor[data-first=true] { bottom: calc(50% - var(--canvas-center-offset)); transform: translate(-50%, 50%); }
+.composer-anchor[data-first=true] { height: var(--composer-row-h); bottom: calc(50% - var(--canvas-center-offset)); transform: translate(-50%, 50%); }
 .composer-morph {
   position: absolute; bottom: 0; left: 50%; height: calc(var(--u) * 10); width: calc(var(--u) * 610);
   transform: translate(-50%, 50%); border-radius: 999px; background: var(--muted);
@@ -157,7 +158,7 @@ button img { pointer-events: none; }
   transition: opacity 170ms ease-out, transform var(--duration) var(--morph);
 }
 .composer-row {
-  height: var(--composer-row-h); transition: height 220ms var(--morph) var(--composer-grow-delay, 0ms); display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto;
+  height: var(--composer-row-h); transition: height 220ms var(--morph) var(--composer-grow-delay, 0ms); display: grid; align-items: end; grid-template-rows: minmax(0, 1fr); grid-template-columns: auto minmax(0, 1fr) auto;
   padding: calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 20) var(--composer-start); gap: calc(var(--u) * 25);
 }
 .composer-anchor[data-open=true] .composer-form { pointer-events: auto; opacity: 1; transform: none; transition-delay: 80ms, 0ms; }
@@ -256,10 +257,15 @@ button img { pointer-events: none; }
   font-size: max(12px, calc(var(--u) * 40)); line-height: var(--composer-line);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
+/* Clip the final layout while the shell expands, avoiding transient line wraps. */
+.composer-viewport {
+  position: relative; align-self: stretch; min-width: 0; overflow: clip;
+  margin-block: calc((var(--round) - var(--composer-line)) / 2);
+}
 .composer-form textarea {
-  width: 100%; height: var(--composer-text-height, var(--composer-line)); resize: none; outline: none;
+  position: absolute; top: 0; left: 0;
+  width: var(--composer-text-width, 100%); height: var(--composer-text-height, var(--composer-line)); resize: none; outline: none;
   color: var(--ink); overflow: hidden; min-height: 0;
-  transition: height 220ms var(--morph) var(--composer-grow-delay, 0ms);
 }
 .composer-form textarea[data-scroll=true] { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .composer-form textarea::placeholder { color: #4d5157; opacity: .42; }
@@ -362,6 +368,7 @@ button img { pointer-events: none; }
   .right-panel { z-index: 4; }
   .composer-anchor { --composer-w: calc(100vw - 108px); --composer-h: 42px; --composer-start: 5px; }
   .composer-anchor[data-first=true] { --composer-w: min(82vw, calc(100vw - 24px)); }
+  .composer-viewport { margin-block: calc((32px - var(--composer-line)) / 2); }
   .composer-row { gap: 3px; padding: 5px; }
   .composer-form textarea, .composer-measure { font-size: 14px; }
   .composer-add, .composer-end { width: 32px; height: 32px; }

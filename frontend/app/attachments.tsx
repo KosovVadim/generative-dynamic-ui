@@ -70,7 +70,7 @@ export function AttachmentComposer({ open, touch, onOpen, files, onAdd, onRemove
       const width = parseFloat(style.width);
       const height = parseFloat(style.height);
       if (!width || !height) return;
-      const radius = Math.min(inputRow.offsetHeight, node.closest<HTMLElement>(".composer-anchor")?.offsetHeight ?? inputRow.offsetHeight) / 2;
+      const radius = ((trigger.current?.offsetHeight ?? 0) + 2 * parseFloat(getComputedStyle(inputRow).paddingBottom)) / 2;
       const fraction = Math.min(1, (space.current?.offsetHeight ?? 0) / 126);
       const expandedRadius = Math.min(36, 33.333333 * width / 373);
       // Keep the fill and hit-testing contour in sync with the current animation frame.

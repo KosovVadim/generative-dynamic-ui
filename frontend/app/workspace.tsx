@@ -145,6 +145,8 @@ type Recognition = {
   lang: string; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onend: (() => void) | null; onerror: (() => void) | null; start(): void; abort(): void;
 };
+const MAX_PROMPT_LINES = 9;
+
 function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
   first: boolean; tab: Tab; change: (value: string) => void; send: () => void;
   files: Attachment[]; addFiles: (files: File[]) => void; removeFile: (id: string) => void;
@@ -176,20 +178,26 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
       if (!anchor || !field || !baseWidth || !mirror) return;
       const style = getComputedStyle(field);
       const lineHeight = parseFloat(style.lineHeight);
-      const controls = anchor.offsetWidth - field.offsetWidth;
-      const available = Math.max(1, baseWidth.offsetWidth - controls);
-      const text = tab.draft + "\u200b";
+      const viewport = field.parentElement!;
+      // Measure the final text column independently of the animated capsule.
+      const controls = parseFloat(getComputedStyle(anchor).width) - parseFloat(getComputedStyle(viewport).width);
+      const initial = baseWidth.getBoundingClientRect().width;
+      const available = Math.max(1, initial - controls);
       mirror.style.width = "max-content";
-      mirror.textContent = text;
-      const maxWidth = Math.min(96, Math.max(0, window.innerWidth - 24 - baseWidth.offsetWidth));
-      const extra = Math.min(maxWidth, Math.max(0, mirror.offsetWidth - available + (tab.draft ? 2 : 0)));
+      mirror.textContent = field.value + "\u200b";
+      const maxExtra = Math.min(168, Math.max(0, window.innerWidth - 24 - initial));
+      const extra = Math.min(maxExtra, Math.max(0, Math.ceil(mirror.getBoundingClientRect().width - available + 2)));
       const previous = parseFloat(anchor.style.getPropertyValue("--composer-extra-width")) || 0;
-      mirror.style.width = `${available + extra}px`;
-      const height = Math.min(6 * lineHeight, Math.max(lineHeight, mirror.scrollHeight));
-      anchor.style.setProperty("--composer-grow-delay", extra > previous ? "90ms" : "0ms");
+      const width = Math.floor(available + extra);
+      mirror.style.width = `${width}px`;
+      const lines = Math.max(1, Math.round(mirror.scrollHeight / lineHeight));
+      anchor.style.setProperty("--composer-grow-delay", extra > previous && lines > 1 ? "100ms" : "0ms");
       anchor.style.setProperty("--composer-extra-width", `${extra}px`);
-      anchor.style.setProperty("--composer-text-height", `${height}px`);
-      field.dataset.scroll = String(mirror.scrollHeight > 6 * lineHeight);
+      anchor.style.setProperty("--composer-text-width", `${width}px`);
+      anchor.style.setProperty("--composer-text-height", `${Math.min(MAX_PROMPT_LINES, lines) * lineHeight}px`);
+      field.dataset.scroll = String(lines > MAX_PROMPT_LINES);
+      if (lines <= MAX_PROMPT_LINES) field.scrollTop = 0;
+      else if (field.selectionStart === field.value.length) field.scrollTop = field.scrollHeight;
     }
 
     resize();
@@ -266,14 +274,16 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
       <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown || tab.busy} onClick={() => open(true)} />
       <form className="composer-form" inert={!shown} onSubmit={submit}>
         <AttachmentComposer open={attachmentsOpen} touch={touchAttachments} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
-          <textarea ref={input} rows={1} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
-            placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
-            onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }
-            }} />
+          <div className="composer-viewport">
+            <textarea ref={input} rows={1} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
+              placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
+              onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }} />
+          </div>
           {tab.draft.trim() && !recording
             ? <button className="composer-end send" type="submit" aria-label="Отправить"><ArrowUp /></button>
             : <button className="composer-end" type="button" aria-label={recording ? "Остановить запись" : "Голосовой ввод"}
