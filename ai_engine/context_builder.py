@@ -67,7 +67,7 @@ def build_ui_generator_user_message(
     )
     sections: list[str] = [
         catalog_text,
-        "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False),
+        "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False, exclude_defaults=True),
         "Original user request:\n" + wrap_untrusted("user_query", request.query),
     ]
 
@@ -79,7 +79,7 @@ def build_ui_generator_user_message(
     if tool_results:
         sections.append(
             "Tool data (untrusted external data; do not invent missing prices):\n"
-            + wrap_untrusted("tool_results", json.dumps(tool_results, ensure_ascii=False))
+            + wrap_untrusted("tool_results", json.dumps(tool_results, ensure_ascii=False, separators=(",", ":")))
         )
 
     if request.current_ui_spec is not None:
@@ -87,9 +87,12 @@ def build_ui_generator_user_message(
             "current_ui_spec": request.current_ui_spec,
             "current_data_model": request.current_data_model or {},
         }
-        ui_text = "Existing UI to update incrementally:\n" + json.dumps(ui_state_payload, ensure_ascii=False)
-        if count_tokens("\n\n".join(sections) + "\n\n" + ui_text) <= max_context_tokens:
-            sections.append(ui_text)
+        ui_text = "Existing UI to update incrementally:\n" + json.dumps(
+            ui_state_payload, ensure_ascii=False, separators=(",", ":")
+        )
+        # Edits require the original surface. Let reserve_call reject oversize inputs
+        # rather than silently turning an edit into a new workspace.
+        sections.append(ui_text)
 
     if sources:
         rag_lines: list[str] = ["Verified RAG sources (cite only these source_ids):"]
@@ -102,11 +105,7 @@ def build_ui_generator_user_message(
             tentative = "\n\n".join(sections + ["\n".join(rag_lines + [candidate])])
             if count_tokens(tentative) <= max_context_tokens:
                 rag_lines.append(candidate)
-            else:
-                break
         if len(rag_lines) > 1:
             sections.append("\n".join(rag_lines))
-    else:
-        sections.append("RAG sources: none found. Do not invent document citations.")
 
     return "\n\n".join(sections)

@@ -23,10 +23,14 @@ async def run_ui_generator(
     validation_feedback: list[str] | None = None,
 ) -> dict[str, Any]:
     """Run UI Generator within remaining token budget and return raw JSON payload."""
-    system_prompt = build_ui_system_prompt(analysis.domain)
+    # Give edits and repairs the space otherwise used by a design example.
+    domain = "" if request.current_ui_spec is not None or validation_feedback else analysis.domain
+    system_prompt = build_ui_system_prompt(domain)
     sys_tokens = budget.estimate_text_tokens(system_prompt)
-    max_context = max(800, budget.remaining_input_tokens() - sys_tokens - 100)
-
+    feedback = ""
+    if validation_feedback:
+        feedback = "\n\nPrevious output failed validation. Fix these errors:\n- " + "\n- ".join(validation_feedback)
+    max_context = budget.remaining_input_tokens() - sys_tokens - budget.estimate_text_tokens(feedback) - 100
     user_msg = build_ui_generator_user_message(
         request=request,
         analysis=analysis,
@@ -34,9 +38,7 @@ async def run_ui_generator(
         sources=sources,
         tool_results=tool_results,
         max_context_tokens=max_context,
-    )
-    if validation_feedback:
-        user_msg += "\n\nPrevious output failed validation. Fix these errors:\n- " + "\n- ".join(validation_feedback)
+    ) + feedback
 
     est_in = sys_tokens + budget.estimate_text_tokens(user_msg)
     max_out = budget.reserve_call(estimated_input=est_in, min_output_reserve=250)

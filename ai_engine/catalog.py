@@ -169,20 +169,31 @@ class A2UICatalog:
                         arg_props.extend(sub.get("properties", {}).get("args", {}).get("properties", {}).keys())
             fn_sigs.append(f"{fname}({', '.join(arg_props)})" if arg_props else fname)
         lines.append("Client functions (@call): " + "; ".join(fn_sigs))
-        lines.append(
-            "Prop shapes: Select options=[{id,label}]; ChoicePicker options=[{value,label}]; "
-            "Table columns=[{key,label,format?}] & rows=[{id,...}]; "
-            "BarChart/LineChart series=[{id,label?,points:[{category,value}]}]; "
-            "Calendar events=[{id,label,date:'YYYY-MM-DD',endDate?}]; "
-            "Stepper steps and Kanban groups=[{id,label}]; "
-            "Kanban cardTemplate and SortableList itemTemplate are child IDs, use relative @path in those templates; "
-            "EditableDataGrid columns are Table columns with editable:true where editing is allowed; "
-            "For row removal use a local removeItem action with relative item ID; "
-            "Flashcard front/back are child IDs; RangeSlider.value binds [min,max]; "
-            "Timer.state binds {status:'idle',elapsedMs:0}; "
-            "Initialize all editable bindings under /user with the right type. "
-            "Metric.value is DynamicString (use string or formatCurrency(...), NOT raw number)."
-        )
+        # Match shape hints to the prompt view, not the full validator catalog.
+        visible = self.components.keys() if component_names is None else self.components.keys() & component_names
+        shapes = {
+            "Button": "child=Text id",
+            "List": "children={componentId,path} for templates",
+            "Select": "options=[{id,label}]",
+            "ChoicePicker": "options=[{value,label}]",
+            "Table": "columns=[{key,label,format?}], format=text|number|boolean|date, rows=[{id,...}]",
+            "EditableDataGrid": "columns=[{key,label,editable:true}], rows=[{id,...}]",
+            "BarChart": "series=[{id,label?,points:[{category,value}]}]",
+            "LineChart": "series=[{id,label?,points:[{category,value}]}]",
+            "Calendar": "events=[{id,label,date:'YYYY-MM-DD',endDate?}]",
+            "Stepper": "steps=[{id,label}]",
+            "Kanban": "groups=[{id,label}], cardTemplate=child id with relative @path",
+            "SortableList": "itemTemplate=child id with relative @path",
+            "Flashcard": "front/back=child IDs",
+            "RangeSlider": "value=[min,max]",
+            "Timer": "state={status:'idle',elapsedMs:0}",
+            "Metric": "value=DynamicString, use formatCurrency for money",
+        }
+        for name, hint in shapes.items():
+            if name in visible:
+                lines.append(f"{name}: {hint}")
+        if "removeItem" in self.functions and visible & {"List", "EditableDataGrid", "SortableList"}:
+            lines.append("For row removal use local removeItem with relative item ID.")
         # Only expose events dispatched by the workspace's generated Button handler.
         if "search_flights" in self.allowed_actions and "Button" in self.components and (
             component_names is None or "Button" in component_names

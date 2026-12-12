@@ -1,0 +1,79 @@
+"""Check actual prompt assembly without making provider calls."""
+
+from unittest.mock import AsyncMock
+
+import pytest
+
+from ai_engine.catalog import get_catalog
+from ai_engine.context_builder import build_ui_generator_user_message
+from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
+from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
+from ai_engine.ui_generator import run_ui_generator
+
+
+def test_prompt_hints_match_visible_components():
+    catalog = get_catalog()
+    prompt = catalog.to_compact_prompt_spec({"List", "Table", "Button"})
+    assert "format=text|number|boolean|date" in prompt
+    assert "Timer:" not in prompt and "Kanban:" not in prompt
+    assert "Kanban:" in catalog.to_compact_prompt_spec()
+
+
+def test_shorter_evidence_still_fits_after_oversized_chunk():
+    args = dict(
+        request=AgentRequest(session_id="test", query="Сравнить"),
+        analysis=AnalysisResult(domain="comparison", intent="Сравнить"),
+        catalog=get_catalog(),
+        tool_results={},
+    )
+    base = build_ui_generator_user_message(**args, sources=[], max_context_tokens=6000)
+    prompt = build_ui_generator_user_message(
+        **args,
+        sources=[
+            SourceRef(source_id="long", doc_id="a", title="A", excerpt="word " * 3000),
+            SourceRef(source_id="short", doc_id="b", title="B", excerpt="proof"),
+        ],
+        max_context_tokens=TokenBudgetManager.estimate_text_tokens(base) + 150,
+    )
+    assert "[short]" in prompt and "[long]" not in prompt
+
+
+async def test_edit_preserves_surface_and_fails_before_call_if_too_large():
+    client = AsyncMock()
+    client.complete_json.return_value = ({}, {})
+    request = AgentRequest(
+        session_id="test", query="Смени название",
+        current_ui_spec={"surfaceId": "saved-view"},
+        current_data_model={"user": {"draft": "keep-me"}},
+    )
+    args = dict(request=request, analysis=AnalysisResult(domain="travel", intent="rename"),
+                catalog=get_catalog(), sources=[], tool_results={}, llm_client=client)
+    await run_ui_generator(**args, budget=TokenBudgetManager())
+    sent = client.complete_json.call_args.kwargs
+    assert "saved-view" in sent["user_prompt"] and "keep-me" in sent["user_prompt"]
+    assert "Illustration only." not in sent["system_prompt"]
+    request.current_data_model = {"user": {"draft": "long field " * 7000}}
+    with pytest.raises(BudgetExceededError):
+        await run_ui_generator(**args, budget=TokenBudgetManager())
+    client.complete_json.assert_awaited_once()
+
+
+async def test_retry_reserves_room_for_validation_feedback():
+    client = AsyncMock()
+    client.complete_json.return_value = ({}, {})
+    budget = TokenBudgetManager()
+    args = dict(
+        request=AgentRequest(session_id="test", query="План поездки"),
+        analysis=AnalysisResult(domain="travel", intent="plan"),
+        catalog=get_catalog(), tool_results={}, llm_client=client,
+        validation_feedback=["invalid property " * 200],
+    )
+    await run_ui_generator(**args, budget=budget, sources=[])
+    first = client.complete_json.call_args.kwargs
+    used = sum(budget.estimate_text_tokens(first[k]) for k in ("user_prompt", "system_prompt"))
+    budget = TokenBudgetManager(max_input_tokens=used + 150)
+    source = SourceRef(source_id="big", doc_id="a", title="A", excerpt="word " * 240)
+    await run_ui_generator(**args, budget=budget, sources=[source])
+    sent = client.complete_json.call_args.kwargs
+    assert "invalid property" in sent["user_prompt"] and "[big]" not in sent["user_prompt"]
+    assert "Illustration only." not in sent["system_prompt"]
