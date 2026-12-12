@@ -327,7 +327,34 @@ export default function Workspace({ demo }: { demo: boolean }) {
   const app = useWorkspaces(demo);
   const { active, open, tabs } = app.store;
   const tab = tabs[active];
-  const [focused, setFocused] = useState(false);
+  const [manualFocus, setManualFocus] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [panelsFor, setPanelsFor] = useState<string>();
+  const focused = manualFocus || (mobile && panelsFor !== active && !!(tab.busy || tab.canvas));
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 670px)");
+    const sync = () => setMobile(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  function toggleFocus() {
+    setManualFocus(!focused);
+    setPanelsFor(focused ? active : undefined);
+  }
+
+  function send() {
+    if (mobile) {
+      setPanelsFor(undefined);
+      setLeft(false);
+      setRight(false);
+      setOverview(false);
+    }
+    void app.submit(active);
+  }
+
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const [overview, setOverview] = useState(false);
@@ -425,13 +452,13 @@ export default function Workspace({ demo }: { demo: boolean }) {
 
     <span className="circle tools-toggle" aria-hidden="true"><Icon name="tools" /></span>
     <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
-      onClick={() => setFocused(!focused)} />
+      onClick={toggleFocus} />
 
     <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} ready={tab.generationReady ?? 0} motion={motion} canvas={canvas} />
     {tab.busy && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
     <Composer key={active} first={!tab.busy && !tab.canvas && !tab.submitted && !focused} tab={tab} change={value => app.setDraft(active, value)}
         files={attachmentDrafts[active] ?? []} addFiles={addFiles} removeFile={removeFile}
-        send={() => void app.submit(active)} />
+        send={send} />
 
     {tab.proposal && <div className="confirmation-backdrop"><section className="confirmation" role="dialog" aria-modal="true" aria-label="Подтверждение">
       <h2>Подтвердить изменение?</h2>

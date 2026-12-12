@@ -362,6 +362,7 @@ button img { pointer-events: none; }
 @media (max-width: 670px) {
   .workbench { --u: .2952px; --inset: 12px; --edge-y: 9px; --panel-w: min(72vw, 254px); border-radius: 0; }
   .workbench:not([data-focus=true]) { --canvas-lead: 22px; }
+  .workbench[data-focus=true] { --canvas-lead: 8px; }
   .chrome { justify-content: space-between; }
   .tab-track { display: none; }
   .mobile-tabs { display: flex; align-items: center; gap: 8px; height: var(--round); padding-inline: 16px; border-radius: 99px; background: white; box-shadow: var(--shadow); font-size: 13px; }
