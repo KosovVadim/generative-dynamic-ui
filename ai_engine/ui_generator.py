@@ -36,10 +36,15 @@ async def run_ui_generator(
         max_context_tokens=max_context,
     )
     if validation_feedback:
-        user_msg += "\n\nPrevious output failed validation. Fix these errors:\n- " + "\n- ".join(validation_feedback)
+        feedback = "\n- ".join(error[:200] for error in validation_feedback[:3])
+        user_msg += "\n\nRetry with minimal JSON, aim below 550 tokens. Fix:\n- " + feedback
 
     est_in = sys_tokens + budget.estimate_text_tokens(user_msg)
     max_out = budget.reserve_call(estimated_input=est_in, min_output_reserve=250)
+    # Leave space for a complete repair only when another call can fit.
+    if (validation_feedback is None and budget.remaining_calls() > 1
+            and budget.remaining_input_tokens() >= 2 * est_in + 150 and max_out >= 1800):
+        max_out -= 800
 
     try:
         raw, usage = await llm_client.complete_json(

@@ -19,8 +19,49 @@ if str(SHARED_A2UI_DIR) not in sys.path:
     sys.path.insert(0, str(SHARED_A2UI_DIR))
 
 
+def _guard_catalog_branches(catalog: dict[str, Any]) -> dict[str, Any]:
+    """Skip recursive argument checks for branches with a different required tag."""
+    definitions = catalog["$defs"].copy()
+    for union, group, tag in (
+        ("anyComponent", "components", "component"),
+        ("anyFunction", "functions", "@call"),
+    ):
+        schema = definitions[union]
+        branches = []
+        for branch in schema["oneOf"]:
+            name = branch.get("$ref", "").removeprefix(f"#/{group}/")
+            target = catalog[group].get(name, {})
+            # Keep the original reference and all its restrictions, including
+            # evaluated-property annotations used by the enclosing wire schema.
+            if target.get("type") == "object" and any(
+                tag in part.get("required", [])
+                and part.get("properties", {}).get(tag, {}).get("const") == name
+                for part in [target, *target.get("allOf", [])]
+            ):
+                branch = {
+                    "if": {"properties": {tag: {"const": name}}, "required": [tag]},
+                    "then": branch,
+                    "else": False,
+                }
+            branches.append(branch)
+        definitions[union] = {**schema, "oneOf": branches}
+    return {**catalog, "$defs": definitions}
+
+
 def _build_validators(catalog_dict: dict[str, Any]) -> tuple[Draft202012Validator, Registry]:
+    catalog_dict = _guard_catalog_branches(catalog_dict)
     common = json.loads((SPEC_DIR / "common_types.json").read_text(encoding="utf-8"))
+    # unevaluatedProperties revalidates every nested call to discover the
+    # evaluated names. All current branches declare the same envelope keys.
+    defs = common["$defs"]
+    call = defs["FunctionCall"]
+    variants = [defs["IndexSystemFunction"], *catalog_dict["functions"].values()]
+    if call.get("unevaluatedProperties") is False and all(
+        set(variant.get("properties", {})) == {"@call", "args"} for variant in variants
+    ):
+        del call["unevaluatedProperties"]
+        call["properties"] = dict.fromkeys([*defs["FunctionCommon"]["properties"], "args"], True)
+        call["additionalProperties"] = False
     wire = json.loads((SPEC_DIR / "agent_to_renderer.json").read_text(encoding="utf-8"))
     registry = Registry().with_resources(
         (uri, Resource.from_contents(document))

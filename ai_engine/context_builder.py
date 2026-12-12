@@ -18,7 +18,7 @@ _DOMAIN_COMPONENTS = (
     ({"travel", "trip", "itinerary", "route"}, {"List", "Table", "Timeline", "NumberInput", "DateTimeInput", "SortableList", "EditableDataGrid", "Select", "Map"}),
     ({"flights", "flight"}, {"List", "Table", "Select", "CheckBox", "DateTimeInput", "RangeSlider", "NumberInput"}),
     ({"workload", "assignment", "team", "kanban"}, {"Kanban", "List", "SortableList", "Select", "Table", "EditableDataGrid", "ProgressBar"}),
-    ({"practice", "education", "quiz", "learning", "math", "exercise"}, {"NumberInput", "TextField", "ChoicePicker", "Stepper", "Flashcard", "ProgressBar", "Timer"}),
+    ({"practice", "education", "quiz", "learning", "math", "exercise"}, {"NumberInput", "TextField", "ChoicePicker", "CheckBox", "List", "Stepper", "Flashcard", "ProgressBar", "Timer"}),
     ({"comparison", "compare", "diff"}, {"Table", "List", "Card", "Select", "SearchInput", "SortableList", "BarChart"}),
 )
 
@@ -67,7 +67,7 @@ def build_ui_generator_user_message(
     )
     sections: list[str] = [
         catalog_text,
-        "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False),
+        "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False, exclude_defaults=True),
         "Original user request:\n" + wrap_untrusted("user_query", request.query),
     ]
 
@@ -87,7 +87,7 @@ def build_ui_generator_user_message(
             "current_ui_spec": request.current_ui_spec,
             "current_data_model": request.current_data_model or {},
         }
-        ui_text = "Existing UI to update incrementally:\n" + json.dumps(ui_state_payload, ensure_ascii=False)
+        ui_text = "Existing UI to update incrementally:\n" + json.dumps(ui_state_payload, ensure_ascii=False, separators=(",", ":"))
         if count_tokens("\n\n".join(sections) + "\n\n" + ui_text) <= max_context_tokens:
             sections.append(ui_text)
 

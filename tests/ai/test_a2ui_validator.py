@@ -5,6 +5,27 @@ from ai_engine.catalog import get_catalog
 from ai_engine.schemas import SourceRef
 
 
+def test_nested_calls_keep_strict_envelope_and_argument_validation():
+    catalog = get_catalog()
+    validator = A2UIValidator(catalog)
+    inner = {"@call": "filterRows", "args": {
+        "items": {"@path": "/user/tasks"}, "field": "done", "op": "equals", "value": True,
+    }}
+    count = {"@call": "countItems", "args": {"items": inner}}
+    node = {"id": "root", "component": "ProgressBar", "value": count, "max": 7}
+    payload = {"messages": [{"version": "1.0", "createSurface": {
+        "surfaceId": "main", "catalogId": catalog.catalog_id, "components": [node],
+    }}]}
+    assert validator.validate(payload, []).valid
+    inner["extra"] = True
+    assert not validator.validate(payload, []).valid
+    del inner["extra"]
+    inner["args"]["op"] = "invalid"
+    assert not validator.validate(payload, []).valid
+    inner["@call"] = "unknown"
+    assert not validator.validate(payload, []).valid
+
+
 def test_validator_accepts_valid_a2ui_1_0_and_strips_hallucinated_citation() -> None:
     catalog = get_catalog()
     validator = A2UIValidator(catalog)

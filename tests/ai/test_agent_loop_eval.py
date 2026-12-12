@@ -6,9 +6,30 @@ import pytest
 
 from ai_engine.agent_loop import run_agent_loop
 from ai_engine.config import AISettings, ROOT_DIR
-from ai_engine.llm_client import MockLLMClient
+from ai_engine.llm_client import LLMOutputParseError, MockLLMClient
 from ai_engine.schemas import AgentRequest
 from rag.retriever import LocalVectorRetriever
+
+
+async def test_ui_can_recover_after_consuming_first_attempt_limit():
+    limits = []
+
+    class TruncatedClient(MockLLMClient):
+        async def complete_json(self, **kwargs):
+            if kwargs["role"] == "analyst":
+                return {"domain": "education", "intent": "study"}, {"input_tokens": 400, "output_tokens": 100}
+            limits.append(kwargs["max_tokens"])
+            if len(limits) == 1:
+                raise LLMOutputParseError("length", usage={"input_tokens": 2100, "output_tokens": limits[0]})
+            return await super().complete_json(**kwargs)
+
+    events = [event async for event in run_agent_loop(
+        AgentRequest(session_id="length", query="Plan my week"),
+        settings=AISettings(llm_provider="mock"),
+        llm_client=TruncatedClient(),
+    )]
+    assert len(limits) == 2 and limits[1] >= 800 and sum(limits) == 2300
+    assert any(event.type == "a2ui_spec" for event in events)
 
 
 @pytest.mark.parametrize("root_id,valid", [("root", True), ("other", False)])

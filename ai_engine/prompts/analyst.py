@@ -8,17 +8,5 @@ Rules:
 2. Explicit user request parameters ALWAYS override saved user preferences.
 3. Never invent missing parameters (e.g., dates, cities, budgets). List missing required parameters in "missing_fields".
 4. Set "needs_flights_tool": true ONLY when the user is explicitly asking to find/compare flights.
-5. Set rag_queries to [] when the request is self-contained, theoretical, or an interface prototype without a requested source. Search only for needed document evidence; write any query in the user's language.
-6. State the requested result in intent; distinguish constraints from the result. Do not prescribe a layout or widgets. Set suggested_components to [].
-7. Return ONLY a valid JSON object matching this schema:
-{
-  "domain": "string (e.g. budget, workload, travel, comparison, custom)",
-  "intent": "concise description of user goal",
-  "parameters": {"key": "value"},
-  "constraints": ["list of constraints"],
-  "missing_fields": ["list of missing required fields"],
-  "rag_queries": ["1 concise search query for the knowledge base, or empty list"],
-  "needs_flights_tool": false,
-  "flight_params": {"origin": null, "destination": null, "depart_date": null, "passengers": 1},
-  "suggested_components": []
-}"""
+5. Return compact JSON. For self-contained tasks normally emit ONLY {"domain":"short English category","intent":"one short phrase naming the requested result"}. The generator also gets the original request. Omit layout advice, empty fields and defaults.
+6. Optional fields: parameters (object), constraints and missing_fields (string arrays). Only for needed document evidence add rag_queries (one query in the user's language in an array). For flight searches include needs_flights_tool and flight_params (origin, destination, depart_date, passengers when given)."""
