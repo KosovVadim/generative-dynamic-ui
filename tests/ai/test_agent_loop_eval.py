@@ -11,6 +11,28 @@ from ai_engine.schemas import AgentRequest
 from rag.retriever import LocalVectorRetriever
 
 
+@pytest.mark.parametrize("root_id,valid", [("root", True), ("other", False)])
+async def test_explicit_surface_root(root_id, valid):
+    class ExplicitRootClient(MockLLMClient):
+        async def complete_json(self, **kwargs):
+            payload, usage = await super().complete_json(**kwargs)
+            if kwargs["role"] == "ui_generator":
+                payload["messages"][0]["createSurface"]["rootId"] = root_id
+            return payload, usage
+
+    events = [event async for event in run_agent_loop(
+        AgentRequest(session_id="root-test", query="Сравни два тарифа"),
+        settings=AISettings(llm_provider="mock"),
+        llm_client=ExplicitRootClient(),
+    )]
+    specs = [event.payload for event in events if event.type == "a2ui_spec"]
+    assert bool(specs) == valid
+    if valid:
+        assert "rootId" not in specs[0]["messages"][0]["createSurface"]
+    else:
+        assert any(event.type == "error" for event in events)
+
+
 @pytest.mark.parametrize(
     "query,expected_domain,expect_flights_tool",
     [

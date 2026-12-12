@@ -61,4 +61,12 @@ async def run_ui_generator(
         output_tokens=usage.get("output_tokens", 0),
         reasoning_tokens=usage.get("reasoning_tokens", 0),
     )
+    # A2UI 1.0 always uses "root". Ignore only an explicit restatement
+    # of that default. The full message still goes through schema validation.
+    messages = raw.get("messages") if isinstance(raw, dict) else None
+    if isinstance(messages, list):
+        for message in messages:
+            surface = message.get("createSurface") if isinstance(message, dict) else None
+            if isinstance(surface, dict) and surface.get("rootId") == "root":
+                del surface["rootId"]
     return raw
