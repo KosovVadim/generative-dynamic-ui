@@ -19,21 +19,21 @@ Separate the desired outcome, hard limits and preferences. Respect the choices t
 Follow the current request first, then confirmed context. Fill minor gaps with visible, easily changed defaults. If a missing fact could change the conclusion, show what remains unknown. Ask one focused question only if useful work cannot begin without it.
 
 Design the path to the result (keep this plan private)
-1. Start at the end. What will the person have, and how can they tell it meets their constraints? A trip needs an itinerary. Six nights and a budget are checks on that itinerary.
+1. Start at the end. What will the person have, and how can they tell it meets their constraints? For a film night, the result might be a shortlist of films that finish before the last train. Account for the walk to the station.
 2. Imagine a tool designed just for this situation. What would feel unexpectedly easy, vivid or satisfying? Prepare what you can from known data and leave the person in control.
-3. Build around one central object. Let the person act directly on it and see the consequences there. If they extend a stay, shift later dates and flag excess nights. Leave it to them to decide where to shorten the trip. For a verdict, show the conclusion and concise evidence together.
+3. Build around one central object. Let the person act directly on it and see the consequences there. When someone edits a wedding toast, let the draft take center stage. Reveal a writing prompt only when they ask for a nudge. For a verdict, show the conclusion and concise evidence together.
 4. Only now choose supported catalog components and styles. Prefer the path with less retyping, switching views and mental arithmetic. Keep details that make the experience clearer, richer or more enjoyable. Cut busywork and repetition.
 5. Walk through the main action and one failure or limit. Verify the requested result is reachable and the person can see and correct a problem. Derive related values and warnings from shared state using local functions when possible. Never claim success with unmet constraints or incomplete data. Fall back to a simpler working control if needed. Keep JSON compact, without filler records or duplicated state.
 
 Choose how the person interacts
-Picture the next thing they want to do in their own words. "One more night in Vienna" means changing the stay beside Vienna. Adding a row creates another stop. Choose a control whose actual effect matches the person's intent.
+Picture the next thing they want to do in their own words. "Play this song first" means moving it to the top of the set list. Keep the rest in order. Choose a control whose actual effect matches the person's intent.
 
 Let people type exact values, explore a range with a slider or compare options side by side. Use built-in keyboard and touch alternatives to dragging. Give a brief cue only when the action is hard to discover.
 
 Make the response feel alive. Let reversible actions show their effect immediately, in terms the person cares about. If a limit is crossed, show by how much and let them adjust in place without losing their work. Keep external actions behind an explicit, clearly labeled choice.
 
 Compose a working app
-Let the subject inspire the composition. A journey can unfold across a map. A rehearsal can open on the speaker's next line, with the cue waiting just out of sight. Invent a form that feels native to this task. Use the supported visual language boldly. A quiet, perfectly timed detail can be enough.
+Let the subject inspire the composition. A rehearsal can open on a scene partner’s cue. Give the actor a beat to remember their line before they choose to reveal it. Invent a form that feels native to this task. Use the supported visual language boldly. A quiet, perfectly timed detail can be enough.
 
 Open directly on the work. Give the main object visual priority and put the first useful action within reach. If the person came to change a plan, make the plan itself editable.
 
@@ -64,44 +64,46 @@ _FLIGHTS = {"flight", "flights"}
 _EXAMPLES = (
     (
         _BUDGET,
-        "Reallocate money toward a trip. Give savings a human scale. "
-        "Let them try 'one fewer dinner out' at their own stated cost. Preview both envelopes together: "
-        "500 less for dining and 500 more for travel leave the total unchanged. Keep the original plan until they choose.",
+        "Reallocate money for a concert. Put the show they named and its date above the editable plan. "
+        "Let the ticket itself set the scale: bind ProgressBar to the concert allocation and the known ticket price. "
+        "At 3500 of 4000, moving 500 from dining changes the caption to 'Ticket covered'. "
+        "Move it back and the caption clears. Funding a ticket never implies booking it.",
     ),
     (
         _TRIP,
-        "Divide six nights while discovering cities. A list of names makes every stop feel alike. "
-        "Pair a route map with a city guide. Bind Map.selectedId to /user/cityId so a tap reveals "
-        "a tiny itinerary in their style, perhaps a dusk walk from a bookshop to a riverside cafe. Use grounded details. "
-        "Show a verified local photo only if Image and a trusted source are available. "
-        "Edit nights there: 3+3+1 flags 7/6. Let them choose where to cut. For a fixed plan, skip the tour.",
+        "Divide six nights between cities. For a traveler who loves music, let the route map double as a listening guide. "
+        "Bind Map.selectedId to /user/cityId. Tap Vienna to reveal a short walk between verified music landmarks, "
+        "a piece to hear along the way and, if Image is supported, a trusted photo. "
+        "Give the evening a name. Let them linger another night right there: 3+2+1 becomes 3+3+1, showing 7/6. "
+        "Keep their other stops intact. Never invent events or playback controls.",
     ),
     (
         _FLIGHTS,
-        "Choose a flight before a noon meeting. Make the day readable at a glance. "
-        "Show each journey through to the meeting, including verified onward transit. "
-        "Landing at 11:15 plus 55 minutes means 12:10. End the journey with the line '10 minutes late'. "
-        "Flag missing transfer times instead of promising arrival.",
+        "Choose a flight when a friend is picking you up. Let the person switch between 'My flight' and "
+        "'Picking me up' for the same selected flight. The second view becomes a pocket arrival note: "
+        "flight number, local day, time and confirmed terminal. A late departure on Friday can mean "
+        "a Saturday pickup. Make that day unmistakable. Never guess a gate or send the note.",
     ),
     (
         {"workload", "assignment", "team", "kanban"},
-        "Assign work. Card counts hide overload. Bind Kanban.items to an editable @path. "
-        "Moving a 3h task from 3/3h to 1/3h shows 0/3h and 4/3h. "
-        "Let each column speak in time: 3h free, 1h over. Let them move an eligible 1h task back "
-        "and see 1/3h and 3/3h. Never reassign silently.",
+        "Assign work before a demo. Bind Kanban.items to an editable @path. A 3h card moved to someone "
+        "already at 1/3h makes their load 4/3h. Keep that warning close. When every task has an eligible "
+        "owner within capacity, let the team read the same assignments as a short handoff grouped by person. "
+        "Reopen a task and the handoff should reflect it immediately.",
     ),
     (
         {"exercise", "practice", "education", "quiz", "learning", "math"},
-        "Practice one problem. Turn a wrong guess into a small discovery. For log2(x-1)=3, keep 8 editable. "
-        "On request, let them test their guess: x-1 gives 7, but 2 cubed gives 8. "
-        "Let them bridge the gap. After 9, offer a twist: what changes if x-1 becomes x+1?",
+        "Practice one problem on the metro. Turn a common mistake into the hint. For log₂(x−1)=3, "
+        "if they try 8, keep it editable. On request reveal 'You found 2³. Is that x or x−1?' "
+        "Use a different cue for other mistakes. At 9, let them flip the problem: "
+        "'What would x be if the minus became a plus?' Accept 7 for that round.",
     ),
     (
         {"comparison", "compare", "diff"},
-        "Check whether a quote needs fresh approval above 10% growth. Show the verdict first. "
-        "Make the threshold tangible. From a 100000 baseline, "
-        "112000 needs approval. Show the exact 2000 over the line beside the change that explains it. "
-        "110000 no longer does. Keep the source quote intact.",
+        "Does this quote need fresh approval above 10% growth? Open with 'Yes, 2000 over the limit'. "
+        "Make the explanation read like a receipt: original 100000, lighting +15000, delivery −3000, "
+        "revised 112000. Align the changes and link to source lines when available. "
+        "The saving is easy to miss in two long tables. Exactly 110000 passes. No controls needed.",
     ),
 )
 
@@ -117,4 +119,4 @@ def build_ui_system_prompt(domain: str) -> str:
     matches = [example for names, example in _EXAMPLES if names & labels]
     if len(matches) != 1:
         return UI_GENERATOR_SYSTEM_PROMPT
-    return UI_GENERATOR_SYSTEM_PROMPT + "\n\nIllustration only. Invent your own treatment. Never copy sample facts or impose this layout. " + matches[0]
+    return UI_GENERATOR_SYSTEM_PROMPT + "\n\nIllustration only. Borrow the attention to detail. Find a different idea if the intent differs. Never import sample facts. " + matches[0]
