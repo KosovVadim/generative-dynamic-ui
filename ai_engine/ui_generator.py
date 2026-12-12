@@ -22,11 +22,18 @@ async def run_ui_generator(
     llm_client: BaseLLMClient,
     budget: TokenBudgetManager,
     validation_feedback: list[str] | None = None,
+    on_message=None,
 ) -> dict[str, Any]:
     """Run UI Generator within remaining token budget and return raw JSON payload."""
     # Give edits and repairs the space otherwise used by a design example.
     domain = "" if request.current_ui_spec is not None or validation_feedback else analysis.domain
     system_prompt = build_ui_system_prompt(domain)
+    if on_message is not None:
+        system_prompt += (
+            '\nWrite the messages key first. Begin with a complete createSurface containing a usable first section '
+            'with initialized bindings. For longer tools append sections via updateComponents and updateDataModel. '
+            'Write summary and citations after messages.'
+        )
     sys_tokens = budget.estimate_text_tokens(system_prompt)
     feedback = ""
     if validation_feedback:
@@ -50,6 +57,7 @@ async def run_ui_generator(
             system_prompt=system_prompt,
             user_prompt=user_msg,
             max_tokens=min(max_out, UI_RESPONSE_TOKENS),
+            **({"on_message": on_message} if on_message is not None else {}),
         )
     except LLMOutputParseError as exc:
         budget.record_call(

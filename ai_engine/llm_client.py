@@ -358,6 +358,20 @@ class MockLLMClient:
         }
 
 
+def first_stream_message(content: str):
+    """Read only the first complete object in a leading messages array."""
+    match = re.match(r'^\s*\{\s*"messages"\s*:\s*\[\s*', content)
+    if not match:
+        return None
+    try:
+        message, end = json.JSONDecoder().raw_decode(content, match.end())
+    except json.JSONDecodeError:
+        return None
+    if isinstance(message, dict) and content[end:].lstrip().startswith((",", "]")):
+        return message
+    return None
+
+
 class AIStarLLMClient:
     """OpenAI-compatible client targeting DeepSeek via AI STAR."""
 
@@ -377,7 +391,9 @@ class AIStarLLMClient:
         system_prompt: str,
         user_prompt: str,
         max_tokens: int = 1500,
+        on_message=None,
     ) -> tuple[dict[str, Any], dict[str, int]]:
+        streaming = on_message is not None
         response = await self.client.chat.completions.create(
             model=self.model,
             messages=[
@@ -387,10 +403,30 @@ class AIStarLLMClient:
             response_format={"type": "json_object"},
             temperature=0.2,
             max_tokens=max_tokens,
+            **({"stream": True, "stream_options": {"include_usage": True}} if streaming else {}),
         )
-        choice = response.choices[0]
-        content = choice.message.content or "{}"
-        usage_obj = response.usage
+        if streaming:
+            content, finish, usage_obj = "", None, None
+            first_message_sent = False
+            async with response:
+                async for chunk in response:
+                    if chunk.usage is not None:
+                        usage_obj = chunk.usage
+                    if not chunk.choices:
+                        continue
+                    choice = chunk.choices[0]
+                    finish = choice.finish_reason or finish
+                    content += choice.delta.content or ""
+                    if not first_message_sent:
+                        message = first_stream_message(content)
+                        if message is not None:
+                            on_message(message)
+                            first_message_sent = True
+        else:
+            choice = response.choices[0]
+            content = choice.message.content or "{}"
+            finish = choice.finish_reason
+            usage_obj = response.usage
         in_tok = int(getattr(usage_obj, "prompt_tokens", 0) or 0)
         out_tok = int(getattr(usage_obj, "completion_tokens", 0) or 0)
         details = getattr(usage_obj, "completion_tokens_details", None)
@@ -405,7 +441,6 @@ class AIStarLLMClient:
         try:
             parsed = _extract_json_object(content)
         except json.JSONDecodeError as exc:
-            finish = getattr(choice, "finish_reason", "unknown")
             hint = " Return complete compact JSON. Keep the primary interaction and bindings, remove repetition and optional detail." if finish == "length" else ""
             raise LLMOutputParseError(
                 f"Malformed JSON from {role} (finish_reason={finish}, out_tokens={out_tok}, reasoning={reasoning_tok}): {exc.msg}.{hint}",

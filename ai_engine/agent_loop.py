@@ -125,8 +125,13 @@ async def run_agent_loop(
 
             for attempt in range(2):
                 final_validation = None
+                stream_preview = (
+                    attempt == 0 and not request.current_ui_spec
+                    and not analysis.needs_flights_tool and getattr(client, "supports_preview", False) is True
+                )
+                queue: asyncio.Queue = asyncio.Queue()
                 try:
-                    raw_ui = await run_ui_generator(
+                    generation = run_ui_generator(
                         request=request,
                         analysis=analysis,
                         catalog=ui_catalog,
@@ -135,7 +140,24 @@ async def run_agent_loop(
                         llm_client=client,
                         budget=budget,
                         validation_feedback=validation_feedback,
+                        on_message=queue.put_nowait if stream_preview else None,
                     )
+                    if stream_preview:
+                        task = asyncio.create_task(generation)
+                        task.add_done_callback(lambda _: queue.put_nowait(None))
+                        try:
+                            message = await queue.get()
+                            if message and "createSurface" in message:
+                                preview = validator.validate({"messages": [message]}, grounded_sources=sources)
+                                if preview.valid and preview.sanitized_spec is not None:
+                                    yield AgentEvent(trace_id=trace_id, type="a2ui_preview", payload=preview.sanitized_spec)
+                            raw_ui = await task
+                        finally:
+                            if not task.done():
+                                task.cancel()
+                            await asyncio.gather(task, return_exceptions=True)
+                    else:
+                        raw_ui = await generation
                 except ValueError as exc:
                     validation_feedback = [str(exc)]
                     if budget.remaining_calls() <= 0:

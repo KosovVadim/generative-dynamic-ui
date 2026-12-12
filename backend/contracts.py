@@ -104,6 +104,7 @@ class Search(Strict):
 
 class Preview(Strict):
     type: Literal["preview"]
+    provisional: bool = False
     a2ui: list[dict] = Field(min_length=1, max_length=64)
 
 

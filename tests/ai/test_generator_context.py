@@ -177,3 +177,54 @@ async def test_long_surface_still_fits_after_truncated_first_attempt():
     assert budget.remaining_output_tokens() == 0
     with pytest.raises(Problem, match="budget_exceeded"):
         Budget().add("ui_generator", 1, settings.max_output_tokens + 1)
+
+
+def test_first_stream_message_waits_for_complete_object():
+    from ai_engine.llm_client import first_stream_message
+
+    prefix = '{"messages":[{"version":"1.0","createSurface":{"surfaceId":"main"}}'
+    for end in range(len(prefix) + 1):
+        assert first_stream_message(prefix[:end]) is None
+    assert first_stream_message(prefix + ',') == {
+        "version": "1.0", "createSurface": {"surfaceId": "main"},
+    }
+    assert first_stream_message('{"summary":"messages","messages":[]}') is None
+
+
+@pytest.mark.asyncio
+async def test_preview_emitted_before_model_finishes():
+    import asyncio
+    from contextlib import aclosing
+
+    from ai_engine.agent_loop import run_agent_loop
+    from ai_engine.config import AISettings
+
+    catalog = get_catalog()
+    release = asyncio.Event()
+    message = {"version": "1.0", "createSurface": {
+        "surfaceId": "main", "catalogId": catalog.catalog_id,
+        "components": [{"id": "root", "component": "Text", "text": "Готовый раздел"}],
+    }}
+
+    class Client:
+        supports_preview = True
+
+        async def complete_json(self, *, role, **kwargs):
+            if role == "analyst":
+                return {"domain": "custom", "intent": "plan"}, {}
+            kwargs["on_message"](message)
+            await release.wait()
+            return {"messages": [message], "summary": "Готово"}, {}
+
+    async with aclosing(run_agent_loop(
+        AgentRequest(session_id="test", query="Составь распорядок"),
+        settings=AISettings(), llm_client=Client(), catalog=catalog,
+    )) as stream:
+        async with asyncio.timeout(5):
+            seen = []
+            async for event in stream:
+                seen.append(event.type)
+                if event.type == "a2ui_preview":
+                    assert not release.is_set()
+                    release.set()
+            assert seen.index("a2ui_preview") < seen.index("a2ui_spec")

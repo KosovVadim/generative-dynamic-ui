@@ -77,6 +77,7 @@ class AgentEvent(BaseModel):
         "analysis",
         "tool_result",
         "a2ui_spec",
+        "a2ui_preview",
         "sources",
         "usage",
         "error",

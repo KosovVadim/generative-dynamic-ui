@@ -16,7 +16,7 @@ from ai_engine.llm_client import AIStarLLMClient, create_llm_client
 from ai_engine.schemas import AgentRequest, SourceRef
 from mcp_server.server import create_mcp_server
 
-from .contracts import Evidence, Failure, Result, Search, Stage, Usage
+from .contracts import Evidence, Failure, Preview, Result, Search, Stage, Usage
 from .domain import Problem
 
 
@@ -25,6 +25,10 @@ class MeteredClient:
         self.client = client
         self.model = model
         self.events = []
+
+    @property
+    def supports_preview(self):
+        return isinstance(self.client, AIStarLLMClient)
 
     async def complete_json(self, *, role, **kwargs):
         started = time.monotonic()
@@ -196,6 +200,8 @@ class TeamAgent:
                         for raw in payload["sources"]:
                             refs[raw["source_id"]] = await asyncio.to_thread(self.evidence, raw)
                         yield Search(type="retrieval", hits=list(refs.values()))
+                    elif event.type == "a2ui_preview":
+                        yield Preview(type="preview", a2ui=payload["messages"], provisional=True)
                     elif event.type == "a2ui_spec":
                         spec = payload
                     elif event.type == "error":

@@ -446,3 +446,15 @@ def test_team_backend_end_to_end(config, monkeypatch, tmp_path, query, surface):
             assert follow[-1][0] == "completed"
             assert c.get(url).json()["canvas"]["state"]["user"]["limit"] == 88888
     get_settings.cache_clear()
+
+
+def test_provisional_preview_is_not_replayed_as_final_a2ui(client, agent):
+    key = chat(client)
+    agent.events = [
+        {"type": "preview", "provisional": True, "a2ui": initial()},
+        {"type": "result", "answer": "Готово", "a2ui": initial()},
+    ]
+    feed = events(client, start(client, key))
+    assert [name for name, _ in feed].count("preview") == 1
+    assert [name for name, _ in feed].count("a2ui") == len(initial())
+    assert feed[-1][0] == "completed"

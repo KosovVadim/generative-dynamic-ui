@@ -145,6 +145,15 @@ class Runs:
                     budget.demo = True
                 budget.add(event.stage, event.input_tokens, event.output_tokens)
             elif isinstance(event, Preview):
+                if event.provisional:
+                    # An invalid preview must not interrupt the final generation.
+                    try:
+                        snapshot = apply_messages(context["canvas"], event.a2ui)
+                    except Problem:
+                        continue
+                    if snapshot.get("components") and not needs_consent(context["canvas"], snapshot):
+                        run.emit("preview", a2ui=event.a2ui, base_revision=context["revision"])
+                    continue
                 updated = apply_messages(preview, event.a2ui)
                 if needs_consent(preview, updated) or len(partial) + len(event.a2ui) > 64:
                     raise Problem("invalid_preview")
