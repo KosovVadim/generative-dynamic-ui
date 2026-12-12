@@ -26,3 +26,17 @@ def test_one_matching_pair(domain, failure, expected):
 @pytest.mark.parametrize("domain", ["custom", "workload comparison", "flight comparison"])
 def test_no_example_for_unknown_or_ambiguous_domain(domain):
     assert build_ui_system_prompt(domain) == UI_GENERATOR_SYSTEM_PROMPT
+
+
+def test_prompt_only_advertises_dispatched_button_events():
+    from ai_engine.catalog import A2UICatalog, get_catalog
+
+    catalog = A2UICatalog(get_catalog().raw)
+    prompt = catalog.to_compact_prompt_spec()
+    assert '"name":"search_flights"' in prompt
+    assert '"date":{"@path":"/user/date"}' in prompt
+    for event in catalog.allowed_actions - {"search_flights"}:
+        assert event not in prompt
+    assert "search_flights" not in catalog.to_compact_prompt_spec({"Text"})
+    catalog.allowed_actions.clear()
+    assert "search_flights" not in catalog.to_compact_prompt_spec()

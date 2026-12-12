@@ -183,7 +183,17 @@ class A2UICatalog:
             "Initialize all editable bindings under /user with the right type. "
             "Metric.value is DynamicString (use string or formatCurrency(...), NOT raw number)."
         )
-        lines.append("Allowed server action.event.name: " + ", ".join(sorted(self.allowed_actions)))
+        # Only expose events dispatched by the workspace's generated Button handler.
+        if "search_flights" in self.allowed_actions and "Button" in self.components and (
+            component_names is None or "Button" in component_names
+        ):
+            lines.append(
+                'Only server event: explicit Button click for flight search with known route. '
+                'action={"event":{"name":"search_flights","context":{"date":{"@path":"/user/date"}}}} '
+                '(YYYY-MM-DD). Read results from /server/offers.'
+            )
+        else:
+            lines.append("No server events available.")
         return "\n".join(lines)
 
 
