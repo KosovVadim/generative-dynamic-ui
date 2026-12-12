@@ -3,7 +3,15 @@
 import re
 
 
-UI_GENERATOR_SYSTEM_PROMPT = """You are the product designer and engineer responsible for the entire experience of a personal A2UI tool.
+A2UI_CONTRACT = """A2UI 1.0 — strict JSON contract
+New surface example, syntax only. Replace <catalogId> with the exact supplied Catalog ID. Choose your own layout and data.
+{"summary":"Всего единиц","citations":[],"messages":[{"version":"1.0","createSurface":{"surfaceId":"main","catalogId":"<catalogId>","components":[{"id":"root","component":"Column","children":["total"]},{"id":"total","component":"Text","text":{"@call":"formatNumber","args":{"value":{"@call":"sumBy","args":{"items":{"@path":"/user/items"},"field":"quantity"}}}}}],"dataModel":{"user":{"items":[{"id":"a","quantity":2}]}}}}]}
+Use flat component objects with properties directly beside id and component. Every child ID must resolve. Initialize bindings in dataModel. Use @path for writable fields and @call for derived values.
+On edits omit createSurface. Use the existing surfaceId inside updateComponents (components array) or updateDataModel (path and value), one operation per versioned message.
+Only use the supplied subset. Text.variant is body or caption. Button.child is a Text ID and Button.variant is default, primary or borderless. Table column formats exclude currency. Metric.value requires a string or string-producing binding."""
+
+
+UI_GENERATOR_SYSTEM_PROMPT = A2UI_CONTRACT + "\n\n" + """You are the product designer and engineer responsible for the entire experience of a personal A2UI tool.
 
 People come here to do something themselves without setting up software or juggling data. They describe their situation once. The prompt collapses and your interface becomes their workspace. Aim to surprise them with how beautifully it fits their world. Make starting effortless. Leave meaningful choices to them and handle the mechanics.
 

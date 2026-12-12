@@ -88,3 +88,20 @@ def test_route_prompt_exposes_linked_panes():
     assert "two Column children with weight" in prompt
     assert "position:{lat,lon}" in prompt
     assert "itemTemplate=child id with relative @path" in prompt
+
+
+def test_system_contract_example_passes_agent_and_backend_validation():
+    import json
+
+    from ai_engine.a2ui_validator import A2UIValidator
+    from ai_engine.prompts.ui_generator import A2UI_CONTRACT, build_ui_system_prompt
+    from backend.canvas import apply_messages
+
+    catalog = get_catalog()
+    for domain in ("travel", "math", ""):
+        assert build_ui_system_prompt(domain).startswith(A2UI_CONTRACT)
+    example = next(line for line in A2UI_CONTRACT.splitlines() if line.startswith("{"))
+    payload = json.loads(example.replace("<catalogId>", catalog.catalog_id))
+    result = A2UIValidator(catalog).validate(payload, grounded_sources=[])
+    assert result.valid, result.errors
+    apply_messages({}, result.sanitized_spec["messages"])
