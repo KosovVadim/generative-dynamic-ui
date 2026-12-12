@@ -15,6 +15,7 @@ def test_prompt_hints_match_visible_components():
     catalog = get_catalog()
     prompt = catalog.to_compact_prompt_spec({"List", "Table", "Button"})
     assert "format=text|number|boolean|date" in prompt
+    assert "numeric fields only" in prompt
     assert "Timer:" not in prompt and "Kanban:" not in prompt
     assert "Kanban:" in catalog.to_compact_prompt_spec()
 

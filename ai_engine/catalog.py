@@ -169,6 +169,8 @@ class A2UICatalog:
                         arg_props.extend(sub.get("properties", {}).get("args", {}).get("properties", {}).keys())
             fn_sigs.append(f"{fname}({', '.join(arg_props)})" if arg_props else fname)
         lines.append("Client functions (@call): " + "; ".join(fn_sigs))
+        if {"sumBy", "countItems", "filterRows"} <= self.functions.keys():
+            lines.append('sumBy: numeric fields only. Count checked booleans via countItems on filterRows with op="equals", value=true.')
         # Match shape hints to the prompt view, not the full validator catalog.
         visible = self.components.keys() if component_names is None else self.components.keys() & component_names
         shapes = {
