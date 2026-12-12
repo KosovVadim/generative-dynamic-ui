@@ -1,0 +1,630 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "collection",
+      "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+      "components": [
+        {
+          "id": "root",
+          "component": "Layout",
+          "children": [
+            "intro",
+            "route",
+            "ideas",
+            "program",
+            "budget"
+          ],
+          "mode": "stack",
+          "gap": "section"
+        },
+        {
+          "id": "intro",
+          "component": "Layout",
+          "children": [
+            "top",
+            "lead",
+            "covers"
+          ],
+          "mode": "stack"
+        },
+        {
+          "id": "top",
+          "component": "Layout",
+          "children": [
+            "title",
+            "indicators"
+          ],
+          "mode": "row"
+        },
+        {
+          "id": "title",
+          "component": "Typography",
+          "text": "Из Праги в Вену",
+          "variant": "display"
+        },
+        {
+          "id": "indicators",
+          "component": "Layout",
+          "children": [
+            "duration",
+            "total"
+          ],
+          "mode": "row",
+          "gap": "small"
+        },
+        {
+          "id": "duration",
+          "component": "Typography",
+          "text": {
+            "@call": "collectionLabel",
+            "args": {
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "kind": "units",
+              "unit": "день|дня|дней"
+            }
+          },
+          "variant": "pill",
+          "detail": {
+            "@call": "collectionLabel",
+            "args": {
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "kind": "count",
+              "unit": "ночь|ночи|ночей"
+            }
+          }
+        },
+        {
+          "id": "total",
+          "component": "Typography",
+          "text": {
+            "@call": "collectionLabel",
+            "args": {
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "kind": "total",
+              "unit": "€",
+              "prefix": "≈ "
+            }
+          },
+          "variant": "accent",
+          "jumpTo": "budget"
+        },
+        {
+          "id": "lead",
+          "component": "Typography",
+          "text": "Утро на Карловом мосту, поезд через Моравию и вечер под огнями Вены.",
+          "variant": "lead"
+        },
+        {
+          "id": "covers",
+          "component": "Layout",
+          "children": [
+            "prague",
+            "vienna"
+          ],
+          "mode": "pair",
+          "jumpTo": "route"
+        },
+        {
+          "id": "prague",
+          "component": "MediaTile",
+          "asset": "prague",
+          "title": "Прага",
+          "subtitle": "Чехия",
+          "detail": {
+            "@call": "collectionLabel",
+            "args": {
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "kind": "group",
+              "unit": "ночь|ночи|ночей",
+              "group": "prague"
+            }
+          },
+          "value": "prague",
+          "selectedId": {
+            "@path": "/user/selection"
+          },
+          "jumpTo": "ideas"
+        },
+        {
+          "id": "vienna",
+          "component": "MediaTile",
+          "asset": "vienna",
+          "title": "Вена",
+          "subtitle": "Австрия",
+          "detail": {
+            "@call": "collectionLabel",
+            "args": {
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "kind": "group",
+              "unit": "ночь|ночи|ночей",
+              "group": "vienna"
+            }
+          },
+          "value": "vienna",
+          "selectedId": {
+            "@path": "/user/selection"
+          },
+          "jumpTo": "ideas"
+        },
+        {
+          "id": "route",
+          "component": "Layout",
+          "children": [
+            "routeHead",
+            "directions"
+          ],
+          "mode": "stack"
+        },
+        {
+          "id": "routeHead",
+          "component": "Layout",
+          "children": [
+            "routeTitle",
+            "routeNote"
+          ],
+          "mode": "row"
+        },
+        {
+          "id": "routeTitle",
+          "component": "Typography",
+          "text": "Маршрут",
+          "variant": "heading"
+        },
+        {
+          "id": "routeNote",
+          "component": "Typography",
+          "text": "Выбери город на карте, чтобы посмотреть места",
+          "variant": "caption"
+        },
+        {
+          "id": "directions",
+          "component": "Layout",
+          "children": [
+            "map",
+            "controls"
+          ],
+          "mode": "split",
+          "surface": "paper"
+        },
+        {
+          "id": "map",
+          "component": "Pinboard",
+          "asset": "central-europe",
+          "description": "Схема пути из Праги в Вену",
+          "pins": {
+            "@path": "/fixed/pins"
+          },
+          "selectedId": {
+            "@path": "/user/selection"
+          },
+          "jumpTo": "ideas"
+        },
+        {
+          "id": "controls",
+          "component": "Layout",
+          "children": [
+            "first",
+            "transfer",
+            "second",
+            "tip"
+          ],
+          "mode": "stack"
+        },
+        {
+          "id": "first",
+          "component": "GroupSize",
+          "collection": {
+            "@path": "/user/plan"
+          },
+          "group": "prague",
+          "unit": "ночь|ночи|ночей",
+          "selectedId": {
+            "@path": "/user/selection"
+          }
+        },
+        {
+          "id": "second",
+          "component": "GroupSize",
+          "collection": {
+            "@path": "/user/plan"
+          },
+          "group": "vienna",
+          "unit": "ночь|ночи|ночей",
+          "selectedId": {
+            "@path": "/user/selection"
+          }
+        },
+        {
+          "id": "transfer",
+          "component": "Typography",
+          "text": {
+            "@call": "collectionLabel",
+            "args": {
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "kind": "next",
+              "unit": "",
+              "group": "prague",
+              "prefix": "День ",
+              "suffix": "· поезд до Вены, около 4 часов"
+            }
+          },
+          "variant": "caption"
+        },
+        {
+          "id": "tip",
+          "component": "Typography",
+          "text": {
+            "@call": "collectionLabel",
+            "args": {
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "kind": "hint",
+              "unit": "Утренний поезд оставит время для прогулки по Вене уже в день приезда.",
+              "compact": "Короткая остановка. Проверь, поместятся ли все выбранные места в один день."
+            }
+          },
+          "variant": "body"
+        },
+        {
+          "id": "ideas",
+          "component": "Layout",
+          "children": [
+            "gallery"
+          ],
+          "mode": "stack"
+        },
+        {
+          "id": "gallery",
+          "component": "ItemGallery",
+          "collection": {
+            "@path": "/user/plan"
+          },
+          "items": {
+            "@path": "/fixed/items"
+          },
+          "selectedId": {
+            "@path": "/user/selection"
+          },
+          "title": "Чем заняться",
+          "currency": "€",
+          "unit": "День"
+        },
+        {
+          "id": "program",
+          "component": "Layout",
+          "children": [
+            "programHead",
+            "editor"
+          ],
+          "mode": "stack"
+        },
+        {
+          "id": "programHead",
+          "component": "Layout",
+          "children": [
+            "programTitle",
+            "programNote"
+          ],
+          "mode": "row"
+        },
+        {
+          "id": "programTitle",
+          "component": "Typography",
+          "text": "План по дням",
+          "variant": "heading"
+        },
+        {
+          "id": "programNote",
+          "component": "Typography",
+          "text": "Меняй текст и порядок дней внутри города",
+          "variant": "caption"
+        },
+        {
+          "id": "editor",
+          "component": "SlotEditor",
+          "collection": {
+            "@path": "/user/plan"
+          },
+          "items": {
+            "@path": "/fixed/items"
+          },
+          "unit": "День"
+        },
+        {
+          "id": "budget",
+          "component": "Layout",
+          "children": [
+            "budgetHead",
+            "estimate"
+          ],
+          "mode": "stack"
+        },
+        {
+          "id": "budgetHead",
+          "component": "Layout",
+          "children": [
+            "budgetTitle",
+            "budgetNote"
+          ],
+          "mode": "row"
+        },
+        {
+          "id": "budgetTitle",
+          "component": "Typography",
+          "text": "Сколько заложить",
+          "variant": "heading"
+        },
+        {
+          "id": "budgetNote",
+          "component": "Typography",
+          "text": "Примерные цены в евро · без проверки тарифов",
+          "variant": "caption"
+        },
+        {
+          "id": "estimate",
+          "component": "CostBreakdown",
+          "collection": {
+            "@path": "/user/plan"
+          },
+          "items": {
+            "@path": "/fixed/items"
+          },
+          "currency": "€",
+          "unit": "день|дня|дней",
+          "groupUnit": "ночь|ночи|ночей",
+          "caption": "На одного",
+          "averageLabel": "в день",
+          "note": "Ориентир без дороги до Праги и домой. Подставь свои цены за ночь, день и билет.",
+          "extrasLabel": "Входные билеты"
+        }
+      ],
+      "dataModel": {
+        "user": {
+          "selection": "prague",
+          "plan": {
+            "groups": [
+              {
+                "id": "prague",
+                "length": 3,
+                "slots": [
+                  {
+                    "id": "prague1",
+                    "title": "Знакомство со Старым Местом",
+                    "itemIds": [
+                      "square"
+                    ]
+                  },
+                  {
+                    "id": "prague2",
+                    "title": "Малая Страна и дворики Кампы",
+                    "itemIds": [
+                      "bridge"
+                    ]
+                  },
+                  {
+                    "id": "prague3",
+                    "title": "Утро в Градчанах, вечер над рекой",
+                    "itemIds": [
+                      "castle"
+                    ]
+                  },
+                  {
+                    "id": "prague4",
+                    "title": "Вышеград и набережная",
+                    "itemIds": []
+                  },
+                  {
+                    "id": "prague5",
+                    "title": "Винограды и парк Гребовка",
+                    "itemIds": []
+                  },
+                  {
+                    "id": "prague6",
+                    "title": "Книжные лавки и кафе Карлина",
+                    "itemIds": []
+                  }
+                ],
+                "label": "Прага",
+                "rate": 85,
+                "shortDescription": "На одну ночь оставь прогулку и одно главное место.",
+                "description": "После Градчан спустись к реке. К закату поднимись в Летну за видом на мосты."
+              },
+              {
+                "id": "vienna",
+                "length": 2,
+                "slots": [
+                  {
+                    "id": "vienna1",
+                    "title": "Кофе у собора Святого Стефана",
+                    "itemIds": [
+                      "belvedere"
+                    ]
+                  },
+                  {
+                    "id": "vienna2",
+                    "title": "Музейный квартал и Ринг",
+                    "itemIds": [
+                      "prater"
+                    ]
+                  },
+                  {
+                    "id": "vienna3",
+                    "title": "Рынок Нашмаркт и Сецессион",
+                    "itemIds": []
+                  },
+                  {
+                    "id": "vienna4",
+                    "title": "Канал и дом Хундертвассера",
+                    "itemIds": []
+                  },
+                  {
+                    "id": "vienna5",
+                    "title": "Виноградники Гринцинга",
+                    "itemIds": []
+                  },
+                  {
+                    "id": "vienna6",
+                    "title": "Утро на Дунайском острове",
+                    "itemIds": []
+                  }
+                ],
+                "label": "Вена",
+                "rate": 110,
+                "shortDescription": "На одну ночь оставь прогулку и одно главное место.",
+                "description": "В день приезда начни с центра. Дворцовые сады лучше оставить на свободное утро.",
+                "intro": "Утром поезд из Праги · около 4 часов"
+              }
+            ],
+            "tail": "Завтрак и дорога домой",
+            "fees": [
+              {
+                "label": "Еда и транспорт",
+                "rate": 35,
+                "basis": "unit"
+              },
+              {
+                "label": "Поезд",
+                "rate": 40,
+                "basis": "fixed",
+                "detail": "Прага → Вена"
+              }
+            ]
+          }
+        },
+        "fixed": {
+          "items": [
+            {
+              "id": "bridge",
+              "group": "prague",
+              "mediaId": "bridge",
+              "title": "Карлов мост",
+              "description": "Пройти от башни до Малой Страны, пока город просыпается.",
+              "category": "Прогулки",
+              "price": 0,
+              "detail": "45 мин"
+            },
+            {
+              "id": "castle",
+              "group": "prague",
+              "mediaId": "castle",
+              "title": "Пражский Град",
+              "description": "Начать у собора Святого Вита и спуститься по Нерудовой.",
+              "category": "Архитектура",
+              "price": 18,
+              "detail": "3 часа"
+            },
+            {
+              "id": "letna",
+              "group": "prague",
+              "mediaId": "letna",
+              "title": "Летна",
+              "description": "Захватить кофе и встретить закат над мостами Влтавы.",
+              "category": "Прогулки",
+              "price": 0,
+              "detail": "1 час"
+            },
+            {
+              "id": "square",
+              "group": "prague",
+              "mediaId": "square",
+              "title": "Староместская площадь",
+              "description": "Разглядеть куранты и свернуть в тихий Тынский двор.",
+              "category": "Архитектура",
+              "price": 0,
+              "detail": "1 час"
+            },
+            {
+              "id": "belvedere",
+              "group": "vienna",
+              "mediaId": "belvedere",
+              "title": "Бельведер",
+              "description": "Сначала «Поцелуй» Климта, затем прогулка по садам.",
+              "category": "Искусство",
+              "price": 20,
+              "detail": "2 часа"
+            },
+            {
+              "id": "schonbrunn",
+              "group": "vienna",
+              "mediaId": "schonbrunn",
+              "title": "Шёнбрунн",
+              "description": "Пройти через парк к Глориетте за панорамой Вены.",
+              "category": "Прогулки",
+              "price": 0,
+              "detail": "2 часа"
+            },
+            {
+              "id": "prater",
+              "group": "vienna",
+              "mediaId": "prater",
+              "title": "Пратер",
+              "description": "Посмотреть на вечернюю Вену с колеса обозрения.",
+              "category": "Прогулки",
+              "price": 15,
+              "detail": "1 час"
+            },
+            {
+              "id": "opera",
+              "group": "vienna",
+              "mediaId": "opera",
+              "title": "Венская опера",
+              "description": "Заглянуть за кулисы на экскурсии, если есть места.",
+              "category": "Искусство",
+              "price": 15,
+              "detail": "1 час"
+            }
+          ],
+          "pins": [
+            {
+              "id": "prague",
+              "label": "Прага",
+              "x": 40.5,
+              "y": 22
+            },
+            {
+              "id": "vienna",
+              "label": "Вена",
+              "x": 59,
+              "y": 78
+            }
+          ]
+        }
+      }
+    }
+  }
+]

@@ -1,3 +1,4 @@
+import collection from "./demo/collection.json";
 import budget from "./demo/budget.json";
 import flights from "./demo/flights.json";
 import sequence from "./demo/sequence.json";
@@ -16,4 +17,9 @@ export function getSample(query: string): Canvas | null {
     : /тренаж|логарифм|егэ/i.test(query) ? sequence
       : /задач|организатор/i.test(query) ? organizer : budget;
   return (fixture as Message[]).reduce<Canvas | null>(apply, null);
+}
+
+export function getExample(id: string | null) {
+  if (id !== "collection") return null;
+  return { id, title: "Из Праги в Вену", canvas: (collection as Message[]).reduce<Canvas | null>(apply, null) };
 }

@@ -21,6 +21,12 @@ if str(SHARED_A2UI_DIR) not in sys.path:
 from select_catalog import select_catalog  # noqa: E402
 
 
+# Keep the new collection contract out of generation until there are cross-domain examples.
+COMPOSITION_PREVIEW = (
+    "Layout", "Typography", "MediaTile", "Pinboard",
+    "GroupSize", "ItemGallery", "SlotEditor", "CostBreakdown",
+)
+
 DEFAULT_MVP_COMPONENTS: list[str] = [
     "Column",
     "Row",
@@ -58,9 +64,11 @@ DEFAULT_MVP_COMPONENTS: list[str] = [
     "Stepper",
     "Timer",
     "Flashcard",
+    *COMPOSITION_PREVIEW,
 ]
 
 DEFAULT_MVP_FUNCTIONS: list[str] = [
+    "collectionLabel",
     "sumBy",
     "countItems",
     "filterRows",
@@ -149,6 +157,8 @@ class A2UICatalog:
             "Components (flat list with 'id', 'component'; * = required):",
         ]
         for name, schema in sorted(self.components.items()):
+            if name in COMPOSITION_PREVIEW:
+                continue
             if component_names is not None and name not in component_names:
                 continue
             props, required = self._extract_props_and_required(schema)
@@ -162,6 +172,8 @@ class A2UICatalog:
 
         fn_sigs: list[str] = []
         for fname, fschema in sorted(self.functions.items()):
+            if fname == "collectionLabel":
+                continue
             arg_props = list(fschema.get("properties", {}).get("args", {}).get("properties", {}).keys())
             if not arg_props:
                 for sub in fschema.get("allOf", []):

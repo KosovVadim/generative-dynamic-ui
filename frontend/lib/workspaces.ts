@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ActionPayload } from "@a2ui/web_core";
 import { Api, errorText } from "./api";
-import { demoCatalogId, getSample } from "./demo";
+import { getExample, getSample } from "./demo";
 import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type Workspace } from "./protocol";
 
 export type Tab = Workspace & {
@@ -36,7 +36,7 @@ export function useWorkspaces(demo: boolean) {
   const jobs = useRef(new Map<string, Job>()).current;
   const saves = useRef(new Map<string, Save>()).current;
   const remoteIds = useRef(new Map<string, string>()).current;
-  const key = demo ? "gdu-demo-v1" : "gdu-workspaces-v1";
+  const key = useRef(demo ? "gdu-demo-v1" : "gdu-workspaces-v1");
 
   function change(update: (state: Store) => Store) {
     const next = update(ref.current);
@@ -48,7 +48,7 @@ export function useWorkspaces(demo: boolean) {
         title: tab.title, draft: tab.draft, revision: tab.revision,
         busy: false, showGuide: false, error: undefined, preview: undefined, proposal: undefined,
       }]));
-      localStorage.setItem(key, JSON.stringify({ ...next, tabs }));
+      localStorage.setItem(key.current, JSON.stringify({ ...next, tabs }));
       if (!demo) localStorage.setItem("gdu-server-ids-v1", JSON.stringify([...remoteIds]));
     } catch { /* Private browsing can disable local storage. */ }
   }
@@ -122,7 +122,15 @@ export function useWorkspaces(demo: boolean) {
   }
 
   useEffect(() => {
-    ref.current = restore(key);
+    const example = demo && getExample(new URLSearchParams(location.search).get("example"));
+    if (example) key.current = "gdu-example-v1-" + example.id;
+    ref.current = restore(key.current);
+    if (example) {
+      const id = example.id;
+      const saved = ref.current.tabs[id];
+      ref.current = saved ? { ...ref.current, active: id, open: [...new Set([...ref.current.open, id])] }
+        : { active: id, open: [id], tabs: { [id]: { ...fresh(id), ...example, submitted: true } } };
+    }
     setStore(ref.current);
     if (!demo) {
       try {
@@ -145,7 +153,7 @@ export function useWorkspaces(demo: boolean) {
     };
   // Scope loading to the persistent store and backend session.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [demo]);
 
   async function flush(id: string): Promise<void> {
     const state = saves.get(id);

@@ -11,6 +11,8 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, Res
 import type { CatalogSpec, Model } from "./protocol";
 import { keys } from "./protocol";
 import { bindingPath, fieldComponents } from "./a2ui-fields";
+import { composition } from "./composition";
+import { collection, options, money, quantity, summary } from "./collection";
 import { widgetComponents } from "./a2ui-widgets";
 
 const MapView = dynamic(() => import("./map"), { ssr: false });
@@ -167,7 +169,7 @@ const Routes = createComponentImplementation({
   name: "Map", schema: z.object({ markers: data, routes: data.optional(), center: data.optional(), zoom: number.optional(), selectedId: text.optional() }),
 }, ({ props }) => <MapView markers={rows(props.markers)} routes={rows(props.routes)} center={props.center} zoom={props.zoom} selected={props.selectedId} select={props.setSelectedId} />);
 
-const components = new Map<string, typeof Grid>([Grid, Conditional, Metric, Badge, NumberInput, Select, Table, Timeline, Bars, Lines, PieView, Routes, ...fieldComponents, ...widgetComponents]
+const components = new Map<string, typeof Grid>([Grid, Conditional, Metric, Badge, NumberInput, Select, Table, Timeline, Bars, Lines, PieView, Routes, ...fieldComponents, ...widgetComponents, ...composition]
   .map(component => [component.name, component as unknown as typeof Grid]));
 const baseNames = ["Column", "Row", "Tabs", "Text", "List"];
 const baseFunctions = ["formatCurrency", "formatNumber", "and", "or", "not", "required", "numeric"];
@@ -198,6 +200,21 @@ function local<T extends z.ZodRawShape, R extends "string" | "number" | "boolean
   }, (args, context, signal) => run(z.object(shape).parse(args), context, signal));
 }
 const functions = [
+  local("collectionLabel","string",{
+    collection:z.unknown(), items:z.unknown().optional(), compact:z.string().optional(), kind:z.enum(["units","count","group","total","next","hint"]),
+    unit:z.string(), group:z.string().optional(), prefix:z.string().optional(), suffix:z.string().optional(),
+  },a=>{
+    const c=collection.safeParse(a.collection), list=options.safeParse(a.items??[]);
+    if(!c.success||!list.success)return "—";
+    if(a.kind==="hint")return c.data.groups.some(g=>g.length===1)?a.compact??a.unit:a.unit;
+    const totals=summary(c.data,list.data);
+    const g=c.data.groups.find(g=>g.id===a.group);
+    if((a.kind==="group"||a.kind==="next")&&!g)return "—";
+    const end = c.data.groups.slice(0,c.data.groups.indexOf(g!)+1).reduce((n,entry)=>n+entry.length,0);
+    const value=a.kind==="total"?money(totals.total,a.unit):
+      quantity(a.kind==="group"?g!.length:a.kind==="next"?end+1:totals[a.kind],a.unit);
+    return (a.prefix??"")+value+(a.suffix??"");
+  }),
   local("sumBy", "number", { items, field: z.string() }, a => a.items.reduce((sum, row) => sum + displayNumber(row[safeField(a.field)]), 0)),
   local("countItems", "number", { items: z.array(z.unknown()).max(200) }, a => a.items.length),
   local("filterRows", "array", { items, field: z.string(), op: z.enum(["equals", "contains"]), value: z.unknown() }, a => a.items.filter(row => a.op === "equals" ? row[safeField(a.field)] === a.value : str(row[safeField(a.field)]).toLowerCase().includes(str(a.value).toLowerCase()))),

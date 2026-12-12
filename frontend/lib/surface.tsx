@@ -9,7 +9,7 @@ import { bindingPath } from "./a2ui-fields";
 import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./protocol";
 
 // These subsets remain renderable after backward-compatible catalog additions.
-const previousCatalogs = new Set(["8fb08245ac9a4fbe", "ee86bc39ac210cde"].map(
+const previousCatalogs = new Set(["8fb08245ac9a4fbe", "ee86bc39ac210cde", "99361bab7a1777c8"].map(
   id => `https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1/subset-${id}`,
 ));
 const PlainText = ({ markdown }: { markdown: string }) => <>{markdown}</>;
@@ -79,5 +79,6 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false,
   return <div className="generated-surface" inert={inert} aria-busy={!surface}>
     {surface && guide && !inert && <Guide canvas={snapshot.current} />}
     {surface && <MarkdownComponentContext.Provider value={PlainText}><A2uiSurface surface={surface} /></MarkdownComponentContext.Provider>}
+    {surface && Object.values(canvas.components).some(node => ["MediaTile", "Pinboard", "ItemGallery"].includes(node.component)) && <a className="co-credit" href="/media/credits.html" target="_blank" rel="noopener noreferrer">Авторы изображений ↗</a>}
   </div>;
 }

@@ -2956,6 +2956,288 @@
         "playing",
         "toggleAction"
       ]
+    },
+    "Layout": {
+      "type": "object",
+      "description": "Раскладывает дочерние блоки с адаптивными пропорциями и отступами.",
+      "properties": {
+        "component": {
+          "const": "Layout"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "stack",
+            "row",
+            "split",
+            "pair",
+            "grid"
+          ]
+        },
+        "gap": {
+          "type": "string",
+          "enum": [
+            "none",
+            "small",
+            "normal",
+            "large",
+            "section"
+          ]
+        },
+        "surface": {
+          "type": "string",
+          "enum": [
+            "plain",
+            "paper",
+            "tint"
+          ]
+        },
+        "jumpTo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Typography": {
+      "type": "object",
+      "description": "Оформляет текст и подпись в заданной иерархии.",
+      "properties": {
+        "component": {
+          "const": "Typography"
+        },
+        "text": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "display",
+            "heading",
+            "lead",
+            "body",
+            "caption",
+            "pill",
+            "accent"
+          ]
+        },
+        "detail": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "jumpTo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "MediaTile": {
+      "type": "object",
+      "description": "Показывает изображение из реестра хоста с подписью и выбором.",
+      "properties": {
+        "component": {
+          "const": "MediaTile"
+        },
+        "asset": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "subtitle": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "detail": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "value": {
+          "type": "string"
+        },
+        "jumpTo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "asset",
+        "title"
+      ]
+    },
+    "Pinboard": {
+      "type": "object",
+      "description": "Размещает метки выбора на иллюстрации хоста. Координаты в процентах.",
+      "properties": {
+        "component": {
+          "const": "Pinboard"
+        },
+        "asset": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "description": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "pins": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "jumpTo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "asset",
+        "description",
+        "pins",
+        "selectedId"
+      ]
+    },
+    "GroupSize": {
+      "type": "object",
+      "description": "Меняет число активных строк группы. При сокращении переносит ссылки в последнюю активную строку.",
+      "properties": {
+        "component": {
+          "const": "GroupSize"
+        },
+        "collection": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "group": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        }
+      },
+      "required": [
+        "component",
+        "collection",
+        "group",
+        "unit"
+      ]
+    },
+    "ItemGallery": {
+      "type": "object",
+      "description": "Фильтрует варианты по группе и категории, назначает вариант свободной строке.",
+      "properties": {
+        "component": {
+          "const": "ItemGallery"
+        },
+        "collection": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "items": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "selectedId": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "collection",
+        "items",
+        "selectedId",
+        "title",
+        "currency",
+        "unit"
+      ]
+    },
+    "SlotEditor": {
+      "type": "object",
+      "description": "Редактирует и переставляет строки внутри группы.",
+      "properties": {
+        "component": {
+          "const": "SlotEditor"
+        },
+        "collection": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "items": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "collection",
+        "items",
+        "unit"
+      ]
+    },
+    "CostBreakdown": {
+      "type": "object",
+      "description": "Рассчитывает суммы по группам, ставкам и выбранным вариантам.",
+      "properties": {
+        "component": {
+          "const": "CostBreakdown"
+        },
+        "collection": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "items": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "groupUnit": {
+          "type": "string"
+        },
+        "caption": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "averageLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "note": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "extrasLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "collection",
+        "items",
+        "currency",
+        "unit",
+        "groupUnit",
+        "caption",
+        "averageLabel",
+        "note",
+        "extrasLabel"
+      ]
     }
   },
   "functions": {
@@ -4335,6 +4617,65 @@
         "@call",
         "args"
       ]
+    },
+    "collectionLabel": {
+      "type": "object",
+      "description": "Текст по активным строкам коллекции. Для количества указываются формы через |, для суммы — валюта.",
+      "returnType": "string",
+      "allowedCallers": "rendererOnly",
+      "requiresUserActivation": false,
+      "properties": {
+        "@call": {
+          "const": "collectionLabel"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "collection": {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            "items": {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "units",
+                "count",
+                "group",
+                "total",
+                "next",
+                "hint"
+              ]
+            },
+            "unit": {
+              "type": "string"
+            },
+            "group": {
+              "type": "string"
+            },
+            "prefix": {
+              "type": "string"
+            },
+            "suffix": {
+              "type": "string"
+            },
+            "compact": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "collection",
+            "kind",
+            "unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ]
     }
   },
   "$defs": {
@@ -4862,6 +5203,54 @@
         },
         {
           "$ref": "#/components/VirtualList"
+        },
+        {
+          "$ref": "#/components/Layout"
+        },
+        {
+          "$ref": "#/components/Typography"
+        },
+        {
+          "$ref": "#/components/MediaTile"
+        },
+        {
+          "$ref": "#/components/Pinboard"
+        },
+        {
+          "$ref": "#/components/GroupSize"
+        },
+        {
+          "$ref": "#/components/ItemGallery"
+        },
+        {
+          "$ref": "#/components/SlotEditor"
+        },
+        {
+          "$ref": "#/components/CostBreakdown"
+        },
+        {
+          "$ref": "#/components/Layout"
+        },
+        {
+          "$ref": "#/components/Typography"
+        },
+        {
+          "$ref": "#/components/MediaTile"
+        },
+        {
+          "$ref": "#/components/Pinboard"
+        },
+        {
+          "$ref": "#/components/GroupSize"
+        },
+        {
+          "$ref": "#/components/ItemGallery"
+        },
+        {
+          "$ref": "#/components/SlotEditor"
+        },
+        {
+          "$ref": "#/components/CostBreakdown"
         }
       ]
     },
@@ -4971,6 +5360,12 @@
         },
         {
           "$ref": "#/functions/updateItem"
+        },
+        {
+          "$ref": "#/functions/collectionLabel"
+        },
+        {
+          "$ref": "#/functions/collectionLabel"
         }
       ]
     }
