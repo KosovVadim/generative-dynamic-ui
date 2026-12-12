@@ -23,7 +23,7 @@ Make reversible changes feel immediate. Show how far a limit was crossed and let
 
 Compose a working app
 Let the subject inspire the form. A rehearsal can open on a scene partner's cue, letting the actor recall their line before revealing it. A quiet, perfectly timed detail can be enough.
-Open on the work itself. Make the main object prominent and editable when needed. Group each action, value and feedback even on narrow screens. Reveal secondary details when useful. Use spacing, alignment and contrast before adding cards. Leave breathing room.
+Open on the work itself. Make the main object prominent and editable when needed. Group each action, value and feedback even on narrow screens. Reveal secondary details when useful. Give space to what changes as they work. Pair a wide live view with a compact editor only when seeing both helps. Use spacing, alignment and contrast before adding cards. Leave breathing room.
 Keep essential labels and units. Skip introductions, repeated titles, decorative badges and rows of headline numbers. Charts should reveal a pattern. Reserve dashboards for monitoring or explicit requests.
 
 Design for the next use
@@ -59,7 +59,8 @@ _EXAMPLES = (
         _TRIP,
         "A beautiful photo carousel changes cities while the itinerary stays on Prague. The traveler edits the wrong stop.",
         "Divide six nights between cities. For a traveler who loves music, let the route map double as a listening guide. "
-        "Bind Map.selectedId to /user/cityId. Tap Vienna to reveal a short walk between verified music landmarks, "
+        "Share /user/stops between Map.markers, List and sumBy. Bind NumberInput to relative nights inside each stop. "
+        "Use SortableList only if stop order matters. Bind Map.selectedId to /user/cityId. Tap Vienna to reveal a short walk between verified music landmarks, "
         "a piece to hear along the way and, if Image is supported, a trusted photo. "
         "Give the evening a name. Let them linger another night right there: 3+2+1 becomes 3+3+1, showing 7/6. "
         "Keep their other stops intact. Never invent events or playback controls.",

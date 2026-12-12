@@ -172,6 +172,8 @@ class A2UICatalog:
         # Match shape hints to the prompt view, not the full validator catalog.
         visible = self.components.keys() if component_names is None else self.components.keys() & component_names
         shapes = {
+            "Row": "For two panes use align=start and two Column children with weight 2 and 1 (or reversed). Stacks in order on narrow screens.",
+            "Map": "markers=[{id,label,position:{lat,lon}}], selectedId=@path",
             "Button": "child=Text id",
             "List": "children={componentId,path} for templates",
             "Select": "options=[{id,label}]",

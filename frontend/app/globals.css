@@ -310,6 +310,18 @@ button img { pointer-events: none; }
 .generated-surface { --a2ui-color-surface: white; --a2ui-font-family: inherit; --a2ui-color-primary: #424a56; }
 .generated-grid { display: grid; align-items: start; }
 .generated-grid > * { min-width: 0; }
+/* Keep the SDK's flex weights and child order. Wrap whole panes when space runs out. */
+.generated-surface a2ui-basic-row:has(> a2ui-basic-column[style*="flex:"]:first-child + a2ui-basic-column[style*="flex:"]:last-child) {
+  flex-wrap: wrap;
+  --a2ui-row-gap: 16px;
+  min-width: 0;
+  width: 100%;
+  & > a2ui-basic-column {
+    min-width: min(100%, 308px);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
 .generated-metric, .generated-chart, .generated-map, .table-scroll { padding: 16px; background: white; border-radius: 18px; }
 .generated-metric { display: grid; gap: 4px; }
 .generated-metric span, .generated-metric small { color: #74767c; }
@@ -518,7 +530,8 @@ button img { pointer-events: none; }
 .ui-sortable li { display: flex; align-items: center; gap: 9px; padding: 6px 9px; border-radius: var(--a2ui-radius-control); background: var(--a2ui-quiet); transition: background .16s ease, box-shadow .16s ease; }
 .ui-sortable li[data-drop-target=true] { background: var(--paper); box-shadow: inset 0 0 0 1px var(--a2ui-focus); }
 .ui-grip { cursor: grab; color: var(--a2ui-ink-muted); padding: 4px; }
-.ui-sortable-content { flex: 1; }
+.ui-sortable-content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-sortable > li > .ui-actions { flex-shrink: 0; }
 .ui-kanban { display: flex; align-items: stretch; gap: 10px; overflow: auto; }
 .ui-kanban-column { display: flex; flex-direction: column; gap: 8px; flex: 1 0 178px; padding: 10px; border-radius: var(--a2ui-radius-panel); background: var(--a2ui-quiet); }
 .ui-kanban-column article { display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: var(--a2ui-radius-control); background: var(--paper); }

@@ -77,3 +77,14 @@ async def test_retry_reserves_room_for_validation_feedback():
     sent = client.complete_json.call_args.kwargs
     assert "invalid property" in sent["user_prompt"] and "[big]" not in sent["user_prompt"]
     assert "Illustration only." not in sent["system_prompt"]
+
+
+def test_route_prompt_exposes_linked_panes():
+    prompt = build_ui_generator_user_message(
+        request=AgentRequest(session_id="test", query="Изменить порядок городов"),
+        analysis=AnalysisResult(domain="travel", intent="reorder"),
+        catalog=get_catalog(), tool_results={}, sources=[], max_context_tokens=6000,
+    )
+    assert "two Column children with weight" in prompt
+    assert "position:{lat,lon}" in prompt
+    assert "itemTemplate=child id with relative @path" in prompt

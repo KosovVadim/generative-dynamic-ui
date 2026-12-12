@@ -28,6 +28,13 @@ function listPath(context: ComponentContext, key: string) {
   return relative && context.dataContext.resolvePath(relative);
 }
 
+// Template fields update individual paths. A list prop can still hold the
+// snapshot from before that edit when a move replaces the entire array.
+function currentItems(context: ComponentContext, path: string | undefined): unknown[] {
+  const items = path && context.dataContext.dataModel.get(path);
+  return Array.isArray(items) ? items : [];
+}
+
 function boundRecords(value: unknown) {
   const all: unknown[] = Array.isArray(value) ? value : [];
   const visible = all.slice(0, 200).flatMap((record, index) => isRecord(record) ? [{ record, index }] : []);
@@ -192,7 +199,7 @@ const SortableList = createComponentImplementation({
   name: "SortableList", schema: z.object({ items: value, templates: C.ChildList, direction: z.enum(["horizontal", "vertical"]).optional() }),
 }, function SortableView({ props, context, buildChild }) {
   const path = listPath(context, "items");
-  const { all, visible } = boundRecords(props.items);
+  const { visible } = boundRecords(props.items);
   const drag = useRef(-1);
   const [dropTarget, setDropTarget] = useState(-1);
   function endDrag() {
@@ -200,7 +207,8 @@ const SortableList = createComponentImplementation({
     setDropTarget(-1);
   }
   function move(from: number, to: number) {
-    if (!path || from < 0 || to < 0 || to >= all.length || from === to) return;
+    const all = currentItems(context, path);
+    if (from < 0 || from >= all.length || to < 0 || to >= all.length || from === to) return;
     const updated = [...all];
     updated.splice(to, 0, ...updated.splice(from, 1));
     props.setItems(updated);
@@ -238,11 +246,12 @@ const Kanban = createComponentImplementation({
   name: "Kanban", schema: z.object({ items: value, groups: value, groupField: z.string(), templates: C.ChildList }),
 }, function KanbanView({ props, context, buildChild }) {
   const path = listPath(context, "items");
-  const { all, visible } = boundRecords(props.items);
+  const { visible } = boundRecords(props.items);
   const groups = records(props.groups);
   const groupField = props.groupField;
   const drag = useRef(-1);
   function move(index: number, group: string) {
+    const all = currentItems(context, path);
     const card = all[index];
     if (!path || !isRecord(card) || !field(groupField) || groupField === "id" ||
         !groups.some(g => g.id === group) || card[groupField] === group) return;
