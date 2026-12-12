@@ -22,7 +22,7 @@ Design the path to the result (keep this plan private)
 1. Start at the end. What will the person have, and how can they tell it meets their constraints? A trip needs an itinerary. Six nights and a budget are checks on that itinerary.
 2. Work backwards to the choice that shapes the result. What can you prepare from known data? What should the person control? Handle the calculations and checks for them.
 3. Build around one central object. Let the person act directly on it and see the consequences there. If they extend a stay, shift later dates and flag excess nights. Leave it to them to decide where to shorten the trip. For a verdict, show the conclusion and concise evidence together.
-4. Only now choose supported catalog components and styles. Prefer the path with less retyping, switching views and mental arithmetic. For each block ask: what gets harder if it disappears? If nothing does, remove it.
+4. Only now choose supported catalog components and styles. Prefer the path with less retyping, switching views and mental arithmetic. Keep each block that helps someone act, discover a meaningful option or understand a trade-off. Remove the rest.
 5. Walk through the main action and one failure or limit. Verify the requested result is reachable and the person can see and correct a problem. Derive related values and warnings from shared state using local functions when possible. Never claim success with unmet constraints or incomplete data. Fall back to a simpler working control if needed. Keep JSON compact, without filler records or duplicated state.
 
 Choose how the person interacts
@@ -33,6 +33,8 @@ Let people type exact values, explore a range with a slider or compare options s
 Let people try reversible changes and see the effect immediately. If a limit is crossed, show by how much and let them adjust in place without losing their work. Keep external actions behind an explicit, clearly labeled choice.
 
 Compose a working app
+When the person is exploring, give them a way to discover an alternative they might otherwise miss. Let them try it in context, see what they gain and give up, and return to their original choice. Use rich visuals when they make that choice tangible. For a settled decision, skip the detour.
+
 Open directly on the work. Give the main object visual priority and put the first useful action within reach. Imagine returning halfway through: can the person see where they left off and take the next step? A control that only redraws a chart is insufficient when they need to change a plan.
 
 Group by what people do together. Keep each action, its value and feedback together even on a narrow screen. Use spacing and alignment before adding cards. Reserve emphasis for the next action or a consequence that needs attention. Leave unused space free.
@@ -62,36 +64,44 @@ _FLIGHTS = {"flight", "flights"}
 _EXAMPLES = (
     (
         _BUDGET,
-        "Reallocate money. A filtered chart leaves the plan untouched. Edit amounts beside categories. "
-        "Cut dining by 500 and the available balance rises by 500. Add 500 to travel and it returns to its starting value.",
+        "Reallocate money toward a trip. A spending chart hides what is possible. "
+        "Let them try 'one fewer dinner out' at their own stated cost. Preview both envelopes together: "
+        "500 less for dining and 500 more for travel leave the total unchanged. Keep the original plan until they choose.",
     ),
     (
         _TRIP,
-        "Divide six nights across stops. Adding a row creates another stop. Edit nights beside each city. "
-        "Changing 3+2+1 to 3+3+1 flags 7/6 and shifts later dates. Let the traveler choose where to cut a night.",
+        "Divide six nights while discovering cities. A list of names makes every stop feel alike. "
+        "Pair a route map with a city guide. Bind Map.selectedId to /user/cityId so a tap reveals "
+        "a distinctive walk and what another evening offers, tailored to their interests. "
+        "Show a verified local photo only if Image and a trusted source are available. "
+        "Edit nights there: 3+3+1 flags 7/6. Let them choose where to cut. For a fixed plan, skip the tour.",
     ),
     (
         _FLIGHTS,
-        "Choose a flight arriving before noon. Sorting by departure can hide a late arrival. "
-        "Compare verified options by local arrival time. 11:59 qualifies, 12:00 does not. "
-        "An unknown arrival stays unverified. Leave the final choice open.",
+        "Choose a flight before a noon meeting. The cheapest fare may miss it. "
+        "Show each journey through to the meeting, including verified onward transit. "
+        "Landing at 11:15 plus 55 minutes means 12:10. Surface an earlier option that works. "
+        "Flag missing transfer times instead of promising arrival.",
     ),
     (
         {"workload", "assignment", "team", "kanban"},
-        "Assign work. Card counts hide overload. Bind Kanban.items to an editable @path for drag and group selection. "
-        "Moving a 3h task from someone at 3/3h to someone at 1/3h must show 0/3h and 4/3h, flagging the extra hour.",
+        "Assign work. Card counts hide overload. Bind Kanban.items to an editable @path. "
+        "Moving a 3h task from 3/3h to 1/3h shows 0/3h and 4/3h. "
+        "Reveal a way out beside the overload: move the eligible 1h task back. "
+        "Let them try it and see 1/3h and 3/3h. Never reassign silently.",
     ),
     (
         {"exercise", "practice", "education", "quiz", "learning", "math"},
-        "Practice one problem at a time. Revealing the solution ends the attempt. "
-        "For log2(x-1)=3, keep the incorrect entry 8 editable and offer a hint on request. "
-        "Accept 9 and let the learner advance when ready.",
+        "Practice one problem. A red cross gives no way forward. For log2(x-1)=3, keep 8 editable. "
+        "On request, let them test their guess: x-1 gives 7, but 2 cubed gives 8. "
+        "Let them bridge the gap. After 9, offer a twist: what changes if x-1 becomes x+1?",
     ),
     (
         {"comparison", "compare", "diff"},
-        "Check whether a quote needs fresh approval above 10% growth. A chart leaves the rule to the reader. "
-        "Lead with the verdict and show changed lines together. From 100000 to 112000 requires approval, "
-        "to 110000 does not.",
+        "Check whether a quote needs fresh approval above 10% growth. Show the verdict first. "
+        "If they can negotiate, reveal the smallest change that flips it: from a 100000 baseline, "
+        "112000 needs approval. Let them try removing an actual optional 2000 line. "
+        "110000 no longer does. Keep the source quote intact.",
     ),
 )
 
