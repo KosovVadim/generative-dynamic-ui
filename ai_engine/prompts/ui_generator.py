@@ -55,22 +55,56 @@ Contract:
 - When Existing UI to update incrementally is present, emit updateComponents / updateDataModel for that surfaceId. Preserve unrelated state."""
 
 
+_BUDGET = {"budget", "budgeting"}
+_TRIP = {"travel", "trip", "itinerary", "route"}
+_FLIGHTS = {"flight", "flights"}
+
 _EXAMPLES = (
-    ({"budget", "budgeting"}, "Budget allocation: open on editable category amounts and the remaining balance. Moving 500 from dining to travel should restore the original balance. A spending chart with filters alone cannot reallocate money."),
-    ({"travel", "trip", "itinerary", "route", "flights"}, "Trip: use the ordered stops as the workspace; moving from 6 to 7 nights shifts later dates and shows the overage. Not a budget chart without stops."),
-    ({"workload", "assignment", "team", "kanban"}, "Task assignment: bind Kanban.items to an editable @path. Use its built-in drag and group selector. Moving a task must update both workloads in hours and flag overload. The column badge counts cards, not hours."),
-    ({"exercise", "practice", "education", "quiz", "learning", "math"}, "Practice: one exercise, answer check, optional hint after an error and retry without clearing the answer. Not a progress dashboard."),
-    ({"comparison", "compare", "diff"}, "Quote comparison: show the approval decision first and the changed rows that explain it. Not two dashboards or a chart instead of the decision."),
+    (
+        _BUDGET,
+        "Reallocate money. A filtered chart leaves the plan untouched. Edit amounts beside categories. "
+        "Cut dining by 500 and the available balance rises by 500. Add 500 to travel and it returns to its starting value.",
+    ),
+    (
+        _TRIP,
+        "Divide six nights across stops. Adding a row creates another stop. Edit nights beside each city. "
+        "Changing 3+2+1 to 3+3+1 flags 7/6 and shifts later dates. Let the traveler choose where to cut a night.",
+    ),
+    (
+        _FLIGHTS,
+        "Choose a flight arriving before noon. Sorting by departure can hide a late arrival. "
+        "Compare verified options by local arrival time. 11:59 qualifies, 12:00 does not. "
+        "An unknown arrival stays unverified. Leave the final choice open.",
+    ),
+    (
+        {"workload", "assignment", "team", "kanban"},
+        "Assign work. Card counts hide overload. Bind Kanban.items to an editable @path for drag and group selection. "
+        "Moving a 3h task from someone at 3/3h to someone at 1/3h must show 0/3h and 4/3h, flagging the extra hour.",
+    ),
+    (
+        {"exercise", "practice", "education", "quiz", "learning", "math"},
+        "Practice one problem at a time. Revealing the solution ends the attempt. "
+        "For log2(x-1)=3, keep the incorrect entry 8 editable and offer a hint on request. "
+        "Accept 9 and let the learner advance when ready.",
+    ),
+    (
+        {"comparison", "compare", "diff"},
+        "Check whether a quote needs fresh approval above 10% growth. A chart leaves the rule to the reader. "
+        "Lead with the verdict and show changed lines together. From 100000 to 112000 requires approval, "
+        "to 110000 does not.",
+    ),
 )
 
 
 def build_ui_system_prompt(domain: str) -> str:
     """Append at most one fixed, short example; never interpolate the domain itself."""
     labels = set(re.findall(r"[a-z]+", domain.casefold()))
-    # Budget often describes a constraint on another task, such as a trip.
-    if labels - {"budget", "budgeting"}:
-        labels -= {"budget", "budgeting"}
+    if labels & _FLIGHTS:
+        labels -= _TRIP
+    # Treat a budget as a constraint only when another known example applies.
+    if any(names & labels for names, _ in _EXAMPLES if names != _BUDGET):
+        labels -= _BUDGET
     matches = [example for names, example in _EXAMPLES if names & labels]
     if len(matches) != 1:
         return UI_GENERATOR_SYSTEM_PROMPT
-    return UI_GENERATOR_SYSTEM_PROMPT + "\n\nExample of a product decision, not a layout template: " + matches[0]
+    return UI_GENERATOR_SYSTEM_PROMPT + "\n\nIllustration only. Transfer the principle, never the sample data or layout. " + matches[0]
