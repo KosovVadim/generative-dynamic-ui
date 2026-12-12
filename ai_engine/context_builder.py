@@ -6,16 +6,16 @@ import json
 import re
 from typing import Any
 
-from ai_engine.catalog import A2UICatalog
+from ai_engine.catalog import A2UICatalog, COMPOSITION_COMPONENTS
 from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
 from ai_engine.security import wrap_untrusted
 from rag.chunker import count_tokens
 
 
 # Only the prompt view is narrowed; validation still uses the normal MVP catalog.
-_BASE = {"Column", "Row", "Text", "Button", "Conditional", "Badge"}
+_BASE = {"Layout", "Typography", "Column", "Row", "Text", "Button", "Conditional", "Badge"}
 _DOMAIN_COMPONENTS = (
-    ({"travel", "trip", "itinerary", "route"}, {"List", "Table", "Timeline", "NumberInput", "DateTimeInput", "SortableList", "EditableDataGrid", "Select", "Map"}),
+    ({"travel", "trip", "itinerary", "route"}, {*COMPOSITION_COMPONENTS, "List", "Table", "Timeline", "NumberInput", "DateTimeInput", "SortableList", "EditableDataGrid", "Select", "Map"}),
     ({"flights", "flight"}, {"List", "Table", "Select", "CheckBox", "DateTimeInput", "RangeSlider", "NumberInput"}),
     ({"workload", "assignment", "team", "kanban"}, {"Kanban", "List", "SortableList", "Select", "Table", "EditableDataGrid", "ProgressBar"}),
     ({"practice", "education", "quiz", "learning", "math", "exercise"}, {"NumberInput", "TextField", "ChoicePicker", "Stepper", "Flashcard", "ProgressBar", "Timer"}),

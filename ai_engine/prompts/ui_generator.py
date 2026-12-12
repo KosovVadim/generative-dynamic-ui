@@ -32,9 +32,11 @@ Match the actual effect to the person's words. "Play this first" moves one song 
 Make reversible changes feel immediate. Show how far a limit was crossed and let them correct it in place. External actions require an explicit, clearly labeled choice.
 
 Compose a working app
+Borrow the quality of an example, never its section count or subject. Imagine the first meaningful gesture and its payoff. A buyer changes the weekly use case and sees a different trade-off and test drive. A learner speaks before revealing the reply. A producer moves an act and sees who now plays at the same hour. Never claim conflict detection without a real check.
+Vertical scrolling is normal. Use Layout stack with gap=section for a sequence of decisions, Typography for hierarchy, split for related views. Keep one direct control for one small change. Let depth follow the work. On unfamiliar ground, try the interaction against a second plausible input. If only a heading changes, redesign it.
 Let the subject inspire the form. A rehearsal can open on a scene partner's cue, letting the actor recall their line before revealing it. A quiet, perfectly timed detail can be enough.
 For rich exploration, give the experience a personal editorial flow with app controls. Open with the prepared proposal. Each next section answers a real follow-up question and shares state. A trip might unfold from a route chosen for their interests into adjustable stops, a walk that fits each evening and a grounded estimate. Skip any section that adds no value. No site navigation, footer or sales copy.
-When simultaneous views help, use a Row with two weighted Columns (2:1), main subject first on mobile. Keep actions beside their effects. Prefer spacing and hierarchy over cards. Reserve dashboards for monitoring or explicit requests.
+For unequal panes use a Row with two weighted Columns (2:1), main subject first on mobile. Keep actions beside their effects. Prefer spacing and hierarchy over cards. Reserve dashboards for monitoring or explicit requests.
 
 First-use guide
 Only for a useful interaction someone might miss, add one optional dataModel.fixed.guide on creation: {"target":"map","text":"Выбери город — покажу прогулку на вечер"}. Replace both fields. Target a unique visible interactive component ID outside templates. In their language, name one action and its real effect in up to 72 characters. Verify the binding. Omit for obvious controls, unsupported effects or simple answers. Never repeat it in Text.
@@ -69,10 +71,12 @@ _EXAMPLES = (
     (
         _TRIP,
         "A beautiful photo carousel changes cities while the itinerary stays on Prague. The traveler edits the wrong stop.",
-        "Divide six nights between cities. For a traveler who loves music, let the route map double as a listening guide. "
+        "For a full trip, introduce a proposal shaped by their interests. Let a stop open a curated selection. "
+        "When supported, share collection and items across GroupSize, ItemGallery, SlotEditor and CostBreakdown so choosing a visit changes a day and the estimate. "
+        "For a smaller request, keep it small. Divide six nights between cities. For a traveler who loves music, let the route map double as a listening guide. "
         "Share /user/stops between Map.markers, List and sumBy. Bind NumberInput to relative nights inside each stop. "
         "Use SortableList only if stop order matters. Bind Map.selectedId to /user/cityId. Tap Vienna to reveal a short walk between verified music landmarks, "
-        "a piece to hear along the way and, if Image is supported, a trusted photo. "
+        "a piece to hear along the way and a MediaTile only when a matching asset exists. "
         "Give the evening a name. Let them linger another night right there: 3+2+1 becomes 3+3+1, showing 7/6. "
         "Keep their other stops intact. Never invent events or playback controls.",
     ),

@@ -10,13 +10,15 @@ const group = z
     label: z.string(),
     length: z.number().int().positive(),
     rate: price.optional(),
-    slots: z.array(slot).min(1).max(60),
+    slots: z.array(slot).max(60).default([]),
+    minimum: z.number().int().positive().optional(),
+    maximum: z.number().int().positive().max(9999).optional(),
     intro: z.string().optional(),
     description: z.string().optional(),
     shortDescription: z.string().optional(),
   })
   .passthrough()
-  .refine((g) => g.length <= g.slots.length);
+  .refine((g) => g.length >= (g.minimum ?? 1) && g.length <= (g.slots.length || g.maximum || 0));
 const fee = z
   .object({ label: z.string(), rate: price, basis: z.enum(["unit", "fixed"]), detail: z.string().optional() })
   .passthrough();
@@ -63,8 +65,8 @@ export function activeRows(c: Collection) {
 
 export function resizeGroup(g: Group, delta: 1 | -1) {
   const next = g.length + delta;
-  if (next < 1 || next > g.slots.length) return;
-  if (delta < 0) {
+  if (next < (g.minimum ?? 1) || next > (g.slots.length || g.maximum || 0)) return;
+  if (delta < 0 && g.slots.length) {
     g.slots[next - 1].itemIds.push(...g.slots[next].itemIds);
     g.slots[next].itemIds = [];
   }
@@ -73,7 +75,7 @@ export function resizeGroup(g: Group, delta: 1 | -1) {
 
 export function toggleItem(c: Collection, item: Options[number]) {
   const group = c.groups.find((g) => g.id === item.group);
-  if (!group) return;
+  if (!group?.slots.length) return;
   const slots = group.slots.slice(0, group.length);
   const current = slots.find((s) => s.itemIds.includes(item.id));
   if (current) current.itemIds = current.itemIds.filter((id) => id !== item.id);
@@ -82,7 +84,8 @@ export function toggleItem(c: Collection, item: Options[number]) {
 
 export function summary(c: Collection, items: Options) {
   const rows = activeRows(c);
-  const units = rows.length + Number(c.tail !== undefined);
+  const count = c.groups.reduce((n, g) => n + g.length, 0);
+  const units = count + Number(c.tail !== undefined);
   const selected = new Set(rows.flatMap((r) => r.slot.itemIds));
   const extras = items.reduce((sum, item) => sum + (selected.has(item.id) ? (item.price ?? 0) : 0), 0);
   const amounts = [
@@ -90,7 +93,7 @@ export function summary(c: Collection, items: Options) {
     ...(c.fees ?? []).map((f) => f.rate * (f.basis === "unit" ? units : 1)),
     extras,
   ].map((x) => Math.round(x * 100) / 100);
-  return { units, count: rows.length, amounts, total: amounts.reduce((x, y) => x + y, 0) };
+  return { units, count, amounts, total: amounts.reduce((x, y) => x + y, 0) };
 }
 
 const plural = new Intl.PluralRules("ru");

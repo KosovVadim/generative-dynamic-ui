@@ -21,8 +21,8 @@ if str(SHARED_A2UI_DIR) not in sys.path:
 from select_catalog import select_catalog  # noqa: E402
 
 
-# Keep the new collection contract out of generation until there are cross-domain examples.
-COMPOSITION_PREVIEW = (
+
+COMPOSITION_COMPONENTS = (
     "Layout", "Typography", "MediaTile", "Pinboard",
     "GroupSize", "ItemGallery", "SlotEditor", "CostBreakdown",
 )
@@ -64,7 +64,7 @@ DEFAULT_MVP_COMPONENTS: list[str] = [
     "Stepper",
     "Timer",
     "Flashcard",
-    *COMPOSITION_PREVIEW,
+    *COMPOSITION_COMPONENTS,
 ]
 
 DEFAULT_MVP_FUNCTIONS: list[str] = [
@@ -157,8 +157,6 @@ class A2UICatalog:
             "Components (flat list with 'id', 'component'; * = required):",
         ]
         for name, schema in sorted(self.components.items()):
-            if name in COMPOSITION_PREVIEW:
-                continue
             if component_names is not None and name not in component_names:
                 continue
             props, required = self._extract_props_and_required(schema)
@@ -170,9 +168,11 @@ class A2UICatalog:
                 formatted.append(tag)
             lines.append(f"- {name}: {', '.join(formatted)}")
 
+        visible = self.components.keys() if component_names is None else self.components.keys() & component_names
+        grouped = visible & {"GroupSize", "ItemGallery", "SlotEditor", "CostBreakdown"}
         fn_sigs: list[str] = []
         for fname, fschema in sorted(self.functions.items()):
-            if fname == "collectionLabel":
+            if fname == "collectionLabel" and not grouped:
                 continue
             arg_props = list(fschema.get("properties", {}).get("args", {}).get("properties", {}).keys())
             if not arg_props:
@@ -184,8 +184,18 @@ class A2UICatalog:
         if {"sumBy", "countItems", "filterRows"} <= self.functions.keys():
             lines.append('sumBy: numeric fields only. Count checked booleans via countItems on filterRows with op="equals", value=true.')
         # Match shape hints to the prompt view, not the full validator catalog.
-        visible = self.components.keys() if component_names is None else self.components.keys() & component_names
+        if grouped:
+            lines.extend([
+                'Bind collection to /user/plan={groups:[{id,label,length,rate?,slots:[{id,title,itemIds:[]}]}],tail?,fees?:[{label,rate,basis:"unit"|"fixed"}]}. Unique IDs. First length slots active (1..60), each item assigned once within its group. Quantity only: replace slots with maximum, optional minimum.',
+                'Bind items to /fixed/items=[{id,group,title,category?,description?,mediaId?,detail?,price?}] or []. Gallery and SlotEditor require slots. GroupSize.group=group ID. Share selectedId via /user/selection initialized to group ID.',
+                'CostBreakdown sums length × rate, fees and selected prices. unit/groupUnit forms like день|дня|дней, gallery/editor unit=День. collectionLabel kind=total (unit=currency, include items), group (group=ID), count or units (includes tail).',
+            ])
+        if visible & {"MediaTile", "Pinboard", "ItemGallery"}:
+            lines.append("Only use relevant host asset/mediaId keys: prague vienna bridge castle letna square belvedere schonbrunn prater opera central-europe (fixed Prague–Vienna diagram). Otherwise omit images. No URLs.")
         shapes = {
+            "Layout": "children=[IDs]. jumpTo targets Layout ID. pair keeps two columns, split stacks on mobile.",
+            "Typography": "text and detail are DynamicString. jumpTo targets Layout ID.",
+            "Pinboard": "pins=@path to [{id,label,x,y}] in percent. Use Map for geography.",
             "Row": "For two panes use align=start and two Column children with weight 2 and 1 (or reversed). Stacks in order on narrow screens.",
             "Map": "markers=[{id,label,position:{lat,lon}}], selectedId=@path",
             "Button": "child=Text id",

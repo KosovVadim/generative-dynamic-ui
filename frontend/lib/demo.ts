@@ -1,3 +1,4 @@
+import examples from "./demo/examples.json";
 import collection from "./demo/collection.json";
 import budget from "./demo/budget.json";
 import flights from "./demo/flights.json";
@@ -19,7 +20,13 @@ export function getSample(query: string): Canvas | null {
   return (fixture as Message[]).reduce<Canvas | null>(apply, null);
 }
 
+const samples: Record<string, { title: string; messages: Message[] }> = {
+  collection: { title: "Из Праги в Вену", messages: collection as Message[] },
+  ...examples as unknown as Record<string, { title: string; messages: Message[] }>,
+};
+
 export function getExample(id: string | null) {
-  if (id !== "collection") return null;
-  return { id, title: "Из Праги в Вену", canvas: (collection as Message[]).reduce<Canvas | null>(apply, null) };
+  if (!id || !Object.hasOwn(samples, id)) return null;
+  const { title, messages } = samples[id];
+  return { id, title, canvas: messages.reduce<Canvas | null>(apply, null) };
 }

@@ -226,7 +226,7 @@ const GroupSize = createComponentImplementation(
             <button
               key={d}
               aria-label={(d < 0 ? "Уменьшить: " : "Увеличить: ") + g.label}
-              disabled={d < 0 ? g.length <= 1 : g.length >= g.slots.length}
+              disabled={d < 0 ? g.length <= (g.minimum ?? 1) : g.length >= (g.slots.length || g.maximum || 0)}
               onClick={() => {
                 edit(context, (draft) => {
                   const group = draft.groups.find((v) => v.id === g.id);
@@ -259,6 +259,7 @@ const ItemGallery = createComponentImplementation(
     if (!c.success || !list.success) return invalid;
     const groups = c.data.groups;
     const current = groups.find((g) => g.id === props.selectedId) ?? groups[0];
+    if (c.data.groups.some(g => !g.slots.length)) return invalid;
     const rows = activeRows(c.data);
     const items = list.data.filter((i) => i.group === current.id);
     const categories = ["", ...new Set(items.flatMap((i) => (i.category ? [i.category] : [])))];
@@ -349,6 +350,7 @@ const SlotEditor = createComponentImplementation(
     const c = collection.safeParse(props.collection),
       list = options.safeParse(props.items);
     if (!c.success || !list.success) return invalid;
+    if (c.data.groups.some(g => !g.slots.length)) return invalid;
     const rows = activeRows(c.data);
     return (
       <div className="co-sheet">

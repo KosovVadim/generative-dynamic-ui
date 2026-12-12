@@ -40,3 +40,27 @@ def test_prompt_only_advertises_dispatched_button_events():
     assert "search_flights" not in catalog.to_compact_prompt_spec({"Text"})
     catalog.allowed_actions.clear()
     assert "search_flights" not in catalog.to_compact_prompt_spec()
+
+
+def test_composition_examples_roundtrip():
+    import json
+    from pathlib import Path
+
+    from ai_engine.a2ui_validator import A2UIValidator
+    from ai_engine.catalog import get_catalog
+    from ai_engine.context_builder import _prompt_components
+    from backend.canvas import apply_messages
+
+    catalog = get_catalog()
+    examples = json.loads((Path(__file__).parents[2] / "frontend/lib/demo/examples.json").read_text())
+    for example in examples.values():
+        messages = example["messages"]
+        messages[0]["createSurface"]["catalogId"] = catalog.catalog_id
+        result = A2UIValidator(catalog).validate({"messages": messages}, grounded_sources=[])
+        assert result.valid, result.errors
+        apply_messages({}, result.sanitized_spec["messages"])
+
+    for domain in ("travel", "unfamiliar", "education"):
+        spec = catalog.to_compact_prompt_spec(_prompt_components(domain, False))
+        assert "Layout:" in spec and "Typography:" in spec
+        assert ("collectionLabel(" in spec) == ("ItemGallery:" in spec)

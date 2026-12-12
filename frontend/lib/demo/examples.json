@@ -1,0 +1,686 @@
+{
+  "festival": {
+    "title": "Сумерки · лайнап",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "festival",
+          "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+          "components": [
+            {
+              "id": "root",
+              "component": "Layout",
+              "children": [
+                "title",
+                "lead",
+                "board",
+                "note"
+              ],
+              "mode": "stack",
+              "surface": "plain"
+            },
+            {
+              "id": "title",
+              "component": "Typography",
+              "text": "Сумерки · лайнап",
+              "variant": "display"
+            },
+            {
+              "id": "lead",
+              "component": "Typography",
+              "text": "Две сцены, три часа музыки. Разведи любимые группы по времени, чтобы услышать обе.",
+              "variant": "lead"
+            },
+            {
+              "id": "board",
+              "component": "Kanban",
+              "items": {
+                "@path": "/user/bands"
+              },
+              "groups": [
+                {
+                  "id": "s0",
+                  "label": "18:00"
+                },
+                {
+                  "id": "s1",
+                  "label": "19:00"
+                },
+                {
+                  "id": "s2",
+                  "label": "20:00"
+                }
+              ],
+              "groupField": "slot",
+              "cardTemplate": "band"
+            },
+            {
+              "id": "band",
+              "component": "Typography",
+              "text": {
+                "@path": "label"
+              },
+              "variant": "lead"
+            },
+            {
+              "id": "note",
+              "component": "Typography",
+              "text": "Черновик фестиваля. По два выступления в час, включая перестановку оборудования. Вместимость слота проверь вручную.",
+              "variant": "caption"
+            }
+          ],
+          "dataModel": {
+            "user": {
+              "bands": [
+                {
+                  "id": "b0",
+                  "slot": "s0",
+                  "label": "Пирс · Неон"
+                },
+                {
+                  "id": "b1",
+                  "slot": "s0",
+                  "label": "Сад · Мята"
+                },
+                {
+                  "id": "b2",
+                  "slot": "s1",
+                  "label": "Пирс · Океан"
+                },
+                {
+                  "id": "b3",
+                  "slot": "s1",
+                  "label": "Сад · Маяк"
+                },
+                {
+                  "id": "b4",
+                  "slot": "s2",
+                  "label": "Пирс · Сирень"
+                },
+                {
+                  "id": "b5",
+                  "slot": "s2",
+                  "label": "Сад · Тихий ток"
+                }
+              ]
+            },
+            "fixed": {}
+          }
+        }
+      }
+    ]
+  },
+  "english": {
+    "title": "Кофе с собой",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "english",
+          "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+          "components": [
+            {
+              "id": "root",
+              "component": "Layout",
+              "children": [
+                "title",
+                "lead",
+                "deck"
+              ],
+              "mode": "stack",
+              "surface": "plain"
+            },
+            {
+              "id": "title",
+              "component": "Typography",
+              "text": "Кофе с собой",
+              "variant": "display"
+            },
+            {
+              "id": "lead",
+              "component": "Typography",
+              "text": "Лондон, утро. Ответь бариста вслух и переверни карточку, чтобы свериться.",
+              "variant": "lead"
+            },
+            {
+              "id": "deck",
+              "component": "Layout",
+              "children": [
+                "a",
+                "b",
+                "c"
+              ],
+              "mode": "grid",
+              "surface": "plain"
+            },
+            {
+              "id": "a",
+              "component": "Flashcard",
+              "front": "aq",
+              "back": "aa",
+              "flipped": {
+                "@path": "/user/a"
+              }
+            },
+            {
+              "id": "aq",
+              "component": "Typography",
+              "text": "What can I get you?",
+              "variant": "heading"
+            },
+            {
+              "id": "aa",
+              "component": "Typography",
+              "text": "A flat white, please.",
+              "variant": "heading"
+            },
+            {
+              "id": "b",
+              "component": "Flashcard",
+              "front": "bq",
+              "back": "ba",
+              "flipped": {
+                "@path": "/user/b"
+              }
+            },
+            {
+              "id": "bq",
+              "component": "Typography",
+              "text": "Is that for here or to go?",
+              "variant": "heading"
+            },
+            {
+              "id": "ba",
+              "component": "Typography",
+              "text": "To go, please.",
+              "variant": "heading"
+            },
+            {
+              "id": "c",
+              "component": "Flashcard",
+              "front": "cq",
+              "back": "ca",
+              "flipped": {
+                "@path": "/user/c"
+              }
+            },
+            {
+              "id": "cq",
+              "component": "Typography",
+              "text": "Anything else?",
+              "variant": "heading"
+            },
+            {
+              "id": "ca",
+              "component": "Typography",
+              "text": "That’s all, thanks.",
+              "variant": "heading"
+            }
+          ],
+          "dataModel": {
+            "user": {
+              "a": false,
+              "b": false,
+              "c": false
+            },
+            "fixed": {}
+          }
+        }
+      }
+    ]
+  },
+  "exam": {
+    "title": "Последние 25 минут",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "exam",
+          "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+          "components": [
+            {
+              "id": "root",
+              "component": "Layout",
+              "children": [
+                "title",
+                "lead",
+                "workspace"
+              ],
+              "mode": "stack",
+              "surface": "plain"
+            },
+            {
+              "id": "title",
+              "component": "Typography",
+              "text": "Последние 25 минут",
+              "variant": "display"
+            },
+            {
+              "id": "lead",
+              "component": "Typography",
+              "text": "Математика · перед экзаменом. Подними самую трудную тему наверх и начни с неё.",
+              "variant": "lead"
+            },
+            {
+              "id": "workspace",
+              "component": "Layout",
+              "children": [
+                "list",
+                "clock"
+              ],
+              "mode": "split",
+              "surface": "plain"
+            },
+            {
+              "id": "list",
+              "component": "SortableList",
+              "items": {
+                "@path": "/user/tasks"
+              },
+              "itemTemplate": "task"
+            },
+            {
+              "id": "task",
+              "component": "Typography",
+              "text": {
+                "@path": "title"
+              },
+              "variant": "body"
+            },
+            {
+              "id": "clock",
+              "component": "Layout",
+              "children": [
+                "timer",
+                "reveal"
+              ],
+              "mode": "stack",
+              "surface": "plain"
+            },
+            {
+              "id": "timer",
+              "component": "Timer",
+              "durationMs": 1500000,
+              "state": {
+                "@path": "/user/clock"
+              },
+              "label": "До конца повторения"
+            },
+            {
+              "id": "reveal",
+              "component": "Flashcard",
+              "front": "q",
+              "back": "a",
+              "flipped": {
+                "@path": "/user/show"
+              }
+            },
+            {
+              "id": "q",
+              "component": "Typography",
+              "text": "Контрольная точка · проверь все три ответа в конце.",
+              "variant": "lead"
+            },
+            {
+              "id": "a",
+              "component": "Typography",
+              "text": "Вероятность — ¼. Корни — 2 и 3. Производная — 3x² − 4.",
+              "variant": "lead"
+            }
+          ],
+          "dataModel": {
+            "user": {
+              "clock": {
+                "status": "idle",
+                "elapsedMs": 0
+              },
+              "show": false,
+              "tasks": [
+                {
+                  "id": "t0",
+                  "title": "8 мин · Два броска честной монеты. Каков шанс двух орлов?"
+                },
+                {
+                  "id": "t1",
+                  "title": "7 мин · Найди корни x² − 5x + 6 = 0"
+                },
+                {
+                  "id": "t2",
+                  "title": "5 мин · Найди производную x³ − 4x"
+                },
+                {
+                  "id": "t3",
+                  "title": "5 мин · Проверь ход решения"
+                }
+              ]
+            },
+            "fixed": {}
+          }
+        }
+      }
+    ]
+  },
+  "cars": {
+    "title": "Город или трасса?",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "cars",
+          "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+          "components": [
+            {
+              "id": "root",
+              "component": "Layout",
+              "children": [
+                "title",
+                "lead",
+                "selector",
+                "pair"
+              ],
+              "mode": "stack",
+              "surface": "plain"
+            },
+            {
+              "id": "title",
+              "component": "Typography",
+              "text": "Город или трасса?",
+              "variant": "display"
+            },
+            {
+              "id": "lead",
+              "component": "Typography",
+              "text": "Две условные машины и одна неделя за рулём. Выбери привычный сценарий.",
+              "variant": "lead"
+            },
+            {
+              "id": "selector",
+              "component": "Select",
+              "label": "Как ездишь чаще?",
+              "options": [
+                {
+                  "id": "city",
+                  "label": "Короткие поездки по городу"
+                },
+                {
+                  "id": "road",
+                  "label": "Дальние поездки с семьёй"
+                }
+              ],
+              "value": {
+                "@path": "/user/use"
+              }
+            },
+            {
+              "id": "pair",
+              "component": "Layout",
+              "children": [
+                "pick",
+                "other"
+              ],
+              "mode": "split",
+              "surface": "plain"
+            },
+            {
+              "id": "pick",
+              "component": "Layout",
+              "children": [
+                "picklabel",
+                "pickvalue",
+                "picktest"
+              ],
+              "mode": "stack",
+              "surface": "tint"
+            },
+            {
+              "id": "picklabel",
+              "component": "Typography",
+              "text": "Первым посмотри",
+              "variant": "caption"
+            },
+            {
+              "id": "pickvalue",
+              "component": "Typography",
+              "text": {
+                "@call": "itemField",
+                "args": {
+                  "items": {
+                    "@call": "filterRows",
+                    "args": {
+                      "items": {
+                        "@path": "/fixed/cars"
+                      },
+                      "field": "id",
+                      "op": "equals",
+                      "value": {
+                        "@path": "/user/use"
+                      }
+                    }
+                  },
+                  "index": 0,
+                  "field": "pickvalue",
+                  "fallback": "—"
+                }
+              },
+              "variant": "heading"
+            },
+            {
+              "id": "picktest",
+              "component": "Typography",
+              "text": {
+                "@call": "itemField",
+                "args": {
+                  "items": {
+                    "@call": "filterRows",
+                    "args": {
+                      "items": {
+                        "@path": "/fixed/cars"
+                      },
+                      "field": "id",
+                      "op": "equals",
+                      "value": {
+                        "@path": "/user/use"
+                      }
+                    }
+                  },
+                  "index": 0,
+                  "field": "picktest",
+                  "fallback": "—"
+                }
+              },
+              "variant": "body"
+            },
+            {
+              "id": "other",
+              "component": "Layout",
+              "children": [
+                "otherlabel",
+                "othervalue",
+                "othertest"
+              ],
+              "mode": "stack",
+              "surface": "paper"
+            },
+            {
+              "id": "otherlabel",
+              "component": "Typography",
+              "text": "Чем придётся поступиться",
+              "variant": "caption"
+            },
+            {
+              "id": "othervalue",
+              "component": "Typography",
+              "text": {
+                "@call": "itemField",
+                "args": {
+                  "items": {
+                    "@call": "filterRows",
+                    "args": {
+                      "items": {
+                        "@path": "/fixed/cars"
+                      },
+                      "field": "id",
+                      "op": "equals",
+                      "value": {
+                        "@path": "/user/use"
+                      }
+                    }
+                  },
+                  "index": 0,
+                  "field": "othervalue",
+                  "fallback": "—"
+                }
+              },
+              "variant": "heading"
+            },
+            {
+              "id": "othertest",
+              "component": "Typography",
+              "text": {
+                "@call": "itemField",
+                "args": {
+                  "items": {
+                    "@call": "filterRows",
+                    "args": {
+                      "items": {
+                        "@path": "/fixed/cars"
+                      },
+                      "field": "id",
+                      "op": "equals",
+                      "value": {
+                        "@path": "/user/use"
+                      }
+                    }
+                  },
+                  "index": 0,
+                  "field": "othertest",
+                  "fallback": "—"
+                }
+              },
+              "variant": "body"
+            }
+          ],
+          "dataModel": {
+            "user": {
+              "use": "city"
+            },
+            "fixed": {
+              "cars": [
+                {
+                  "id": "city",
+                  "pickvalue": "Хэтчбек · 3,9 м",
+                  "picktest": "Попробуй развернуться во дворе и припарковаться у дома.",
+                  "othervalue": "На 190 л меньше",
+                  "othertest": "Багажник 310 л против 500 л у универсала. Возьми на осмотр свою коляску."
+                },
+                {
+                  "id": "road",
+                  "pickvalue": "Универсал · 500 л",
+                  "picktest": "Загрузи чемоданы и проверь, остаётся ли обзор назад.",
+                  "othervalue": "Лишние 70 см",
+                  "othertest": "Длина 4,6 м против 3,9 м у хэтчбека. Проверь длину места в гараже."
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "title": "Паркет для гостиной",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "repair",
+          "catalogId": "https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1",
+          "components": [
+            {
+              "id": "root",
+              "component": "Layout",
+              "children": [
+                "title",
+                "lead",
+                "qty",
+                "estimate"
+              ],
+              "mode": "stack",
+              "surface": "plain"
+            },
+            {
+              "id": "title",
+              "component": "Typography",
+              "text": "Паркет для гостиной",
+              "variant": "display"
+            },
+            {
+              "id": "lead",
+              "component": "Typography",
+              "text": "18 м² с запасом 10% требуют 19,8 м² покрытия. В упаковке 2 м². Цены для примера.",
+              "variant": "lead"
+            },
+            {
+              "id": "qty",
+              "component": "GroupSize",
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "group": "floor",
+              "unit": "пачка|пачки|пачек"
+            },
+            {
+              "id": "estimate",
+              "component": "CostBreakdown",
+              "collection": {
+                "@path": "/user/plan"
+              },
+              "items": {
+                "@path": "/fixed/items"
+              },
+              "currency": "₽",
+              "unit": "пачка|пачки|пачек",
+              "groupUnit": "пачка|пачки|пачек",
+              "caption": "Материалы и доставка",
+              "averageLabel": "за пачку с доставкой",
+              "note": "Для этой комнаты нужно минимум 10 пачек. Работа мастера в сумму не входит.",
+              "extrasLabel": "Дополнительно"
+            }
+          ],
+          "dataModel": {
+            "user": {
+              "plan": {
+                "groups": [
+                  {
+                    "id": "floor",
+                    "label": "Паркет",
+                    "length": 10,
+                    "rate": 4600,
+                    "minimum": 10,
+                    "maximum": 30
+                  }
+                ],
+                "fees": [
+                  {
+                    "label": "Подложка",
+                    "rate": 350,
+                    "basis": "unit"
+                  },
+                  {
+                    "label": "Доставка",
+                    "rate": 1200,
+                    "basis": "fixed"
+                  }
+                ]
+              }
+            },
+            "fixed": {
+              "items": []
+            }
+          }
+        }
+      }
+    ]
+  }
+}
