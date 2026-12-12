@@ -64,6 +64,7 @@ _FLIGHTS = {"flight", "flights"}
 _EXAMPLES = (
     (
         _BUDGET,
+        "A savings ring tracks all spare cash. It says the ticket is covered even when that money is reserved for rent.",
         "Reallocate money for a concert. Put the show they named and its date above the editable plan. "
         "Let the ticket itself set the scale: bind ProgressBar to the concert allocation and the known ticket price. "
         "At 3500 of 4000, moving 500 from dining changes the caption to 'Ticket covered'. "
@@ -71,6 +72,7 @@ _EXAMPLES = (
     ),
     (
         _TRIP,
+        "A beautiful photo carousel changes cities while the itinerary stays on Prague. The traveler edits the wrong stop.",
         "Divide six nights between cities. For a traveler who loves music, let the route map double as a listening guide. "
         "Bind Map.selectedId to /user/cityId. Tap Vienna to reveal a short walk between verified music landmarks, "
         "a piece to hear along the way and, if Image is supported, a trusted photo. "
@@ -79,6 +81,7 @@ _EXAMPLES = (
     ),
     (
         _FLIGHTS,
+        "A pickup card copies the departure date next to the arrival time. A friend shows up a day early.",
         "Choose a flight when a friend is picking you up. Let the person switch between 'My flight' and "
         "'Picking me up' for the same selected flight. The second view becomes a pocket arrival note: "
         "flight number, local day, time and confirmed terminal. A late departure on Friday can mean "
@@ -86,6 +89,7 @@ _EXAMPLES = (
     ),
     (
         {"workload", "assignment", "team", "kanban"},
+        "The board moves a card but the handoff is a static copy. Two people leave the meeting with different owners.",
         "Assign work before a demo. Bind Kanban.items to an editable @path. A 3h card moved to someone "
         "already at 1/3h makes their load 4/3h. Keep that warning close. When every task has an eligible "
         "owner within capacity, let the team read the same assignments as a short handoff grouped by person. "
@@ -93,6 +97,7 @@ _EXAMPLES = (
     ),
     (
         {"exercise", "practice", "education", "quiz", "learning", "math"},
+        "An instant solution replaces the wrong answer. The learner loses the chance to spot their own mistake.",
         "Practice one problem on the metro. Turn a common mistake into the hint. For log₂(x−1)=3, "
         "if they try 8, keep it editable. On request reveal 'You found 2³. Is that x or x−1?' "
         "Use a different cue for other mistakes. At 9, let them flip the problem: "
@@ -100,10 +105,11 @@ _EXAMPLES = (
     ),
     (
         {"comparison", "compare", "diff"},
+        "A growth chart labels the whole 12000 increase as over the limit. Only 2000 exceeds the allowance.",
         "Does this quote need fresh approval above 10% growth? Open with 'Yes, 2000 over the limit'. "
         "Make the explanation read like a receipt: original 100000, lighting +15000, delivery −3000, "
         "revised 112000. Align the changes and link to source lines when available. "
-        "The saving is easy to miss in two long tables. Exactly 110000 passes. No controls needed.",
+        "Exactly 110000 passes. No controls needed.",
     ),
 )
 
@@ -114,9 +120,14 @@ def build_ui_system_prompt(domain: str) -> str:
     if labels & _FLIGHTS:
         labels -= _TRIP
     # Treat a budget as a constraint only when another known example applies.
-    if any(names & labels for names, _ in _EXAMPLES if names != _BUDGET):
+    if any(names & labels for names, _, _ in _EXAMPLES if names != _BUDGET):
         labels -= _BUDGET
-    matches = [example for names, example in _EXAMPLES if names & labels]
+    matches = [(pitfall, example) for names, pitfall, example in _EXAMPLES if names & labels]
     if len(matches) != 1:
         return UI_GENERATOR_SYSTEM_PROMPT
-    return UI_GENERATOR_SYSTEM_PROMPT + "\n\nIllustration only. Borrow the attention to detail. Find a different idea if the intent differs. Never import sample facts. " + matches[0]
+    pitfall, example = matches[0]
+    return (
+        UI_GENERATOR_SYSTEM_PROMPT
+        + "\n\nIllustration only. Adapt the idea to the intent. Never import sample facts."
+        + f"\nPitfall: {pitfall}\nBetter: {example}"
+    )
