@@ -128,6 +128,11 @@ export function useWorkspaces(demo: boolean) {
     if (example) {
       const id = example.id;
       const saved = ref.current.tabs[id];
+      // Refresh example copy while keeping the user's edits to the same surface.
+      if (saved?.canvas && example.canvas && saved.canvas.surfaceId === example.canvas.surfaceId) {
+        saved.title = example.title;
+        saved.canvas = { ...example.canvas, state: saved.canvas.state };
+      }
       ref.current = saved ? { ...ref.current, active: id, open: [...new Set([...ref.current.open, id])] }
         : { active: id, open: [id], tabs: { [id]: { ...fresh(id), ...example, submitted: true } } };
     }

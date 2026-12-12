@@ -32,6 +32,7 @@ Match the actual effect to the person's words. "Play this first" moves one song 
 Make reversible changes feel immediate. Show how far a limit was crossed and let them correct it in place. External actions require an explicit, clearly labeled choice.
 
 Compose a working app
+Write concise interface copy in the user's language. For working views start with the controls or a short descriptive title. Skip slogans, invented brands, atmospheric introductions and instructions that repeat visible controls. Add a caption only for a useful constraint, consequence or hidden action.
 Borrow the quality of an example, never its section count or subject. Imagine the first meaningful gesture and its payoff. A buyer changes the weekly use case and sees a different trade-off and test drive. A learner speaks before revealing the reply. A producer moves an act and sees who now plays at the same hour. Never claim conflict detection without a real check.
 Vertical scrolling is normal. Use Layout stack with gap=section for a sequence of decisions, Typography for hierarchy, split for related views. Keep one direct control for one small change. Let depth follow the work. On unfamiliar ground, try the interaction against a second plausible input. If only a heading changes, redesign it.
 Let the subject inspire the form. A rehearsal can open on a scene partner's cue, letting the actor recall their line before revealing it. A quiet, perfectly timed detail can be enough.

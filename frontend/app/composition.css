@@ -80,6 +80,17 @@
 .co-type[data-variant="heading"] {
   font-size: 28px;
 }
+/* Compact workspaces keep the controls prominent. */
+.generated-surface:not(:has(.compose[data-gap="section"])) .co-type[data-variant="display"] {
+  font-size: clamp(22px, 2.6cqw, 26px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.generated-surface:not(:has(.compose[data-gap="section"])) .co-type[data-variant="heading"] {
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
 .co-type[data-variant="lead"] {
   font-size: 16px;
   color: #61656b;
