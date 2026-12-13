@@ -19,18 +19,39 @@ _DOMAIN_COMPONENTS = (
     ({"flights", "flight"}, {"List", "Table", "Select", "CheckBox", "DateTimeInput", "RangeSlider", "NumberInput"}),
     ({"workload", "assignment", "team", "kanban"}, {"Kanban", "List", "SortableList", "Select", "Table", "EditableDataGrid", "ProgressBar"}),
     ({"practice", "education", "quiz", "learning", "math", "exercise"}, {"NumberInput", "TextField", "ChoicePicker", "Stepper", "Flashcard", "ProgressBar", "Timer"}),
-    ({"comparison", "compare", "diff"}, {"Table", "List", "Card", "Select", "SearchInput", "SortableList", "BarChart"}),
+    ({"comparison", "compare", "diff", "сравн", "выбр", "тариф"}, {"Table", "List", "Card", "Select", "SearchInput", "SortableList", "BarChart", "Slider"}),
+    ({"event", "party", "celebration", "birthday", "budget", "праздн", "рожден", "бюджет", "смет", "корпоратив"}, {"Grid", "Card", "Metric", "List", "Table", "EditableDataGrid", "Select", "ChoicePicker", "Slider", "CheckBox", "DateTimeInput", "NumberInput", "BarChart", "PieChart"}),
 )
 
 
-def _prompt_components(domain: str, editing: bool) -> set[str] | None:
+_INTENT_COMPONENT_HINTS: tuple[tuple[tuple[str, ...], set[str]], ...] = (
+    (("слайдер", "ползунок", "порог", "диапазон", "slider", "range"), {"Slider", "RangeSlider"}),
+    (("чекбокс", "отмет", "галочк", "checkbox", "покуп"), {"CheckBox", "ProgressBar", "List"}),
+    (("прогресс", "progress"), {"ProgressBar", "Metric"}),
+    (("таблиц", "table", "строк"), {"Table", "EditableDataGrid"}),
+    (("график", "диаграмм", "chart"), {"BarChart", "LineChart", "PieChart"}),
+    (("карта", "маршрут", "map", "route"), {"Map", "Timeline"}),
+    (("фильтр", "поиск", "filter", "search"), {"Slider", "SearchInput", "Select"}),
+)
+
+
+def _prompt_components(domain: str, editing: bool, query: str = "") -> set[str] | None:
     if editing:
         return None
-    labels = set(re.findall(r"[a-z]+", domain.casefold()))
-    matches = [components for keys, components in _DOMAIN_COMPONENTS if labels & keys]
+    low_q = query.casefold()
+    labels = set(re.findall(r"[a-zа-яё]+", f"{domain.casefold()} {low_q}"))
+    matches = [
+        components
+        for keys, components in _DOMAIN_COMPONENTS
+        if (labels & keys) or any(k in low_q for k in keys)
+    ]
     if not matches:
         return None
-    return _BASE.union(*matches)
+    selected = _BASE.union(*matches)
+    for keywords, extra in _INTENT_COMPONENT_HINTS:
+        if any(kw in low_q for kw in keywords):
+            selected |= extra
+    return selected
 
 
 def build_analyst_user_message(request: AgentRequest) -> str:
@@ -45,31 +66,44 @@ def build_analyst_user_message(request: AgentRequest) -> str:
 
     if request.current_ui_spec is not None:
         parts.append("Note: User is modifying an existing generated interface.")
-    if request.history:
-        recent=[{k:v[:250] for k,v in turn.items()} for turn in request.history[-3:]]
-        parts.append(wrap_untrusted("recent_dialogue",json.dumps(recent,ensure_ascii=False)))
+    if request.current_data_model and "user" in request.current_data_model:
+        saved = json.dumps(request.current_data_model["user"], ensure_ascii=False)
+        parts.append(wrap_untrusted("saved_canvas_inputs", saved[:2400]))
+    parts.extend(_conversation_context(request))
     return "\n\n".join(parts)
+
+
+def _conversation_context(request: AgentRequest) -> list[str]:
+    sections = []
+    if request.history:
+        recent = [
+            {key: turn[key][:700] for key in ("message", "answer") if key in turn}
+            for turn in request.history[-3:]
+        ]
+        sections.append(wrap_untrusted("recent_dialogue", json.dumps(recent, ensure_ascii=False)))
+    if request.previous_clarification:
+        sections.append(wrap_untrusted("last_clarification", request.previous_clarification.model_dump_json()))
+    return sections
 
 
 def build_ui_generator_user_message(
     request: AgentRequest,
     analysis: AnalysisResult,
-    catalog: A2UICatalog,
+    catalog: A2UICatalog | None,
     sources: list[SourceRef],
     tool_results: dict[str, Any],
     max_context_tokens: int,
 ) -> str:
     """Assemble UI Generator context within remaining token budget."""
-    components = _prompt_components(analysis.domain, request.current_ui_spec is not None)
-    catalog_text = (
-        catalog.to_compact_prompt_spec()
-        if components is None else catalog.to_compact_prompt_spec(component_names=components)
-    )
-    sections: list[str] = [
-        catalog_text,
+    sections: list[str] = []
+    if catalog is not None:
+        components = _prompt_components(analysis.domain, request.current_ui_spec is not None, request.query)
+        sections.append(catalog.to_compact_prompt_spec(component_names=components))
+    sections.extend([
         "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False, exclude_defaults=True),
         "Original user request:\n" + wrap_untrusted("user_query", request.query),
-    ]
+    ])
+    sections.extend(_conversation_context(request))
 
     if request.preferences:
         sections.append(
@@ -83,9 +117,18 @@ def build_ui_generator_user_message(
         )
 
     if request.current_ui_spec is not None:
+        compact_data_model: dict[str, Any] = {}
+        for k, v in (request.current_data_model or {}).items():
+            if isinstance(v, list) and len(v) > 20:
+                compact_data_model[k] = {
+                    "_total_rows": len(v),
+                    "_sample_rows": v[:5],
+                }
+            else:
+                compact_data_model[k] = v
         ui_state_payload = {
             "current_ui_spec": request.current_ui_spec,
-            "current_data_model": request.current_data_model or {},
+            "current_data_model": compact_data_model,
         }
         ui_text = "Existing UI to update incrementally:\n" + json.dumps(
             ui_state_payload, ensure_ascii=False, separators=(",", ":")

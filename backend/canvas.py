@@ -1,23 +1,18 @@
 """Defensive checks for a small A2UI subset. Full catalog validation belongs to Agent Loop."""
 
-import re
 from copy import deepcopy
+
+from ai_engine.data_model import valid_data_key as valid_key
 
 from .domain import Problem, bounded
 
 VERSION = "v0.9.1"
 CATALOG = "https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"
-KEY = re.compile(r"[a-zA-Z0-9_-]{1,64}")
-RESERVED = {"__proto__", "constructor", "prototype"}
 
 
 def require(condition):
     if not condition:
         raise Problem("invalid_ui")
-
-
-def valid_key(key):
-    return isinstance(key, str) and KEY.fullmatch(key) and key not in RESERVED
 
 
 def check_state(value, depth=0):

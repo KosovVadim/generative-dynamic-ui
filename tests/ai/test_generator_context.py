@@ -6,9 +6,11 @@ import pytest
 
 from ai_engine.catalog import get_catalog
 from ai_engine.context_builder import build_ui_generator_user_message
+from ai_engine.llm_client import MockLLMClient
 from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
 from ai_engine.ui_generator import run_ui_generator
+from backend.canvas import apply_messages
 
 
 def test_prompt_hints_match_visible_components():
@@ -18,6 +20,58 @@ def test_prompt_hints_match_visible_components():
     assert "numeric fields only" in prompt
     assert "Timer:" not in prompt and "Kanban:" not in prompt
     assert "Kanban:" in catalog.to_compact_prompt_spec()
+
+
+async def test_event_draft_creates_bound_program_and_estimate():
+    client = AsyncMock()
+    draft = {
+        "title": "День рождения",
+        "summary": "Выберите формат и уточните смету.",
+        "assumptions": "Расчёт на 8 гостей. Суммы ориентировочные.",
+        "currency": "RUB",
+        "labels": {
+            "format": "Формат", "program": "Программа", "estimate": "Смета", "item": "Статья",
+            "amount": "Сумма", "total": "Итого", "newCost": "Новая статья",
+        },
+        "formats": [
+            {"label": "Дома", "program": ["Ужин", "Настольные игры"]},
+            {"label": "В кафе", "program": ["Ужин в кафе", "Прогулка"]},
+        ],
+        "costs": [{"label": "Еда", "amount": 5000}],
+    }
+    client.complete_json.return_value = (draft, {})
+    response = await run_ui_generator(
+        request=AgentRequest(session_id="test", query="Спланируй день рождения"),
+        analysis=AnalysisResult(domain="event_planning", intent="Спланировать праздник"),
+        catalog=get_catalog(), sources=[], tool_results={}, llm_client=client, budget=TokenBudgetManager(),
+    )
+    saved = apply_messages({}, response["messages"])
+    nodes = saved["components"]
+    assert nodes["format"]["value"] == nodes["program"]["rows"]["args"]["value"] == {"@path": "/user/format"}
+    assert nodes["estimate"]["rows"] == nodes["total"]["value"]["args"]["value"]["args"]["items"]
+    assert nodes["estimate"]["addAction"]["functionCall"]["args"]["target"] == "/user/costs"
+    assert saved["state"]["user"]["costs"][0]["amount"] == 5000
+
+
+async def test_venue_request_with_custom_analysis_creates_place_comparison():
+    response = await run_ui_generator(
+        request=AgentRequest(
+            session_id="test",
+            query="Привет! Дай мне интерфейс, чтобы я мог выбрать место для празднования моего дня рождения",
+        ),
+        analysis=AnalysisResult(domain="custom", intent="Выбрать место", missing_fields=["город"]),
+        catalog=get_catalog(), sources=[], tool_results={}, llm_client=MockLLMClient(),
+        budget=TokenBudgetManager(),
+    )
+    saved = apply_messages({}, response["messages"])
+    nodes = saved["components"]
+    assert saved["surfaceId"] == "event_venue"
+    assert len(nodes["comparison"]["rows"]) >= 2
+    assert "estimate" not in nodes
+    assert nodes["venue"]["value"] == nodes["checklist"]["rows"]["args"]["value"] == {"@path": "/user/venue"}
+    assert {row["venue"] for row in saved["state"]["fixed"]["checks"]} == {
+        row["id"] for row in nodes["venue"]["options"]
+    }
 
 
 def test_shorter_evidence_still_fits_after_oversized_chunk():
@@ -156,7 +210,7 @@ async def test_long_surface_still_fits_after_truncated_first_attempt():
     budget.record_call(1000, 600)
     server.add("analyst", 1000, 600)
     fixture = Path(__file__).parents[2] / "frontend/lib/demo/collection.json"
-    payload = {"messages": json.loads(fixture.read_text())}
+    payload = {"messages": json.loads(fixture.read_text(encoding="utf-8"))}
     size = budget.estimate_text_tokens(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     assert 2400 < size < UI_RESPONSE_TOKENS
     usage = {"input_tokens": 7000, "output_tokens": UI_RESPONSE_TOKENS}

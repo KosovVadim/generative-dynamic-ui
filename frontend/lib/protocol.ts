@@ -17,12 +17,16 @@ export type Message = { version: string } & (
 
 export type Source = { url: string; title: string; excerpt?: string };
 export type Proposal = { id: string; kind: string; target: string; payload?: Model };
+export type Clarification = { plan: string; question: string };
 export type Workspace = {
   id: string;
   title: string;
   revision: number;
   canvas: Canvas | null;
   sources?: Source[];
+  answer?: string;
+  clarification?: Clarification;
+  submitted?: boolean;
 };
 export type CatalogSpec = { catalogId: string; components: Model; functions: Model };
 

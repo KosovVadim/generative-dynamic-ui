@@ -10,6 +10,7 @@ from openai import AsyncOpenAI
 
 from ai_engine.catalog import get_catalog
 from ai_engine.config import AISettings
+from ai_engine.event_plan import VENUE_PROMPT
 from rag.chunker import count_tokens
 
 
@@ -84,12 +85,38 @@ class MockLLMClient:
 
         if role == "analyst":
             payload = self._mock_analyst(domain, raw_query)
+        elif system_prompt == VENUE_PROMPT:
+            payload = self._mock_venue_selection()
         else:
             payload = self._mock_ui_generator(domain, raw_query, user_prompt)
 
         out_tok = min(max_tokens, count_tokens(json.dumps(payload, ensure_ascii=False)))
         usage = {"input_tokens": in_tok, "output_tokens": out_tok, "reasoning_tokens": 0}
         return payload, usage
+
+    @staticmethod
+    def _mock_venue_selection() -> dict[str, Any]:
+        return {
+            "title": "Где отметить праздник",
+            "summary": "Сравните форматы и выберите, какой вариант проверить первым.",
+            "assumptions": "Пример без конкретных адресов. Для подбора площадок уточните город.",
+            "labels": {
+                "option": "Вариант", "tradeoff": "Кому подойдёт", "select": "Что проверить первым",
+                "checklist": "Что уточнить перед выбором",
+            },
+            "options": [
+                {
+                    "label": "Отдельный зал в кафе",
+                    "tradeoff": "Еда и обслуживание на месте, но могут действовать ограничения по меню.",
+                    "checks": ["Уточнить минимальный заказ", "Проверить, можно ли принести торт"],
+                },
+                {
+                    "label": "Аренда лофта",
+                    "tradeoff": "Гибкая программа, но еду и уборку придётся организовать отдельно.",
+                    "checks": ["Уточнить время аренды", "Узнать правила по шуму и уборке"],
+                },
+            ],
+        }
 
     @staticmethod
     def _mock_analyst(domain: str, query: str) -> dict[str, Any]:
@@ -383,6 +410,7 @@ class AIStarLLMClient:
             base_url=settings.ai_star_base_url,
             api_key=settings.ai_star_api_key,
             timeout=settings.llm_call_timeout_seconds,
+            max_retries=0,
         )
 
     async def complete_json(
@@ -401,7 +429,7 @@ class AIStarLLMClient:
                 {"role": "user", "content": user_prompt},
             ],
             response_format={"type": "json_object"},
-            temperature=0.2,
+            temperature=0.0,
             max_tokens=max_tokens,
             **({"stream": True, "stream_options": {"include_usage": True}} if streaming else {}),
         )

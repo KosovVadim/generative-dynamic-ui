@@ -458,3 +458,94 @@ def test_provisional_preview_is_not_replayed_as_final_a2ui(client, agent):
     assert [name for name, _ in feed].count("preview") == 1
     assert [name for name, _ in feed].count("a2ui") == len(initial())
     assert feed[-1][0] == "completed"
+
+
+def test_team_clarification_resumes_and_preserves_manual_canvas_edits(config, monkeypatch):
+    from ai_engine.catalog import get_catalog
+    from backend.domain import needs_consent
+
+    clarification = {
+        "plan": "Добавлю на холст чек-лист для выбранного города.",
+        "question": "В каком городе отмечаете?",
+    }
+    reset = {
+        "id": "reset", "component": "Button", "child": "reset_label",
+        "action": {"functionCall": {"@call": "setValue", "args": {"target": "/user/venue", "value": "Лофт"}}},
+    }
+
+    class Model:
+        def __init__(self):
+            self.calls = []
+
+        async def complete_json(self, *, role, user_prompt, **kwargs):
+            self.calls.append((role, user_prompt))
+            if role == "analyst":
+                analysis = {"domain": "custom", "intent": "Дополнить план праздника"}
+                if "Сначала уточни город" in user_prompt and "last_clarification" not in user_prompt:
+                    analysis.update(missing_fields=["город"], clarification=clarification, rag_queries=["место"])
+                elif "last_clarification" in user_prompt:
+                    analysis.update(continues_task=True, parameters={"city": "Томск"})
+                return analysis, {}
+
+            if "last_clarification" in user_prompt:
+                messages = [
+                    {"version": "1.0", "updateDataModel": {"surfaceId": "plan", "path": "/fixed/city", "value": "Томск"}},
+                    {"version": "1.0", "updateComponents": {"surfaceId": "plan", "components": [
+                        {"id": "root", "component": "Column", "children": ["title", "city", "selection", "reset"]},
+                        {"id": "title", "component": "Typography", "text": "План праздника в Томске"},
+                        {"id": "city", "component": "Text", "text": {"@path": "/fixed/city"}},
+                        {**reset, "action": {"functionCall": {
+                            "@call": "setValue", "args": {"target": "/user/venue", "value": "Кафе"}
+                        }}},
+                    ]}},
+                ]
+                return {"summary": "Уточните доступность выбранного места в Томске.", "messages": messages}, {}
+            return {"summary": "Черновик готов", "messages": [{"version": "1.0", "createSurface": {
+                "surfaceId": "plan", "catalogId": get_catalog().catalog_id,
+                "dataModel": {"user": {"venue": "Лофт"}},
+                "components": [
+                    {"id": "root", "component": "Column", "children": ["title", "selection", "reset"]},
+                    {"id": "title", "component": "Typography", "text": "Город пока не выбран"},
+                    {"id": "selection", "component": "Text", "text": {"@path": "/user/venue"}},
+                    reset,
+                    {"id": "reset_label", "component": "Text", "text": "Сбросить выбор"},
+                ],
+            }}]}, {}
+
+    model = Model()
+    monkeypatch.setattr("backend.team_agent.create_llm_client", lambda settings: model)
+    config.agent_mode = "team"
+    with TestClient(create_app(config)) as c:
+        login(c)
+        key = chat(c)
+        url = "/api/chats/" + key
+        assert events(c, start(c, key, message="Сделай черновик плана"))[-1][0] == "completed"
+        manual = {"revision": 1, "state": {"user": {"venue": "Мой зал"}}}
+        assert c.patch(url + "/canvas", json=manual).is_success
+
+        feed = events(c, start(c, key, 2, "ask", "Сначала уточни город, потом дополни план"))
+        assert [name for name, _ in feed] == ["started", "analyzing", "completed"]
+        assert [role for role, _ in model.calls] == ["analyst", "ui_generator", "analyst"]
+        assert feed[-1][1]["clarification"] == clarification
+        saved = c.get(url).json()
+        assert saved["history"][-1]["clarification"] == clarification
+        assert saved["canvas"]["state"]["user"]["venue"] == "Мой зал"
+
+        manual = {"revision": 3, "state": {"user": {"venue": "Мой зал после уточнения"}}}
+        assert c.patch(url + "/canvas", json=manual).is_success
+        feed = events(c, start(c, key, 4, "reply", "Томск"))
+        assert feed[-1][0] == "completed"
+        assert "clarification" not in feed[-1][1]
+        assert "confirmation_required" not in [name for name, _ in feed]
+        for _, context in model.calls[-2:]:
+            assert clarification["question"] in context
+            assert "Мой зал после уточнения" in context
+        canvas = c.get(url).json()["canvas"]
+        assert canvas["components"]["title"]["text"] == "План праздника в Томске"
+        assert canvas["components"]["reset"]["action"] == reset["action"]
+        assert canvas["state"] == {
+            "user": {"venue": "Мой зал после уточнения"},
+            "fixed": {"city": "Томск"},
+        }
+        overwritten = {**canvas, "state": {**canvas["state"], "user": {"venue": "Площадка от модели"}}}
+        assert needs_consent(canvas, overwritten, after_clarification=True)

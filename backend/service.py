@@ -174,7 +174,7 @@ class Workbench:
                 raise Problem("duplicate_request", 409)
             check_revision(chat, turn.revision)
             history = await repo.history(turn.chat_id, 6)
-            return {
+            context = {
                 "message": turn.message,
                 "chat_id": turn.chat_id,
                 "request_id": turn.request_id,
@@ -186,8 +186,11 @@ class Workbench:
                 ],
                 "canvas": chat["canvas"],
             }
+            if history and history[-1].get("clarification"):
+                context["previous_clarification"] = history[-1]["clarification"]
+            return context
 
-    async def finish(self, owner, turn, result, sources, metrics):
+    async def finish(self, owner, turn, result, sources, metrics, *, after_clarification=False):
         async with self.storage.transaction(owner, True) as repo:
             chat = await repo.get("chats", turn.chat_id)
             check_revision(chat, turn.revision)
@@ -200,7 +203,9 @@ class Workbench:
                 "metrics": metrics,
                 "created": int(time.time()),
             }
-            if needs_consent(chat["canvas"], canvas):
+            if result.clarification:
+                entry["clarification"] = result.clarification.model_dump()
+            if needs_consent(chat["canvas"], canvas, after_clarification=after_clarification):
                 if result.memory:
                     raise Problem("multiple_actions")
                 proposal = await pending(
@@ -218,6 +223,8 @@ class Workbench:
                 "sources": sources,
                 "a2ui": result.a2ui,
             }
+            if result.clarification:
+                response["clarification"] = entry["clarification"]
             if result.memory:
                 response["action"] = await pending(
                     repo, "save_memory", uid(), 0, {"value": result.memory, "category": "general"}

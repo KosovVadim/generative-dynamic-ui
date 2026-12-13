@@ -180,9 +180,11 @@ class A2UICatalog:
                     if isinstance(sub, dict):
                         arg_props.extend(sub.get("properties", {}).get("args", {}).get("properties", {}).keys())
             fn_sigs.append(f"{fname}({', '.join(arg_props)})" if arg_props else fname)
-        lines.append("Client functions (@call): " + "; ".join(fn_sigs))
+        lines.append("Client functions (@call, ALWAYS wrap params in 'args': {\"@call\": name, \"args\": {...}}) — use ONLY these exact names (NEVER invent 'equals'): " + "; ".join(fn_sigs))
         if {"sumBy", "countItems", "filterRows"} <= self.functions.keys():
             lines.append('sumBy: numeric fields only. Count checked booleans via countItems on filterRows with op="equals", value=true.')
+        if "chooseText" in self.functions:
+            lines.append("chooseText: whenTrue and whenFalse MUST be strings (e.g. '0', NEVER raw numbers like 0 or booleans).")
         # Match shape hints to the prompt view, not the full validator catalog.
         if grouped:
             lines.extend([
@@ -196,16 +198,23 @@ class A2UICatalog:
             "Layout": "children=[IDs]. jumpTo targets Layout ID. pair keeps two columns, split stacks on mobile.",
             "Typography": "text and detail are DynamicString. jumpTo targets Layout ID.",
             "Pinboard": "pins=@path to [{id,label,x,y}] in percent. Use Map for geography.",
-            "Row": "For two panes use align=start and two Column children with weight 2 and 1 (or reversed). Stacks in order on narrow screens.",
+            "Column": "children=[IDs], justify, align, weight (NO gap prop)",
+            "Row": "children=[IDs], align=start, justify, weight (NO gap prop). For two panes use two Column children with weight 2 and 1.",
             "Map": "markers=[{id,label,position:{lat,lon}}], selectedId=@path",
-            "Button": "child=Text id",
-            "List": "children={componentId,path} for templates",
+            "Button": "child=Text id; action={'functionCall':{'@call':...,'args':{...}}} or {'event':{'name':...}} (NEVER put @call directly on action)",
+            "List": "children={componentId,path} (object for templates, NEVER array [])",
             "Select": "options=[{id,label}]",
+            "RadioGroup": "options=[{id,label}], no placeholder",
+            "Slider": "uses steps (integer, NEVER 'step')",
             "ChoicePicker": "options=[{value,label}]",
-            "Table": "columns=[{key,label,format?}], format=text|number|boolean|date, rows=[{id,...}]",
-            "EditableDataGrid": "columns=[{key,label,editable:true}], rows=[{id,...}]",
+            "Table": "columns=[{key,label,format?}], format=text|number|boolean|date, rows=@path or [{id, primitive values only}]",
+            "Metric": "value=DynamicString (use formatCurrency for money); tone is static; no weight property",
+            "Badge": "tone MUST be static string (NEVER @call)",
+            "EditableDataGrid": 'rows={"@path":"/user/items"} to a prefilled array [{id,...}]; columns=[{key,label,format?,editable:true}]',
             "BarChart": "series=[{id,label?,points:[{category,value}]}]",
             "LineChart": "series=[{id,label?,points:[{category,value}]}]",
+            "PieChart": "slices=[{id,label,value}]",
+            "Grid": "children=[IDs]; gap=compact|normal|wide",
             "Calendar": "events=[{id,label,date:'YYYY-MM-DD',endDate?}]",
             "Stepper": "steps=[{id,label}]",
             "Kanban": "groups=[{id,label}], cardTemplate=child id with relative @path",
@@ -213,7 +222,6 @@ class A2UICatalog:
             "Flashcard": "front/back=child IDs",
             "RangeSlider": "value=[min,max]",
             "Timer": "state={status:'idle',elapsedMs:0}",
-            "Metric": "value=DynamicString, use formatCurrency for money",
         }
         for name, hint in shapes.items():
             if name in visible:

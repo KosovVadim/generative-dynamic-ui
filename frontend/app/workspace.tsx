@@ -166,7 +166,8 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
     recognition.current?.abort();
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
-  const shown = !tab.busy && (first || expanded || attachmentsOpen);
+  const shown = !tab.busy && (first || expanded || attachmentsOpen || !!tab.clarification);
+  const promptLabel = tab.clarification ? "Ответьте на вопрос" : first ? "Опишите задачу" : "Что добавим?";
   useLayoutEffect(() => {
     const anchor = box.current;
     const field = input.current;
@@ -275,8 +276,9 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
       <form className="composer-form" inert={!shown} onSubmit={submit}>
         <AttachmentComposer open={attachmentsOpen} touch={touchAttachments} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <div className="composer-viewport">
-            <textarea ref={input} rows={1} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
-              placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
+            <textarea ref={input} rows={1} value={tab.draft} aria-label={promptLabel}
+              aria-describedby={tab.clarification ? `clarification-${tab.id}` : undefined}
+              placeholder={promptLabel} maxLength={4000} autoComplete="off"
               onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                   event.preventDefault();
@@ -423,11 +425,16 @@ export default function Workspace({ demo }: { demo: boolean }) {
       {Object.values(tabs).filter(item => item.canvas || item.id === active).map(item => (
         <section key={item.id} id={`panel-${item.id}`} aria-label={item.title} role="tabpanel" hidden={item.id !== active}
           className="canvas-task" aria-busy={!!item.busy}>
-          {item.canvas && spec && <div className="canvas-scroll">
-            <div className="canvas-content" data-loading={!!item.busy}>
+          {(item.canvas || item.clarification || item.answer) && <div className="canvas-scroll">
+            {!item.busy && item.clarification && <div className="clarification" role="status" id={`clarification-${item.id}`}>
+              <p>{item.clarification.plan}</p>
+              <p><strong>{item.clarification.question}</strong></p>
+            </div>}
+            {!item.busy && !item.canvas && !item.clarification && item.answer && <p className="clarification">{item.answer}</p>}
+            {item.canvas && spec && <div className="canvas-content" data-loading={!!item.busy}>
               <Surface key={item.epoch} canvas={item.canvas} guide={item.showGuide} spec={spec} inert={!!item.busy}
                 onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} />
-            </div>
+            </div>}
           </div>}
           {item.id === active && item.busy && (
             item.preview && spec

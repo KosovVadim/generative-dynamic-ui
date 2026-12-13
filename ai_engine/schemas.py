@@ -6,6 +6,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
+from shared.clarification import Clarification
 
 
 class SourceRef(BaseModel):
@@ -29,6 +30,7 @@ class AgentRequest(BaseModel):
     query: str = Field(min_length=1, max_length=4000)
     preferences: dict[str, Any] = Field(default_factory=dict)
     history: list[dict[str,str]] = Field(default_factory=list)
+    previous_clarification: Clarification | None = None
     current_ui_spec: dict[str, Any] | None = None
     current_data_model: dict[str, Any] | None = None
     params_version: int = 1
@@ -42,6 +44,8 @@ class AnalysisResult(BaseModel):
     parameters: dict[str, Any] = Field(default_factory=dict)
     constraints: list[str] = Field(default_factory=list)
     missing_fields: list[str] = Field(default_factory=list)
+    clarification: Clarification | None = None
+    continues_task: bool = False
     rag_queries: list[str] = Field(default_factory=list)
     needs_flights_tool: bool = False
     flight_params: dict[str, Any] = Field(default_factory=dict)
@@ -75,6 +79,7 @@ class AgentEvent(BaseModel):
     type: Literal[
         "status",
         "analysis",
+        "clarification",
         "tool_result",
         "a2ui_spec",
         "a2ui_preview",

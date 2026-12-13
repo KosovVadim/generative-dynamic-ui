@@ -33,6 +33,8 @@ async def _run_query(query: str, out_json: Path | None = None, open_html: bool =
             print(f"-> status: {event.payload}")
         elif event.type == "analysis":
             print(f"-> analysis domain={event.payload.get('domain')} intent={event.payload.get('intent')}")
+        elif event.type == "clarification":
+            print(f"\n{event.payload['plan']}\n\n{event.payload['question']}")
         elif event.type == "sources":
             srcs = event.payload.get("sources", [])
             print(f"-> sources ({len(srcs)}): {[s['source_id'] for s in srcs]}")

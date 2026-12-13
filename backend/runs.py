@@ -6,8 +6,9 @@ import time
 from dataclasses import dataclass, field
 
 import httpx
-from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 from pydantic import ValidationError
+
+from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 
 from .canvas import VERSION, apply_messages
 from .contracts import Failure, Preview, Result, Search, Stage, Usage
@@ -168,6 +169,10 @@ class Runs:
                 result = event
         if result is None:
             raise Problem("missing_result")
+        if result.clarification:
+            if partial:
+                raise Problem("invalid_agent_response")
+            return result, []
         if hits == {} and not result.keep_canvas_on_empty_search:
             return Result(type="result", answer="В источниках нет данных по этому запросу."), []
         if hits is not None and not result.citations and result.keep_canvas_on_empty_search:
@@ -235,7 +240,10 @@ class Runs:
                 result, sources = await self.collect(run, context, budget)
                 metrics = self.metrics(run, budget, start)
                 run.committing = True
-                response = await self.work.finish(run.owner, turn, result, sources, metrics)
+                response = await self.work.finish(
+                    run.owner, turn, result, sources, metrics,
+                    after_clarification=bool(context.get("previous_clarification")),
+                )
             for message in response.pop("a2ui", []):
                 run.emit("a2ui", message=message)
             if sources and "sources" in response:

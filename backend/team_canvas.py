@@ -5,9 +5,10 @@ from functools import lru_cache
 
 from ai_engine.a2ui_validator import A2UIValidator
 from ai_engine.catalog import get_catalog
+from ai_engine.data_model import apply_data_update
 
 from .canvas import check_state, require, valid_key
-from .domain import bounded
+from .domain import Problem, bounded
 
 
 @lru_cache(maxsize=1)
@@ -52,41 +53,14 @@ def validate_graph(nodes):
     require(len(seen) == len(nodes))
 
 
-def update_state(state, path, value):
-    if path in ("", "/"):
-        require(isinstance(value, dict))
-        return value
-    require(path.startswith("/"))
-    keys = path[1:].split("/")
-    require(len(keys) <= 16 and all(valid_key(k) for k in keys))
-    target = state
-    for key in keys[:-1]:
-        if isinstance(target, list):
-            require(key.isdecimal() and int(key) < len(target))
-            target = target[int(key)]
-        else:
-            require(isinstance(target, dict))
-            target = target.setdefault(key, {})
-    key = keys[-1]
-    if isinstance(target, list):
-        require(key.isdecimal() and int(key) < len(target))
-        if value is None:
-            del target[int(key)]
-        else:
-            target[int(key)] = value
-    else:
-        require(isinstance(target, dict))
-        if value is None:
-            target.pop(key, None)
-        else:
-            target[key] = value
-    return state
-
-
 def apply_team(current, messages):
     require(not current or current.get("version") == "1.0")
     result = validator().validate(
-        {"messages": messages}, [], {current["surfaceId"]} if current else set()
+        {"messages": messages},
+        [],
+        {current["surfaceId"]} if current else set(),
+        existing_components=current.get("components"),
+        existing_data_model=current.get("state"),
     )
     require(result.valid)
     require(result.sanitized_spec["messages"] == messages)
@@ -114,7 +88,10 @@ def apply_team(current, messages):
         if op == "deleteSurface":
             canvas = {}
         elif op == "updateDataModel":
-            canvas["state"] = update_state(canvas["state"], data.get("path", "/"), data["value"])
+            try:
+                canvas["state"] = apply_data_update(canvas["state"], data.get("path", "/"), data["value"])
+            except ValueError as exc:
+                raise Problem("invalid_ui") from exc
         else:
             unique = set()
             for node in data.get("components", []):

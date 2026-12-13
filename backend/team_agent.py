@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import re
 import time
 from collections import defaultdict
 from contextlib import aclosing
@@ -15,9 +16,50 @@ from ai_engine.config import AISettings
 from ai_engine.llm_client import AIStarLLMClient, create_llm_client
 from ai_engine.schemas import AgentRequest, SourceRef
 from mcp_server.server import create_mcp_server
+from shared.clarification import Clarification
 
 from .contracts import Evidence, Failure, Preview, Result, Search, Stage, Usage
 from .domain import Problem
+from .runs import log
+
+
+def _validation_issue(error):
+    """Keep useful diagnostics without logging arbitrary values from schema errors."""
+    if "finish_reason=length" in error:
+        return "model output truncated"
+    if error.startswith("Malformed JSON"):
+        return "malformed model JSON"
+    if error.startswith("Invalid event proposal fields:"):
+        return "event proposal is missing required fields or has invalid values"
+    if "is missing initial value in dataModel" in error:
+        return "missing initial value for an input or action target"
+    if "not connected to any result or action" in error:
+        return "filter has no connected result or action"
+    if "relative writable path" in error or "invalid writable path" in error:
+        return "invalid writable binding"
+    if "schema error" in error:
+        return "invalid A2UI message envelope"
+    if "unreachable orphan components" in error:
+        return "component tree contains nodes unreachable from root"
+    if "references missing child" in error:
+        return "component tree references a missing child"
+    if "must be a valid UAX #31 identifier" in error:
+        return "component ID is not a valid identifier"
+    if "unknown component" in error:
+        return "component not registered in the catalog"
+    if "unexpected catalogId" in error:
+        return "surface catalog ID does not match the active catalog"
+    if "data model" in error and "(updateDataModel)" in error:
+        return "invalid data model update"
+    component = re.match(r"^Component '[^']+' \((\w+)\)", error)
+    if component:
+        name = component[1]
+        if "Unevaluated properties" in error:
+            if "'weight'" in error:
+                return f"{name}: unsupported weight property"
+            return f"{name}: unsupported properties"
+        return f"{name}: schema mismatch"
+    return "A2UI validation failed"
 
 
 class MeteredClient:
@@ -62,8 +104,35 @@ def keep_defaults(fresh, saved):
     return saved
 
 
-def reconcile(messages, current):
-    if not current or not messages or "createSurface" not in messages[0]:
+def reconcile(messages, current, *, after_clarification=False):
+    if not current or not messages:
+        return messages
+    if "createSurface" not in messages[0]:
+        existing = current.get("components", {})
+        if after_clarification and any(
+            node["id"] not in existing
+            for message in messages
+            for node in message.get("updateComponents", {}).get("components", [])
+        ):
+            # Adding a confirmed detail does not need to redefine existing controls.
+            updates = []
+            for message in messages:
+                change = message.get("updateComponents")
+                if not change:
+                    updates.append(message)
+                    continue
+                nodes = []
+                for node in change["components"]:
+                    old = existing.get(node["id"], {})
+                    if old.get("component") == node["component"]:
+                        actions = {
+                            key: old[key] for key in ("action", "addAction", "removeAction", "submitAction")
+                            if key in old
+                        }
+                        node = {**node, **actions}
+                    nodes.append(node)
+                updates.append({**message, "updateComponents": {**change, "components": nodes}})
+            return updates
         return messages
     create = dict(messages[0]["createSurface"])
     if create["surfaceId"] == current["surfaceId"]:
@@ -145,6 +214,7 @@ class TeamAgent:
             preferences=dict(preferences),
             params_version=context["revision"],
             history=context["history"],
+            previous_clarification=context.get("previous_clarification"),
             current_ui_spec={k: v for k, v in current.items() if k != "state"} or None,
             current_data_model=current.get("state"),
         )
@@ -152,6 +222,8 @@ class TeamAgent:
         meter = MeteredClient(base, "mock" if cfg.llm_provider == "mock" else cfg.ai_star_model)
         spec = None
         failure = None
+        clarification = None
+        continued = False
         refs = {}
         flight_params = None
         stages = {
@@ -194,8 +266,19 @@ class TeamAgent:
                     payload = event.payload
                     if event.type == "status" and payload["stage"] in stages:
                         yield Stage(type="stage", name=stages[payload["stage"]])
-                    elif event.type == "analysis" and payload.get("needs_flights_tool"):
-                        flight_params = payload.get("flight_params", {})
+                    elif event.type == "status" and payload["stage"] == "validation_retry":
+                        log(
+                            trace_id=context.get("trace_id"),
+                            agent_trace_id=event.trace_id,
+                            stage="validating_ui",
+                            attempt=payload["attempt"],
+                            status="invalid",
+                            errors=list(dict.fromkeys(map(_validation_issue, payload["errors"])))[:8],
+                        )
+                    elif event.type == "analysis":
+                        continued = bool(request.previous_clarification and payload.get("continues_task"))
+                        if payload.get("needs_flights_tool"):
+                            flight_params = payload.get("flight_params", {})
                     elif event.type == "sources":
                         for raw in payload["sources"]:
                             refs[raw["source_id"]] = await asyncio.to_thread(self.evidence, raw)
@@ -204,6 +287,8 @@ class TeamAgent:
                         yield Preview(type="preview", a2ui=payload["messages"], provisional=True)
                     elif event.type == "a2ui_spec":
                         spec = payload
+                    elif event.type == "clarification":
+                        clarification = Clarification.model_validate(payload)
                     elif event.type == "error":
                         failure = {
                             "timeout": "timeout",
@@ -214,13 +299,16 @@ class TeamAgent:
         finally:
             if isinstance(base, AIStarLLMClient):
                 await base.client.close()
+        if not failure and clarification:
+            yield Result(type="result", answer=clarification.as_answer(), clarification=clarification)
+            return
         if failure or spec is None:
             yield Failure(type="error", code=failure or "model_error")
             return
         answer = spec["summary"] or "Интерфейс готов."
         if cfg.llm_provider == "mock":
             answer = "Демонстрационный режим. " + answer
-        messages = reconcile(spec["messages"], current)
+        messages = reconcile(spec["messages"], current, after_clarification=continued)
         if flight_params is not None:
             sid = next(
                 (m["createSurface"]["surfaceId"] for m in messages if "createSurface" in m),

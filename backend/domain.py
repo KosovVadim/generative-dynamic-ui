@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass
 from typing import Any
+
 from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 
 
@@ -42,8 +43,37 @@ def preserves(old, new):
     return type(old) is type(new) and old == new
 
 
-def needs_consent(before, after):
-    return not preserves(before, after)
+def needs_consent(before, after, *, after_clarification=False):
+    if preserves(before, after):
+        return False
+
+    old_nodes = before.get("components", {})
+    new_nodes = after.get("components", {})
+    additions = new_nodes.keys() - old_nodes.keys()
+    if not additions and not after_clarification:
+        return True
+
+    comparable = dict(new_nodes)
+    for key in old_nodes.keys() & new_nodes.keys():
+        old_node = old_nodes[key]
+        new_node = new_nodes[key]
+        node = dict(new_node)
+        old_children = old_node.get("children")
+        new_children = new_node.get("children")
+        if isinstance(old_children, list) and isinstance(new_children, list):
+            retained = [child for child in new_children if child not in additions]
+            if retained == old_children:
+                node["children"] = retained
+        # A confirmed fact can replace provisional wording while bindings and data stay protected.
+        if after_clarification and before.get("version") == after.get("version") == "1.0":
+            kind = old_node.get("component")
+            copy_fields = {"Text": ("text",), "Typography": ("text", "detail")}.get(kind, ())
+            if kind == new_node.get("component"):
+                for field in copy_fields:
+                    if isinstance(old_node.get(field), str) and isinstance(node.get(field), str):
+                        node[field] = old_node[field]
+        comparable[key] = node
+    return not preserves(before, {**after, "components": comparable})
 
 
 @dataclass
