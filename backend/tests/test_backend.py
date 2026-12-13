@@ -464,3 +464,33 @@ def test_provisional_preview_is_not_replayed_as_final_a2ui(client, agent):
     assert [name for name, _ in feed].count("preview") == 1
     assert [name for name, _ in feed].count("a2ui") == len(initial())
     assert feed[-1][0] == "completed"
+
+
+def test_a2ui_json_pointer_keys_survive_generation_and_edit(client, agent):
+    from ai_engine.catalog import get_catalog
+
+    create = {
+        "version": "1.0",
+        "createSurface": {
+            "surfaceId": "main",
+            "catalogId": get_catalog().catalog_id,
+            "components": [{"id": "root", "component": "Text", "text": {"@path": "/user/остаток~1руб~0"}}],
+            "dataModel": {"user": {"остаток/руб~": "8000", "payment.total": 7000}},
+        },
+    }
+    update = {
+        "version": "1.0",
+        "updateDataModel": {"surfaceId": "main", "path": "/user/остаток~1руб~0", "value": "9000"},
+    }
+    agent.events = [{"type": "result", "answer": "Готово", "a2ui": [create, update]}]
+    key = chat(client)
+    url = f"/api/chats/{key}"
+    assert events(client, start(client, key))[-1][0] == "completed"
+    assert client.get(url).json()["canvas"]["state"]["user"] == {"остаток/руб~": "9000", "payment.total": 7000}
+
+    saved = {"остаток/руб~": "9500", "payment.total": 7500}
+    assert client.patch(url + "/canvas", json={"revision": 1, "state": {"user": saved}}).is_success
+    assert client.get(url).json()["canvas"]["state"]["user"] == saved
+    assert client.patch(url + "/canvas", json={
+        "revision": 2, "state": {"user": {"constructor": "reserved"}},
+    }).status_code == 422

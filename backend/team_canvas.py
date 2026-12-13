@@ -6,7 +6,7 @@ from functools import lru_cache
 from ai_engine.a2ui_validator import A2UIValidator
 from ai_engine.catalog import get_catalog
 
-from .canvas import check_state, require, valid_key
+from .canvas import check_state, require, valid_data_key, valid_key
 from .domain import bounded
 
 
@@ -60,19 +60,19 @@ def update_state(state, path, value):
         require(isinstance(value, dict))
         return value
     require(path.startswith("/"))
-    keys = path[1:].split("/")
-    require(len(keys) <= 16 and all(valid_key(k) for k in keys))
+    keys = [part.replace("~1", "/").replace("~0", "~") for part in path[1:].split("/")]
+    require(len(keys) <= 16 and all(valid_data_key(key) for key in keys))
     target = state
     for key in keys[:-1]:
         if isinstance(target, list):
-            require(key.isdecimal() and int(key) < len(target))
+            require(key.isascii() and key.isdecimal() and int(key) < len(target))
             target = target[int(key)]
         else:
             require(isinstance(target, dict))
             target = target.setdefault(key, {})
     key = keys[-1]
     if isinstance(target, list):
-        require(key.isdecimal() and int(key) < len(target))
+        require(key.isascii() and key.isdecimal() and int(key) < len(target))
         if value is None:
             del target[int(key)]
         else:
@@ -128,5 +128,5 @@ def apply_team(current, messages):
     if canvas:
         require(len(canvas["components"]) <= 512 and isinstance(canvas["state"], dict))
         validate_graph(canvas["components"])
-        check_state(canvas["state"])
+        check_state(canvas["state"], json_pointer=True)
     return bounded(canvas)

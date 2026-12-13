@@ -20,15 +20,22 @@ def valid_key(key):
     return isinstance(key, str) and KEY.fullmatch(key) and key not in RESERVED
 
 
-def check_state(value, depth=0):
+def valid_data_key(key):
+    return isinstance(key, str) and bool(key) and key not in RESERVED
+
+
+def check_state(value, depth=0, *, json_pointer=False):
     require(depth < 16, "Data model must have fewer than 16 nested levels.")
     if isinstance(value, dict):
-        for k, v in value.items():
-            require(valid_key(k), "Data model keys must use 1–64 ASCII letters, digits, underscores or hyphens and cannot be reserved keys.")
-            check_state(v, depth + 1)
+        for key, child in value.items():
+            if json_pointer:
+                require(valid_data_key(key), "Data model keys cannot be empty or reserved.")
+            else:
+                require(valid_key(key), "Invalid legacy data model key.")
+            check_state(child, depth + 1, json_pointer=json_pointer)
     if isinstance(value, list):
         for item in value:
-            check_state(item, depth + 1)
+            check_state(item, depth + 1, json_pointer=json_pointer)
 
 
 def validate_tree(nodes):

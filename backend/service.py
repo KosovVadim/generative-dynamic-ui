@@ -67,7 +67,7 @@ class Workbench:
             canvas = chat["canvas"]
             if not canvas:
                 raise Problem("empty_canvas", 409)
-            check_state(edit.state)
+            check_state(edit.state, json_pointer=canvas.get("version") == "1.0")
             if canvas.get("version") == "1.0" and any(k in ("fixed", "server") for k in edit.state):
                 raise Problem("read_only_state", 403)
             canvas["state"].update(edit.state)

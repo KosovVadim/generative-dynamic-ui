@@ -26,7 +26,7 @@ class NewChat(Strict):
 
 class Edit(Strict):
     revision: Revision
-    state: dict[Key, object] = Field(min_length=1, max_length=512)
+    state: dict[str, object] = Field(min_length=1, max_length=512)
 
 
 class Turn(Strict):
