@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowUp, Check, LayoutGrid, StopCircle, X } from "lucide-react";
+import { ArrowUp, Check, Pencil, StopCircle, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { flushSync } from "react-dom";
 import { localRoute } from "../lib/api";
 import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
-import { AttachmentComposer, useTouchAttachmentTray, type Attachment } from "./attachments";
+import { AttachmentComposer, type Attachment } from "./attachments";
 
 const Surface = dynamic(() => import("../lib/surface"), { ssr: false });
 const demoSpec = demoCatalog(demoCatalogId);
@@ -147,17 +148,17 @@ type Recognition = {
 };
 const MAX_PROMPT_LINES = 9;
 
-function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
-  first: boolean; tab: Tab; change: (value: string) => void; send: () => void;
+function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, removeFile }: {
+  first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: () => void; cancel: () => void;
   files: Attachment[]; addFiles: (files: File[]) => void; removeFile: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
-  const touchAttachments = useTouchAttachmentTray();
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const base = useRef<HTMLSpanElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const recognition = useRef<Recognition | null>(null);
@@ -167,6 +168,17 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
   const shown = !tab.busy && (first || expanded || attachmentsOpen);
+  useEffect(() => {
+    if (!mobile || first || !shown || attachmentsOpen) return;
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !box.current?.contains(event.target)) {
+        input.current?.blur();
+        setExpanded(false);
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [mobile, first, shown, attachmentsOpen]);
   useLayoutEffect(() => {
     const anchor = box.current;
     const field = input.current;
@@ -185,7 +197,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
       const available = Math.max(1, initial - controls);
       mirror.style.width = "max-content";
       mirror.textContent = field.value + "\u200b";
-      const maxExtra = Math.min(168, Math.max(0, window.innerWidth - 24 - initial));
+      const maxExtra = mobile ? 0 : Math.min(168, Math.max(0, window.innerWidth - 24 - initial));
       const extra = Math.min(maxExtra, Math.max(0, Math.ceil(mirror.getBoundingClientRect().width - available + 2)));
       const previous = parseFloat(anchor.style.getPropertyValue("--composer-extra-width")) || 0;
       const width = Math.floor(available + extra);
@@ -208,7 +220,7 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
       observer.disconnect();
       document.fonts.removeEventListener("loadingdone", resize);
     };
-  }, [tab.draft, shown]);
+  }, [tab.draft, shown, mobile]);
   const open = (focus = false) => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     setExpanded(true);
@@ -251,29 +263,42 @@ function Composer({ first, tab, change, send, files, addFiles, removeFile }: {
   }
 
   return <>
-    <div className="attachment-backdrop" data-open={attachmentsOpen && touchAttachments} aria-hidden="true" onClick={() => {
+    <div className="attachment-backdrop" data-open={attachmentsOpen && mobile} aria-hidden="true" onClick={() => {
       box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
       setAttachmentsOpen(false);
     }} />
-    <div ref={box} className="composer-anchor" inert={!!tab.busy} data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
-      onPointerEnter={event => { if (!tab.busy && !first && event.pointerType === "mouse") open(); }}
+    <div ref={box} className="composer-anchor" data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
+      onPointerEnter={event => { if (!mobile && !tab.busy && !first && event.pointerType === "mouse") open(); }}
       onPointerLeave={() => {
-        if (!first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
+        if (!mobile && !first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
           if (!box.current?.contains(document.activeElement) && !recording) setExpanded(false);
         }, 160);
       }}
       onBlur={event => {
-        if (!first && !(attachmentsOpen && touchAttachments) && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
+        if (!first && !(attachmentsOpen && mobile) && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
       }}
       onKeyDown={event => {
-        if (!first && event.key === "Escape") { input.current?.blur(); setExpanded(false); }
+        if (!first && event.key === "Escape") {
+          input.current?.blur();
+          setExpanded(false);
+          if (mobile) requestAnimationFrame(() => editButton.current?.focus());
+        }
       }}>
       <span className="composer-base" ref={base} aria-hidden="true" />
       <div className="composer-measure" ref={measure} aria-hidden="true" />
       <div className="composer-morph" />
       <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown || tab.busy} onClick={() => open(true)} />
+      {mobile && !first && <button ref={editButton} type="button" className="circle mobile-edit"
+        aria-label={tab.busy ? "Остановить генерацию" : "Дополнительные правки"}
+        aria-expanded={tab.busy ? undefined : shown} inert={shown}
+        onClick={() => {
+          if (tab.busy) return cancel();
+          // Focus in the tap handler so iOS can open the keyboard.
+          flushSync(() => setExpanded(true));
+          input.current?.focus({ preventScroll: true });
+        }}>{tab.busy ? <StopCircle /> : <Pencil />}</button>}
       <form className="composer-form" inert={!shown} onSubmit={submit}>
-        <AttachmentComposer open={attachmentsOpen} touch={touchAttachments} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
+        <AttachmentComposer open={attachmentsOpen} touch={mobile} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <div className="composer-viewport">
             <textarea ref={input} rows={1} value={tab.draft} aria-label={first ? "Опишите задачу" : "Что добавим?"}
               placeholder={first ? "Опишите задачу" : "Что добавим?"} maxLength={4000} autoComplete="off"
@@ -327,37 +352,41 @@ export default function Workspace({ demo }: { demo: boolean }) {
   const app = useWorkspaces(demo);
   const { active, open, tabs } = app.store;
   const tab = tabs[active];
-  const [manualFocus, setManualFocus] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [mobile, setMobile] = useState(false);
-  const [panelsFor, setPanelsFor] = useState<string>();
-  const focused = manualFocus || (mobile && panelsFor !== active && !!(tab.busy || tab.canvas));
+  const workbench = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 670px)");
+    const viewport = window.visualViewport;
     const sync = () => setMobile(query.matches);
+    const resize = () => {
+      if (!viewport) return;
+      const inset = viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      workbench.current?.style.setProperty("--mobile-keyboard", `${inset}px`);
+    };
     sync();
+    resize();
     query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
+    viewport?.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", resize);
+    return () => {
+      query.removeEventListener("change", sync);
+      viewport?.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", resize);
+    };
   }, []);
-
-  function toggleFocus() {
-    setManualFocus(!focused);
-    setPanelsFor(focused ? active : undefined);
-  }
 
   function send() {
     if (mobile) {
-      setPanelsFor(undefined);
       setLeft(false);
       setRight(false);
-      setOverview(false);
     }
     void app.submit(active);
   }
 
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
-  const [overview, setOverview] = useState(false);
   const [motion, setMotion] = useState(true);
   const canvas = useRef<HTMLDivElement>(null);
   const [attachmentDrafts, setAttachmentDrafts] = useState<Record<string, Attachment[]>>({});
@@ -367,7 +396,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
 
   function create() {
     const id = app.openNew();
-    setOverview(false);
+    if (mobile) setLeft(false);
     return id;
   }
 
@@ -395,19 +424,28 @@ export default function Workspace({ demo }: { demo: boolean }) {
     setAttachmentDrafts(drafts => ({ ...drafts, [active]: (drafts[active] ?? []).filter(item => item.id !== id) }));
   }
 
-  return <main className="workbench" data-focus={focused} data-motion={motion} data-left={left && !focused} data-right={right && !focused}>
+  return <main ref={workbench} className="workbench" data-focus={focused} data-motion={motion} data-left={left && !focused} data-right={right && !focused}>
     <header className="chrome" inert={focused}>
       <Circle label="История" icon="history" pressed={left} onClick={toggleLeft} />
       <TabBar ids={open} tabs={tabs} active={active} select={app.select} close={close} add={create} move={app.move} />
-      <button className="mobile-tabs" onClick={() => setOverview(!overview)} aria-expanded={overview} aria-label="Открытые задачи"><LayoutGrid /><span>{open.length}</span></button>
       <Circle label="Настройки" icon="settings" pressed={right} onClick={() => setRight(!right)} />
     </header>
 
     <aside className="side-panel left-panel" aria-label="История" inert={!left || focused}>
+      {mobile && <section className="mobile-task-list" aria-label="Открытые задачи">
+        <h2>Открытые задачи</h2>
+        <div className="mobile-task-grid">
+          {open.map(id => <div className="mobile-tile" key={id} data-active={id === active}>
+            <button onClick={() => { app.select(id); setLeft(false); }}>{tabs[id].title}</button>
+            <button aria-label={`Закрыть «${tabs[id].title}»`} onClick={() => close(id)}><X /></button>
+          </div>)}
+          <button className="mobile-tile mobile-add" aria-label="Новая вкладка" onClick={create}><Icon name="plus" /></button>
+        </div>
+      </section>}
       <h2>История</h2>
       {app.historyError && <p role="status">{app.historyError}</p>}
       {visibleHistory.length
-        ? <ul>{visibleHistory.map(item => <li key={item.id}><button onClick={() => void app.reopen(item.id)}>{item.title}</button></li>)}</ul>
+        ? <ul>{visibleHistory.map(item => <li key={item.id}><button onClick={() => { void app.reopen(item.id); if (mobile) setLeft(false); }}>{item.title}</button></li>)}</ul>
         : <p>Здесь появятся сохранённые задачи.</p>}
     </aside>
     <aside className="side-panel right-panel" aria-label="Настройки" inert={!right || focused}>
@@ -442,23 +480,15 @@ export default function Workspace({ demo }: { demo: boolean }) {
       ))}
     </div>
 
-    {overview && !focused && <section className="mobile-overview" aria-label="Открытые задачи">
-      {open.map(id => <div className="mobile-tile" key={id} data-active={id === active}>
-        <button onClick={() => { app.select(id); setOverview(false); }}>{tabs[id].title}</button>
-        <button aria-label={`Закрыть «${tabs[id].title}»`} onClick={() => close(id)}><X /></button>
-      </div>)}
-      <button className="mobile-tile mobile-add" aria-label="Новая вкладка" onClick={create}><Icon name="plus" /></button>
-    </section>}
-
     <span className="circle tools-toggle" aria-hidden="true"><Icon name="tools" /></span>
     <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
-      onClick={toggleFocus} />
+      onClick={() => setFocused(value => !value)} />
 
     <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} ready={tab.generationReady ?? 0} motion={motion} canvas={canvas} />
-    {tab.busy && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
-    <Composer key={active} first={!tab.busy && !tab.canvas && !tab.submitted && !focused} tab={tab} change={value => app.setDraft(active, value)}
+    {tab.busy && !mobile && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
+    <Composer key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
         files={attachmentDrafts[active] ?? []} addFiles={addFiles} removeFile={removeFile}
-        send={send} />
+        send={send} cancel={() => app.cancel(active)} />
 
     {tab.proposal && <div className="confirmation-backdrop"><section className="confirmation" role="dialog" aria-modal="true" aria-label="Подтверждение">
       <h2>Подтвердить изменение?</h2>

@@ -2,19 +2,9 @@
 
 import { getSvgPath } from "figma-squircle";
 import { X } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 
 export type Attachment = { id: string; file: File };
-
-const touchTray = "(max-width: 670px) and (pointer: coarse)";
-function subscribeToTouchTray(callback: () => void) {
-  const media = window.matchMedia(touchTray);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-}
-export function useTouchAttachmentTray() {
-  return useSyncExternalStore(subscribeToTouchTray, () => window.matchMedia(touchTray).matches, () => false);
-}
 
 function AttachmentIcon({ name }: { name: "plus" | "image" | "file" | "camera" }) {
   // Original vectors from Mysl's AttachmentComposer (Mindex-cloud 40942d78).
