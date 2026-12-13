@@ -33,6 +33,7 @@ jobs:
           curl -fsS http://localhost/ -o /dev/null
           docker save "$DGI_IMAGE" | gzip -1 > release.tar.gz
       - name: Keep a short-lived copy for manual recovery
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: release
