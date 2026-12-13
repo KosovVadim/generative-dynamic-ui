@@ -13,7 +13,7 @@ from mcp import Client
 from ai_engine.agent_loop import run_agent_loop
 from ai_engine.catalog import get_catalog
 from ai_engine.config import AISettings
-from ai_engine.llm_client import AIStarLLMClient, create_llm_client
+from ai_engine.llm_client import OpenAICompatibleClient, create_llm_client
 from ai_engine.schemas import AgentRequest, SourceRef
 from mcp_server.server import create_mcp_server
 
@@ -30,7 +30,7 @@ class MeteredClient:
 
     @property
     def supports_preview(self):
-        return isinstance(self.client, AIStarLLMClient)
+        return isinstance(self.client, OpenAICompatibleClient)
 
     async def complete_json(self, *, role, **kwargs):
         started = time.monotonic()
@@ -93,7 +93,16 @@ def check_candidate(current, messages):
     return []
 
 
+PROVIDER_URLS = {
+    "openai": "https://api.openai.com/v1",
+    "deepseek": "https://api.deepseek.com/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+    "aistar": "https://ai.starimg.ru/v1",
+}
+
+
 class TeamAgent:
+    supports_byok = True
     protocol_version = "1.0"
 
     def __init__(self, documents, remote_mcp=None):
@@ -163,8 +172,20 @@ class TeamAgent:
             current_ui_spec={k: v for k, v in current.items() if k != "state"} or None,
             current_data_model=current.get("state"),
         )
-        base = create_llm_client(cfg)
-        meter = MeteredClient(base, "mock" if cfg.llm_provider == "mock" else cfg.ai_star_model)
+        byok = context.pop("byok", None)
+        if byok:
+            base = OpenAICompatibleClient(
+                base_url=PROVIDER_URLS[byok.provider],
+                api_key=byok.api_key.get_secret_value(),
+                model=byok.model,
+                timeout=cfg.llm_call_timeout_seconds,
+            )
+        elif cfg.llm_provider == "aistar" and not cfg.ai_star_api_key:
+            yield Failure(type="error", code="provider_auth")
+            return
+        else:
+            base = create_llm_client(cfg)
+        meter = MeteredClient(base, base.model if isinstance(base, OpenAICompatibleClient) else "mock")
         spec = None
         failure = None
         validation_layer = None
@@ -233,9 +254,13 @@ class TeamAgent:
                             "budget_exceeded": "budget_exceeded",
                             "validation_failed": "invalid_ui",
                             "search_unavailable": "search_unavailable",
+                            "provider_auth": "provider_auth",
+                            "provider_limit": "provider_limit",
+                            "provider_model": "provider_model",
+                            "provider_unavailable": "provider_unavailable",
                         }.get(payload["code"], "model_error")
         finally:
-            if isinstance(base, AIStarLLMClient):
+            if isinstance(base, OpenAICompatibleClient):
                 await base.client.close()
         if failure or spec is None:
             yield Failure(
@@ -244,7 +269,7 @@ class TeamAgent:
             )
             return
         answer = spec["summary"] or "Интерфейс готов."
-        if cfg.llm_provider == "mock":
+        if not byok and cfg.llm_provider == "mock":
             answer = "Демонстрационный режим. " + answer
         messages = reconcile(spec["messages"], current)
         if flight_params is not None:

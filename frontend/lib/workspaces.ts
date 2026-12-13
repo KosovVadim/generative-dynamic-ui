@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ActionPayload } from "@a2ui/web_core";
-import { Api, errorText } from "./api";
+import { Api, errorText, type BYOK } from "./api";
 import { getExample, getSample } from "./demo";
 import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type Workspace } from "./protocol";
 
@@ -193,7 +193,7 @@ export function useWorkspaces(demo: boolean) {
     entry.timer = setTimeout(() => { void flush(id).catch(() => undefined); }, 420);
   }
 
-  async function submit(id: string) {
+  async function submit(id: string, byok?: BYOK) {
     const prompt = ref.current.tabs[id].draft.trim();
     if (!prompt || jobs.has(id)) return;
     const job: Job = { controller: new AbortController() };
@@ -215,7 +215,7 @@ export function useWorkspaces(demo: boolean) {
       }
       if (!catalog) setCatalog(await api.catalog());
       if (job.cancelled) return;
-      const run = await api.turn(remote, ref.current.tabs[id].revision, prompt);
+      const run = await api.turn(remote, ref.current.tabs[id].revision, prompt, byok);
       job.remote = run.run_id;
       if (job.cancelled) {
         await api.cancel(run.run_id);

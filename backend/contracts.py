@@ -6,6 +6,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SecretStr,
     StringConstraints,
     TypeAdapter,
     model_validator,
@@ -29,11 +30,18 @@ class Edit(Strict):
     state: dict[str, object] = Field(min_length=1, max_length=512)
 
 
+class BYOK(Strict):
+    provider: Literal["openai", "deepseek", "openrouter", "aistar"]
+    model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160, pattern=r"^[a-zA-Z0-9._:/-]+$")]
+    api_key: SecretStr = Field(min_length=8, max_length=512, exclude=True, repr=False)
+
+
 class Turn(Strict):
     chat_id: Key
     request_id: Key
     revision: Revision
     message: str = Field(min_length=1, max_length=4000, pattern=r"\S")
+    byok: BYOK | None = Field(default=None, exclude=True, repr=False)
 
 
 class FlightClick(Strict):
@@ -119,7 +127,7 @@ class Result(Strict):
 
 class Failure(Strict):
     type: Literal["error"]
-    code: Literal["model_error", "search_unavailable", "timeout", "budget_exceeded", "invalid_ui"]
+    code: Literal["model_error", "search_unavailable", "timeout", "budget_exceeded", "invalid_ui", "provider_auth", "provider_limit", "provider_model", "provider_unavailable"]
     validation_layer: Literal["model_json", "schema", "canvas"] | None = None
 
 

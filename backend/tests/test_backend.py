@@ -494,3 +494,35 @@ def test_a2ui_json_pointer_keys_survive_generation_and_edit(client, agent):
     assert client.patch(url + "/canvas", json={
         "revision": 2, "state": {"user": {"constructor": "reserved"}},
     }).status_code == 422
+
+
+def test_byok_uses_selected_provider_and_reports_rejected_key(config, monkeypatch):
+    import httpx
+    import openai
+
+    calls = []
+
+    def provider(request):
+        calls.append((request.url.host, request.headers["authorization"], json.loads(request.content)["model"]))
+        return httpx.Response(401, json={"error": {"message": "Test key rejected"}})
+
+    def sdk(**kwargs):
+        return openai.AsyncOpenAI(
+            **kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(provider)),
+        )
+
+    monkeypatch.setattr("ai_engine.llm_client.AsyncOpenAI", sdk)
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    config.agent_mode = "team"
+    with TestClient(create_app(config)) as c:
+        login(c)
+        chat_id = chat(c)
+        response = c.post("/api/turn", json={
+            "chat_id": chat_id, "revision": 0, "request_id": "test-key-request", "message": "Сделай план",
+            "byok": {"provider": "deepseek", "model": "deepseek-chat", "api_key": "test-private-key"},
+        })
+        assert response.status_code == 202
+        assert events(c, response.json())[-1] == ("error", {"code": "provider_auth"})
+        assert calls == [("api.deepseek.com", "Bearer test-private-key", "deepseek-chat")]
+        assert "test-private-key" not in c.get(f"/api/chats/{chat_id}").text
+        assert "test-private-key" not in c.get(response.json()["events"]).text

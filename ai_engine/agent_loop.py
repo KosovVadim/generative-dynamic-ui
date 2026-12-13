@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+
+from openai import APIConnectionError, APIStatusError, APITimeoutError
 from collections.abc import Awaitable, Callable
 from typing import Any, AsyncIterator
 from uuid import uuid4
@@ -252,6 +254,20 @@ async def run_agent_loop(
         if validation_feedback:
             err_payload["previous_errors"] = validation_feedback
         yield AgentEvent(trace_id=trace_id, type="error", payload=err_payload)
+    except APIStatusError as exc:
+        if exc.status_code in (401, 403):
+            code = "provider_auth"
+        elif exc.status_code in (402, 429):
+            code = "provider_limit"
+        elif exc.status_code in (400, 404, 422):
+            code = "provider_model"
+        else:
+            code = "provider_unavailable"
+        yield AgentEvent(trace_id=trace_id, type="error", payload={"code": code})
+    except APITimeoutError:
+        yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "timeout"})
+    except APIConnectionError:
+        yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "provider_unavailable"})
     except asyncio.TimeoutError:
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "timeout", "message": "Generation timed out."})
     except Exception as exc:

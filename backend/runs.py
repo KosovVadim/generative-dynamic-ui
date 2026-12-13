@@ -81,8 +81,15 @@ class Runs:
         return run
 
     async def start(self, owner, turn):
+        byok = turn.byok
+        if byok and getattr(self.agent, "supports_byok", False) is not True:
+            raise Problem("byok_unavailable")
         self.prune()
         fingerprint = hashlib.sha256(turn.model_dump_json().encode()).digest()
+        if byok:
+            fingerprint = hashlib.sha256(
+                fingerprint + byok.model_dump_json().encode() + b"\0" + byok.api_key.get_secret_value().encode()
+            ).digest()
         for job in self.jobs.values():
             if (job.owner, job.chat_id, job.request_id) == (owner, turn.chat_id, turn.request_id):
                 if job.fingerprint != fingerprint:
@@ -94,6 +101,9 @@ class Runs:
         self.jobs[run.id] = run
         try:
             context = await self.work.context(owner, turn)
+            if byok:
+                context["byok"] = byok
+                turn = turn.model_copy(update={"byok": None})
         except BaseException:
             self.jobs.pop(run.id, None)
             run.emit("error", code="invalid_request")
