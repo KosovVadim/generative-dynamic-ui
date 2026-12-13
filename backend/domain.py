@@ -7,7 +7,8 @@ from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 
 
 class Problem(Exception):
-    def __init__(self, code: str, status: int = 422):
+    def __init__(self, code: str, status: int = 422, *, detail: str | None = None):
+        self.detail = detail
         self.code = code
         self.status = status
         super().__init__(code)

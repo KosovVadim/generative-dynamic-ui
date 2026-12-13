@@ -13,7 +13,7 @@ from ai_engine.analyst import run_analyst
 from ai_engine.catalog import A2UICatalog, get_catalog
 from ai_engine.config import AISettings, get_settings
 from ai_engine.llm_client import BaseLLMClient, create_llm_client
-from ai_engine.schemas import AgentEvent, AgentRequest, SourceRef
+from ai_engine.schemas import AgentEvent, AgentRequest, SourceRef, ValidationResult
 from ai_engine.security import scan_prompt_injection
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
 from ai_engine.ui_generator import run_ui_generator
@@ -40,6 +40,7 @@ async def run_agent_loop(
     catalog: A2UICatalog | None = None,
     cancel_event: asyncio.Event | None = None,
     search_docs: Callable[[str, int], Awaitable[list[SourceRef]]] | None = None,
+    check_canvas: Callable[[list[dict[str, Any]]], list[str]] | None = None,
 ) -> AsyncIterator[AgentEvent]:
     """Execute the bounded Agent Loop and stream validated AgentEvent objects."""
     cfg = settings or get_settings()
@@ -160,6 +161,11 @@ async def run_agent_loop(
                         raw_ui = await generation
                 except ValueError as exc:
                     validation_feedback = [str(exc)]
+                    yield AgentEvent(
+                        trace_id=trace_id, type="status",
+                        payload={"stage": "validation_retry", "layer": "model_json",
+                                 "attempt": attempt + 1, "errors": validation_feedback},
+                    )
                     if budget.remaining_calls() <= 0:
                         final_validation = None
                         break
@@ -167,16 +173,24 @@ async def run_agent_loop(
 
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "validating_ui", "attempt": attempt + 1})
                 current = request.current_ui_spec or {}
-                starts_with_create = any("createSurface" in msg for msg in raw_ui.get("messages", []) if isinstance(msg, dict))
+                messages = raw_ui.get("messages") if isinstance(raw_ui, dict) else None
+                starts_with_create = isinstance(messages, list) and any(
+                    isinstance(message, dict) and "createSurface" in message for message in messages
+                )
                 existing = {current["surfaceId"]} if current.get("surfaceId") and not starts_with_create else set()
                 final_validation = validator.validate(raw_ui, grounded_sources=sources, existing_surfaces=existing)
-                if final_validation.valid:
-                    break
+                layer = "schema"
+                if final_validation.valid and final_validation.sanitized_spec is not None:
+                    errors = check_canvas(final_validation.sanitized_spec["messages"]) if check_canvas else []
+                    if not errors:
+                        break
+                    layer = "canvas"
+                    final_validation = ValidationResult(valid=False, errors=errors)
                 validation_feedback = final_validation.errors
                 yield AgentEvent(
                     trace_id=trace_id,
                     type="status",
-                    payload={"stage": "validation_retry", "attempt": attempt + 1, "errors": validation_feedback},
+                    payload={"stage": "validation_retry", "layer": layer, "attempt": attempt + 1, "errors": validation_feedback},
                 )
                 if budget.remaining_calls() <= 0:
                     break

@@ -37,7 +37,10 @@ async def run_ui_generator(
     sys_tokens = budget.estimate_text_tokens(system_prompt)
     feedback = ""
     if validation_feedback:
-        feedback = "\n\nPrevious output failed validation. Fix these errors:\n- " + "\n- ".join(validation_feedback)
+        issues = list(dict.fromkeys(validation_feedback))[:8]
+        feedback = "\n\nPrevious output failed validation. Fix these errors:\n- " + "\n- ".join(
+            issue[:350] for issue in issues
+        )
     max_context = budget.remaining_input_tokens() - sys_tokens - budget.estimate_text_tokens(feedback) - 100
     user_msg = build_ui_generator_user_message(
         request=request,

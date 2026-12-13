@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import logging
 import time
 from collections import defaultdict
 from contextlib import aclosing
@@ -16,6 +17,7 @@ from ai_engine.llm_client import AIStarLLMClient, create_llm_client
 from ai_engine.schemas import AgentRequest, SourceRef
 from mcp_server.server import create_mcp_server
 
+from .canvas import apply_messages
 from .contracts import Evidence, Failure, Preview, Result, Search, Stage, Usage
 from .domain import Problem
 
@@ -76,6 +78,19 @@ def reconcile(messages, current):
         {"version": "1.0", "createSurface": create},
         *messages[1:],
     ]
+
+
+def check_candidate(current, messages):
+    messages = reconcile(messages, current)
+    if len(messages) > 64:
+        return ["Send at most 64 A2UI messages. Combine related component changes."]
+    try:
+        canvas = apply_messages(current, messages)
+        if not canvas:
+            return ["The completed response must leave a surface with a root component."]
+    except Problem as exc:
+        return [f"Canvas validation: {exc.detail or exc.code}"]
+    return []
 
 
 class TeamAgent:
@@ -185,6 +200,7 @@ class TeamAgent:
                     llm_client=meter,
                     catalog=get_catalog(),
                     search_docs=search_docs,
+                    check_canvas=lambda messages: check_candidate(current, messages),
                 )
             ) as stream:
                 async for event in stream:
@@ -202,6 +218,11 @@ class TeamAgent:
                         yield Search(type="retrieval", hits=list(refs.values()))
                     elif event.type == "a2ui_preview":
                         yield Preview(type="preview", a2ui=payload["messages"], provisional=True)
+                    elif event.type == "status" and payload["stage"] == "validation_retry":
+                        logging.getLogger("forma").info(
+                            "A2UI validation rejected candidate trace_id=%s attempt=%s layer=%s issues=%d",
+                            context.get("trace_id", event.trace_id), payload["attempt"], payload["layer"], len(payload["errors"]),
+                        )
                     elif event.type == "a2ui_spec":
                         spec = payload
                     elif event.type == "error":

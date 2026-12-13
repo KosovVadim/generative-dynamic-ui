@@ -11,9 +11,9 @@ KEY = re.compile(r"[a-zA-Z0-9_-]{1,64}")
 RESERVED = {"__proto__", "constructor", "prototype"}
 
 
-def require(condition):
+def require(condition, detail=None):
     if not condition:
-        raise Problem("invalid_ui")
+        raise Problem("invalid_ui", detail=detail)
 
 
 def valid_key(key):
@@ -21,10 +21,10 @@ def valid_key(key):
 
 
 def check_state(value, depth=0):
-    require(depth < 16)
+    require(depth < 16, "Data model must have fewer than 16 nested levels.")
     if isinstance(value, dict):
         for k, v in value.items():
-            require(valid_key(k))
+            require(valid_key(k), "Data model keys must use 1–64 ASCII letters, digits, underscores or hyphens and cannot be reserved keys.")
             check_state(v, depth + 1)
     if isinstance(value, list):
         for item in value:

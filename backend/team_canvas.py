@@ -41,7 +41,9 @@ def validate_graph(nodes):
     seen = set()
 
     def visit(key, path):
-        require(key in nodes and key not in path and len(path) < 32)
+        require(key in nodes, f"Missing component reference: {key!r}." if isinstance(key, str) and valid_key(key) else "Invalid component reference.")
+        require(key not in path, f"Component cycle at {key!r}.")
+        require(len(path) < 32, "Component graph must have fewer than 32 ancestor levels.")
         if key in seen:
             return
         for child in references(nodes[key]):
@@ -49,7 +51,8 @@ def validate_graph(nodes):
         seen.add(key)
 
     visit("root", set())
-    require(len(seen) == len(nodes))
+    unreachable = sorted(nodes.keys() - seen)[:8]
+    require(not unreachable, f"Remove unused components or reference them from root: {', '.join(unreachable)}.")
 
 
 def update_state(state, path, value):
@@ -88,7 +91,7 @@ def apply_team(current, messages):
     result = validator().validate(
         {"messages": messages}, [], {current["surfaceId"]} if current else set()
     )
-    require(result.valid)
+    require(result.valid, "Messages do not match the backend A2UI catalog.")
     require(result.sanitized_spec["messages"] == messages)
     canvas = deepcopy(current)
     for event in result.sanitized_spec["messages"]:
@@ -96,9 +99,9 @@ def apply_team(current, messages):
         require(op in ("createSurface", "updateComponents", "updateDataModel", "deleteSurface"))
         data = event[op]
         sid = data["surfaceId"]
-        require(valid_key(sid))
+        require(valid_key(sid), "Surface IDs must be 1–64 ASCII letters, digits, underscores or hyphens.")
         if op == "createSurface":
-            require(not canvas)
+            require(not canvas, "Delete the old surface before creating a replacement.")
             canvas = {
                 "version": "1.0",
                 "surfaceId": sid,
@@ -118,7 +121,8 @@ def apply_team(current, messages):
         else:
             unique = set()
             for node in data.get("components", []):
-                require(valid_key(node["id"]) and node["id"] not in unique)
+                require(valid_key(node["id"]), "Component IDs must be 1–64 ASCII letters, digits, underscores or hyphens.")
+                require(node["id"] not in unique, f"Duplicate component ID: {node['id']!r}.")
                 unique.add(node["id"])
                 canvas["components"][node["id"]] = node
     if canvas:

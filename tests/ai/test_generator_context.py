@@ -228,3 +228,38 @@ async def test_preview_emitted_before_model_finishes():
                     assert not release.is_set()
                     release.set()
             assert seen.index("a2ui_preview") < seen.index("a2ui_spec")
+
+
+@pytest.mark.asyncio
+async def test_schema_valid_canvas_with_unused_node_gets_repaired_before_commit():
+    from ai_engine.agent_loop import run_agent_loop
+    from ai_engine.config import AISettings
+    from backend.team_agent import check_candidate
+
+    catalog = get_catalog()
+    root = {"id": "root", "component": "Text", "text": "Расчёт"}
+    unused = {"id": "total", "component": "Text", "text": "Итого"}
+
+    def payload(components):
+        return {"messages": [{"version": "1.0", "createSurface": {
+            "surfaceId": "main", "catalogId": catalog.catalog_id, "components": components,
+        }}]}
+
+    rejected = payload([root, unused])
+    accepted = payload([root])
+    client = AsyncMock(supports_preview=False)
+    client.complete_json.side_effect = [
+        ({"domain": "custom", "intent": "plan"}, {}),
+        (rejected, {}),
+        (accepted, {}),
+    ]
+    events = [event async for event in run_agent_loop(
+        AgentRequest(session_id="test", query="Составь распорядок"),
+        settings=AISettings(), llm_client=client, catalog=catalog,
+        check_canvas=lambda messages: check_candidate({}, messages),
+    )]
+    retry, = [e for e in events if e.payload.get("stage") == "validation_retry"]
+    assert retry.payload["layer"] == "canvas"
+    assert "reference them from root: total" in client.complete_json.await_args.kwargs["user_prompt"]
+    final, = [e for e in events if e.type == "a2ui_spec"]
+    assert final.payload["messages"] == accepted["messages"]
