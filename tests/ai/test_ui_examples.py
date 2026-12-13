@@ -48,7 +48,8 @@ def test_composition_examples_roundtrip():
 
     from ai_engine.a2ui_validator import A2UIValidator
     from ai_engine.catalog import get_catalog
-    from ai_engine.context_builder import _prompt_components
+    from ai_engine.context_builder import build_ui_generator_user_message
+    from ai_engine.schemas import AgentRequest, AnalysisResult
     from backend.canvas import apply_messages
 
     catalog = get_catalog()
@@ -61,6 +62,10 @@ def test_composition_examples_roundtrip():
         apply_messages({}, result.sanitized_spec["messages"])
 
     for domain in ("travel", "unfamiliar", "education"):
-        spec = catalog.to_compact_prompt_spec(_prompt_components(domain, False))
+        spec = build_ui_generator_user_message(
+            AgentRequest(session_id="test", query="Собери мини-сервис"), AnalysisResult(domain=domain, intent="plan"),
+            catalog, [], {}, 20000,
+        )
         assert "Layout:" in spec and "Typography:" in spec
-        assert ("collectionLabel(" in spec) == ("ItemGallery:" in spec)
+        assert "collectionLabel(" in spec and "ItemGallery:" in spec
+        assert "- EditableDataGrid:" in spec and "- NumberInput:" in spec
