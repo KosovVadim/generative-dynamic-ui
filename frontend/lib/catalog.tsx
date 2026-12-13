@@ -192,13 +192,17 @@ function writable(context: DataContext, target: string, value: unknown) {
 
 function local<T extends z.ZodRawShape, R extends "string" | "number" | "boolean" | "array" | "object" | "any" | "void">(
   name: string, returnType: R, shape: T, run: Parameters<typeof createFunctionImplementation<z.ZodObject<T>, R>>[1],
+  wireShape: z.ZodRawShape = shape,
 ) {
   return createFunctionImplementation({
     name, returnType, schema: z.object(Object.fromEntries(
-      Object.entries(shape).map(([key, field]) => [key, z.union([field, C.DataBinding, C.FunctionCall])]),
+      Object.entries(wireShape).map(([key, field]) => [key, z.union([field, C.DataBinding, C.FunctionCall])]),
     )), allowedCallers: "rendererOnly", requiresUserActivation: returnType === "void",
   }, (args, context, signal) => run(z.object(shape).parse(args), context, signal));
 }
+const itemScalar = z.union([z.string().max(4096), z.number(), z.boolean(), z.null()]);
+// The SDK resolves bindings inside a record before invoking the local action.
+const itemExpression = z.record(z.union([itemScalar, C.DataBinding, C.FunctionCall]));
 const functions = [
   local("collectionLabel","string",{
     collection:z.unknown(), items:z.unknown().optional(), compact:z.string().optional(), kind:z.enum(["units","count","group","total","next","hint"]),
@@ -231,11 +235,11 @@ const functions = [
     if (targetPath(a.target)) writable(c, a.target, Math.max(0, Math.min(a.items.length - 1, displayNumber(c.dataModel.get(a.target)) + a.delta)));
   }),
   local("setValue", "void", { target: z.string(), value: z.unknown() }, (a, c) => writable(c, a.target, a.value)),
-  local("appendItem", "void", { target: z.string(), item: z.record(z.union([z.string().max(4096), z.number(), z.boolean(), z.null()])) }, (a, c) => {
+  local("appendItem", "void", { target: z.string(), item: z.record(itemScalar) }, (a, c) => {
     if (!targetPath(a.target)) return;
     const existing = rows(c.dataModel.get(a.target));
     if (existing.length < 200) writable(c, a.target, [...existing, { ...a.item, id: crypto.randomUUID() }]);
-  }),
+  }, { target: z.string(), item: itemExpression }),
   local("removeItem", "void", { target: z.string(), id: z.string() }, (a, c) => {
     if (targetPath(a.target)) writable(c, a.target, rows(c.dataModel.get(a.target)).filter(item => item.id !== a.id));
   }),
