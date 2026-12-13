@@ -84,6 +84,8 @@ class Runs:
         byok = turn.byok
         if byok and getattr(self.agent, "supports_byok", False) is not True:
             raise Problem("byok_unavailable")
+        if byok and not self.agent.allows_byok_endpoint(byok.base_url):
+            raise Problem("byok_endpoint_not_allowed")
         self.prune()
         fingerprint = hashlib.sha256(turn.model_dump_json().encode()).digest()
         if byok:

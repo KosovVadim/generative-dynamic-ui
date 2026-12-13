@@ -519,8 +519,13 @@ def test_byok_uses_selected_provider_and_reports_rejected_key(config, monkeypatc
         chat_id = chat(c)
         response = c.post("/api/turn", json={
             "chat_id": chat_id, "revision": 0, "request_id": "test-key-request", "message": "Сделай план",
-            "byok": {"provider": "deepseek", "model": "deepseek-chat", "api_key": "test-private-key"},
+            "byok": {"base_url": "https://api.deepseek.com/v1/", "model": "deepseek-chat", "api_key": "test-private-key"},
         })
+        blocked = c.post("/api/turn", json={
+            "chat_id": chat_id, "revision": 0, "request_id": "blocked-endpoint", "message": "Сделай план",
+            "byok": {"base_url": "https://unknown.example/v1", "model": "test", "api_key": "test-private-key"},
+        })
+        assert blocked.json() == {"error": "byok_endpoint_not_allowed"}
         assert response.status_code == 202
         assert events(c, response.json())[-1] == ("error", {"code": "provider_auth"})
         assert calls == [("api.deepseek.com", "Bearer test-private-key", "deepseek-chat")]

@@ -93,11 +93,12 @@ def check_candidate(current, messages):
     return []
 
 
-PROVIDER_URLS = {
-    "openai": "https://api.openai.com/v1",
-    "deepseek": "https://api.deepseek.com/v1",
-    "openrouter": "https://openrouter.ai/api/v1",
-    "aistar": "https://ai.starimg.ru/v1",
+BUILTIN_BYOK_URLS = {
+    "https://api.openai.com/v1",
+    "https://api.deepseek.com",
+    "https://api.deepseek.com/v1",
+    "https://openrouter.ai/api/v1",
+    "https://ai.starimg.ru/v1",
 }
 
 
@@ -111,6 +112,13 @@ class TeamAgent:
         self.remote_mcp = remote_mcp
         self._server = None
         self._lock = asyncio.Lock()
+
+    def allows_byok_endpoint(self, base_url: str) -> bool:
+        extra = {
+            entry.strip().rstrip("/") for entry in self.settings.byok_allowed_base_urls.split(",")
+            if entry.strip().startswith("https://")
+        }
+        return base_url.rstrip("/") in BUILTIN_BYOK_URLS | extra
 
     @cached_property
     def originals(self):
@@ -175,7 +183,7 @@ class TeamAgent:
         byok = context.pop("byok", None)
         if byok:
             base = OpenAICompatibleClient(
-                base_url=PROVIDER_URLS[byok.provider],
+                base_url=byok.base_url.rstrip("/"),
                 api_key=byok.api_key.get_secret_value(),
                 model=byok.model,
                 timeout=cfg.llm_call_timeout_seconds,

@@ -348,34 +348,30 @@ function GenerationFeedback({ busy, ready, motion, canvas }: {
   return <div className="generation-glow" ref={edge} aria-hidden="true" />;
 }
 
-const providers = {
-  openai: { label: "OpenAI", model: "gpt-4.1-mini" },
-  deepseek: { label: "DeepSeek", model: "deepseek-chat" },
-  openrouter: { label: "OpenRouter", model: "openai/gpt-4.1-mini" },
-  aistar: { label: "AI STAR", model: "deepseek-v4.1-flash-1017" },
-} satisfies Record<BYOK["provider"], { label: string; model: string }>;
-
 function ProviderSettings({ active, apply }: { active?: BYOK; apply: (settings?: BYOK) => void }) {
-  const [provider, setProvider] = useState<BYOK["provider"]>("openai");
-  const [model, setModel] = useState(providers.openai.model);
+  const [baseUrl, setBaseUrl] = useState(active?.base_url ?? "");
+  const [model, setModel] = useState(active?.model ?? "");
   const [key, setKey] = useState("");
+  const canApply = baseUrl.trim().startsWith("https://") && key.trim().length >= 8
+    && /^[a-zA-Z0-9._:/-]+$/.test(model.trim());
+
   return <form className="provider-settings" onSubmit={event => {
     event.preventDefault();
-    apply({ provider, model: model.trim(), api_key: key.trim() });
+    if (!canApply) return;
+    apply({ base_url: baseUrl.trim(), model: model.trim(), api_key: key.trim() });
     setKey("");
   }}>
     <h3>Модель генерации</h3>
-    <p role="status">{active ? `${providers[active.provider].label} · ${active.model}` : "Серверный провайдер"}</p>
-    <label>Провайдер<select value={provider} onChange={event => {
-      const next = event.target.value as BYOK["provider"];
-      setProvider(next);
-      setModel(providers[next].model);
-      setKey("");
-    }}>{Object.entries(providers).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}</select></label>
-    <label>ID модели<input value={model} maxLength={160} required onChange={e => setModel(e.target.value)} /></label>
+    <p role="status">{active ? `${active.base_url} · ${active.model}` : "Серверный провайдер"}</p>
+    <label>Base URL<input type="url" required autoComplete="url" maxLength={300}
+      value={baseUrl} placeholder="https://api.deepseek.com/v1" onChange={e => {
+        setBaseUrl(e.target.value);
+        setKey("");
+      }} /></label>
+    <label>ID модели<input value={model} placeholder="deepseek-chat" maxLength={160} required onChange={e => setModel(e.target.value)} /></label>
     <label>API-ключ<input type="password" autoComplete="off" value={key} maxLength={512} required onChange={e => setKey(e.target.value)} /></label>
-    <p>Ключ действует в этой вкладке до перезагрузки. Запросы передаются выбранному провайдеру.</p>
-    <button type="submit" disabled={key.trim().length < 8 || !/^[a-zA-Z0-9._:/-]+$/.test(model.trim())}>Использовать ключ</button>
+    <p>Ключ действует в этой вкладке до перезагрузки. Запросы передаются на указанный адрес.</p>
+    <button type="submit" disabled={!canApply}>Использовать ключ</button>
     {active && <button type="button" onClick={() => { apply(); setKey(""); }}>Вернуть серверного провайдера</button>}
   </form>;
 }

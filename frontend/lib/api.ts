@@ -15,7 +15,7 @@ export type RunEvent = {
 };
 
 export type BYOK = {
-  provider: "openai" | "deepseek" | "openrouter" | "aistar";
+  base_url: string;
   model: string;
   api_key: string;
 };
@@ -32,6 +32,7 @@ const errors: Record<string, string> = {
   provider_model: "Провайдер отклонил запрос. Проверьте ID модели и поддержку JSON.",
   provider_unavailable: "Не удалось связаться с провайдером модели.",
   model_error: "Не удалось получить ответ от модели. Проверьте провайдера в настройках.",
+  byok_endpoint_not_allowed: "Этот Base URL не разрешён на сервере. Проверьте адрес API.",
   byok_unavailable: "На этом сервере личные ключи пока недоступны.",
   invalid_request: "Сервер отклонил параметры запроса.",
   agent_unavailable: "Агент пока недоступен.",

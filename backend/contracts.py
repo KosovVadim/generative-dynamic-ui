@@ -31,7 +31,7 @@ class Edit(Strict):
 
 
 class BYOK(Strict):
-    provider: Literal["openai", "deepseek", "openrouter", "aistar"]
+    base_url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160, pattern=r"^[a-zA-Z0-9._:/-]+$")]
     api_key: SecretStr = Field(min_length=8, max_length=512, exclude=True, repr=False)
 

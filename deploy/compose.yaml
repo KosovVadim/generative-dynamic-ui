@@ -49,6 +49,7 @@ services:
       TEAM_MCP_URL: http://mcp:8001/mcp
       MCP_SERVER_URL: http://mcp:8001/mcp
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      BYOK_ALLOWED_BASE_URLS: ${BYOK_ALLOWED_BASE_URLS:-}
       AI_STAR_API_KEY: ${AI_STAR_API_KEY:-}
     volumes:
       - sources:/app/sources
