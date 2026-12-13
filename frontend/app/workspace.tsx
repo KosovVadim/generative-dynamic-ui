@@ -4,7 +4,7 @@ import { ArrowUp, Check, Pencil, StopCircle, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
-import { localRoute } from "../lib/api";
+import { localRoute, type BYOK } from "../lib/api";
 import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
@@ -348,10 +348,39 @@ function GenerationFeedback({ busy, ready, motion, canvas }: {
   return <div className="generation-glow" ref={edge} aria-hidden="true" />;
 }
 
+function ProviderSettings({ active, apply }: { active?: BYOK; apply: (settings?: BYOK) => void }) {
+  const [baseUrl, setBaseUrl] = useState(active?.base_url ?? "");
+  const [model, setModel] = useState(active?.model ?? "");
+  const [key, setKey] = useState("");
+  const canApply = baseUrl.trim().startsWith("https://") && key.trim().length >= 8
+    && /^[a-zA-Z0-9._:/-]+$/.test(model.trim());
+
+  return <form className="provider-settings" onSubmit={event => {
+    event.preventDefault();
+    if (!canApply) return;
+    apply({ base_url: baseUrl.trim(), model: model.trim(), api_key: key.trim() });
+    setKey("");
+  }}>
+    <h3>Модель генерации</h3>
+    <p role="status">{active ? `${active.base_url} · ${active.model}` : "Серверный провайдер"}</p>
+    <label>Base URL<input type="url" required autoComplete="url" maxLength={300}
+      value={baseUrl} placeholder="https://api.deepseek.com/v1" onChange={e => {
+        setBaseUrl(e.target.value);
+        setKey("");
+      }} /></label>
+    <label>ID модели<input value={model} placeholder="deepseek-chat" maxLength={160} required onChange={e => setModel(e.target.value)} /></label>
+    <label>API-ключ<input type="password" autoComplete="off" value={key} maxLength={512} required onChange={e => setKey(e.target.value)} /></label>
+    <p>Ключ действует в этой вкладке до перезагрузки. Запросы передаются на указанный адрес.</p>
+    <button type="submit" disabled={!canApply}>Использовать ключ</button>
+    {active && <button type="button" onClick={() => { apply(); setKey(""); }}>Вернуть серверного провайдера</button>}
+  </form>;
+}
+
 export default function Workspace({ demo }: { demo: boolean }) {
   const app = useWorkspaces(demo);
   const { active, open, tabs } = app.store;
   const tab = tabs[active];
+  const [byok, setByok] = useState<BYOK>();
   const [focused, setFocused] = useState(false);
   const [mobile, setMobile] = useState(false);
   const workbench = useRef<HTMLElement>(null);
@@ -382,7 +411,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
       setLeft(false);
       setRight(false);
     }
-    void app.submit(active);
+    void app.submit(active, byok);
   }
 
   const [left, setLeft] = useState(false);
@@ -451,6 +480,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
     <aside className="side-panel right-panel" aria-label="Настройки" inert={!right || focused}>
       <h2>Настройки</h2>
       <label className="setting">Анимация<input type="checkbox" checked={motion} onChange={event => setMotion(event.currentTarget.checked)} /></label>
+      {!demo && <ProviderSettings active={byok} apply={setByok} />}
       {tab.sources?.some(source => localRoute(source.url, "/sources/")) && <><h2>Источники</h2><ul>{tab.sources.map(source => {
         const path = localRoute(source.url, "/sources/");
         return path ? <li key={path}><a href={path} target="_blank" rel="noreferrer">{source.title}</a></li> : null;

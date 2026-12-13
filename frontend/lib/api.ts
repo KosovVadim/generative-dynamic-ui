@@ -14,6 +14,12 @@ export type RunEvent = {
   code?: string;
 };
 
+export type BYOK = {
+  base_url: string;
+  model: string;
+  api_key: string;
+};
+
 const errors: Record<string, string> = {
   busy: "Сервер занят. Попробуйте ещё раз.",
   timeout: "Генерация заняла слишком много времени.",
@@ -21,6 +27,14 @@ const errors: Record<string, string> = {
   stale_revision: "Задача изменилась. Откройте её заново из истории.",
   revision_conflict: "Задача изменилась. Откройте её заново из истории.",
   budget_exceeded: "Превышен лимит генерации. Попробуйте упростить запрос.",
+  provider_auth: "Провайдер отклонил ключ или доступ. Проверьте настройки модели.",
+  provider_limit: "Провайдер ограничил запросы или исчерпан баланс.",
+  provider_model: "Провайдер отклонил запрос. Проверьте ID модели и поддержку JSON.",
+  provider_unavailable: "Не удалось связаться с провайдером модели.",
+  model_error: "Не удалось получить ответ от модели. Проверьте провайдера в настройках.",
+  byok_endpoint_not_allowed: "Base URL должен вести на публичный HTTPS API. Проверьте адрес и DNS.",
+  byok_unavailable: "На этом сервере личные ключи пока недоступны.",
+  invalid_request: "Сервер отклонил параметры запроса.",
   agent_unavailable: "Агент пока недоступен.",
 };
 export function errorText(error: unknown) {
@@ -81,8 +95,8 @@ export class Api {
   save = (id: string, revision: number, user: Model) =>
     this.request<{ revision: number }>(`/api/chats/${id}/canvas`, "PATCH", { revision, state: { user } });
 
-  turn = (id: string, revision: number, message: string) =>
-    this.request<Run>("/api/turn", "POST", { chat_id: id, revision, request_id: crypto.randomUUID(), message });
+  turn = (id: string, revision: number, message: string, byok?: BYOK) =>
+    this.request<Run>("/api/turn", "POST", { chat_id: id, revision, request_id: crypto.randomUUID(), message, byok });
 
   cancel = (runId: string) => this.request("/api/cancel", "POST", { run_id: runId });
   decide = (id: string, approve: boolean) => this.request("/api/decision", "POST", { id, choice: approve ? "approve" : "reject" });

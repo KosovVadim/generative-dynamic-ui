@@ -9,11 +9,12 @@ from contextlib import aclosing
 from functools import cached_property
 
 from mcp import Client
+from shared.generation_limits import INPUT_TOKENS
 
 from ai_engine.agent_loop import run_agent_loop
 from ai_engine.catalog import get_catalog
 from ai_engine.config import AISettings
-from ai_engine.llm_client import AIStarLLMClient, create_llm_client
+from ai_engine.llm_client import OpenAICompatibleClient, create_llm_client
 from ai_engine.schemas import AgentRequest, SourceRef
 from mcp_server.server import create_mcp_server
 
@@ -30,7 +31,7 @@ class MeteredClient:
 
     @property
     def supports_preview(self):
-        return isinstance(self.client, AIStarLLMClient) or getattr(self.client, "supports_preview", False)
+        return isinstance(self.client, OpenAICompatibleClient) or getattr(self.client, "supports_preview", False)
 
     @property
     def supports_schema(self):
@@ -98,6 +99,7 @@ def check_candidate(current, messages):
 
 
 class TeamAgent:
+    supports_byok = True
     protocol_version = "1.0"
 
     def __init__(self, documents, remote_mcp=None):
@@ -167,7 +169,23 @@ class TeamAgent:
             current_ui_spec={k: v for k, v in current.items() if k != "state"} or None,
             current_data_model=current.get("state"),
         )
-        base = create_llm_client(cfg)
+        byok = context.pop("byok", None)
+        if byok:
+            cfg = cfg.model_copy(update={"max_input_tokens": min(cfg.max_input_tokens, INPUT_TOKENS)})
+            base = OpenAICompatibleClient(
+                base_url=byok.base_url.rstrip("/"),
+                api_key=byok.api_key.get_secret_value(),
+                model=byok.model,
+                public_endpoint=True,
+                timeout=cfg.llm_call_timeout_seconds,
+            )
+        elif (cfg.llm_provider == "aistar" and not cfg.ai_star_api_key) or (
+            cfg.llm_provider == "proxyapi" and not cfg.proxyapi_api_key
+        ):
+            yield Failure(type="error", code="provider_auth")
+            return
+        else:
+            base = create_llm_client(cfg)
         meter = MeteredClient(base, getattr(base, "model", "mock"))
         spec = None
         failure = None
@@ -237,11 +255,16 @@ class TeamAgent:
                             "budget_exceeded": "budget_exceeded",
                             "validation_failed": "invalid_ui",
                             "search_unavailable": "search_unavailable",
+                            "provider_auth": "provider_auth",
+                            "byok_endpoint_not_allowed": "byok_endpoint_not_allowed",
+                            "provider_limit": "provider_limit",
+                            "provider_model": "provider_model",
+                            "provider_unavailable": "provider_unavailable",
                         }.get(payload["code"], "model_error")
         finally:
             if getattr(base, "supports_schema", False):
                 await base.client.aclose()
-            elif isinstance(base, AIStarLLMClient):
+            elif isinstance(base, OpenAICompatibleClient):
                 await base.client.close()
         if failure or spec is None:
             yield Failure(
@@ -250,7 +273,7 @@ class TeamAgent:
             )
             return
         answer = spec["summary"] or "Интерфейс готов."
-        if cfg.llm_provider == "mock":
+        if not byok and cfg.llm_provider == "mock":
             answer = "Демонстрационный режим. " + answer
         messages = reconcile(spec["messages"], current)
         if flight_params is not None:

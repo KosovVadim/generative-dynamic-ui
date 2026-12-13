@@ -9,6 +9,8 @@ import httpx
 from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 from pydantic import ValidationError
 
+from ai_engine.byok_transport import parse_base_url
+
 from .canvas import VERSION, apply_messages
 from .contracts import Failure, Preview, Result, Search, Stage, Usage
 from .domain import Budget, Problem, needs_consent
@@ -81,8 +83,20 @@ class Runs:
         return run
 
     async def start(self, owner, turn):
+        byok = turn.byok
+        if byok and getattr(self.agent, "supports_byok", False) is not True:
+            raise Problem("byok_unavailable")
+        if byok:
+            try:
+                parse_base_url(byok.base_url)
+            except (ValueError, httpx.InvalidURL):
+                raise Problem("byok_endpoint_not_allowed") from None
         self.prune()
         fingerprint = hashlib.sha256(turn.model_dump_json().encode()).digest()
+        if byok:
+            fingerprint = hashlib.sha256(
+                fingerprint + byok.model_dump_json().encode() + b"\0" + byok.api_key.get_secret_value().encode()
+            ).digest()
         for job in self.jobs.values():
             if (job.owner, job.chat_id, job.request_id) == (owner, turn.chat_id, turn.request_id):
                 if job.fingerprint != fingerprint:
@@ -94,6 +108,9 @@ class Runs:
         self.jobs[run.id] = run
         try:
             context = await self.work.context(owner, turn)
+            if byok:
+                context["byok"] = byok
+                turn = turn.model_copy(update={"byok": None})
         except BaseException:
             self.jobs.pop(run.id, None)
             run.emit("error", code="invalid_request")
@@ -219,7 +236,8 @@ class Runs:
             schema=getattr(self.agent, "protocol_version", VERSION),
         )
         cfg = getattr(self.agent, "settings", None)
-        budget = Budget(input_limit=cfg.max_input_tokens if getattr(cfg, "llm_provider", None) == "proxyapi" else INPUT_TOKENS)
+        use_schema = not context.get("byok") and getattr(cfg, "llm_provider", None) == "proxyapi"
+        budget = Budget(input_limit=cfg.max_input_tokens if use_schema else INPUT_TOKENS)
         validation_layer = None
         try:
             context.update(

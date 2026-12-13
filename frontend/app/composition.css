@@ -562,3 +562,95 @@
     transition: none !important;
   }
 }
+
+/* These views share the desktop controls and A2UI bindings. */
+.generated-surface {
+  container: generated-canvas / inline-size;
+}
+.mobile-cell-label,
+.ui-kanban-switcher {
+  display: none;
+}
+
+@container generated-canvas (max-width: 560px) {
+  .table-scroll {
+    padding: 10px;
+    overflow: visible;
+  }
+  .generated-table,
+  .generated-table tbody,
+  .generated-table tr {
+    display: grid;
+    min-width: 0;
+  }
+  .generated-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .generated-table[data-sortable=true] thead {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .generated-table[data-sortable=true] thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .generated-table[data-sortable=true] th {
+    padding: 0;
+    border: 0;
+  }
+  .generated-table[data-sortable=true] th button {
+    min-height: 44px;
+    padding: 8px;
+  }
+  .generated-table tbody { gap: 8px; }
+  .generated-table tbody tr {
+    padding: 6px 12px;
+    border: 1px solid var(--a2ui-line);
+    border-radius: var(--a2ui-radius-control);
+  }
+  .generated-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px;
+    align-items: center;
+    padding: 7px 0;
+    overflow-wrap: anywhere;
+  }
+  .generated-table td:last-child { border-bottom: 0; }
+  .generated-table td.mobile-cell-action { display: flex; justify-content: flex-end; }
+  .generated-table .mobile-cell-action button { min-height: 44px; }
+  .mobile-cell-label { display: block; color: var(--a2ui-ink-muted); font-size: 13px; }
+  .mobile-cell-value button { text-align: left; min-height: 44px; }
+  .mobile-cell-value .ui-input { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+
+  .ui-kanban-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .ui-kanban-switcher button {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 7px 14px;
+    overflow-wrap: anywhere;
+    border-radius: var(--a2ui-radius-pill);
+    background: var(--a2ui-quiet);
+  }
+  .ui-kanban-switcher button[aria-pressed=true] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .ui-kanban { display: block; overflow: visible; }
+  .ui-kanban-column[data-mobile-active=false] { display: none; }
+  .ui-kanban-column select { min-height: 44px; font-size: 16px; }
+  .generated-map .leaflet-container { height: clamp(210px, 72cqw, 300px); }
+  .co-cost input { min-height: 44px; font-size: 16px; }
+}

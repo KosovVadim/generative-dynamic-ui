@@ -1,4 +1,4 @@
-"""LLM clients: quota-free MockLLMClient (default) and OpenAI-compatible AIStarLLMClient."""
+"""LLM clients: quota-free MockLLMClient (default) and OpenAI-compatible live client."""
 
 from __future__ import annotations
 
@@ -6,7 +6,10 @@ import json
 import re
 from typing import Any, Protocol
 
+import httpx
 from openai import AsyncOpenAI
+
+from ai_engine.byok_transport import PublicModelTransport
 
 from ai_engine.catalog import get_catalog
 from ai_engine.config import AISettings
@@ -372,18 +375,17 @@ def first_stream_message(content: str):
     return None
 
 
-class AIStarLLMClient:
-    """OpenAI-compatible client targeting DeepSeek via AI STAR."""
+class OpenAICompatibleClient:
+    """JSON generation using an OpenAI-compatible provider."""
 
-    def __init__(self, settings: AISettings) -> None:
-        if not settings.ai_star_api_key:
-            raise ValueError("AI_STAR_API_KEY is required when LLM_PROVIDER=aistar.")
-        self.model = settings.ai_star_model
-        self.client = AsyncOpenAI(
-            base_url=settings.ai_star_base_url,
-            api_key=settings.ai_star_api_key,
-            timeout=settings.llm_call_timeout_seconds,
-        )
+    def __init__(self, *, base_url: str, api_key: str, model: str, timeout: float, public_endpoint: bool = False) -> None:
+        self.model = model
+        options = {}
+        if public_endpoint:
+            options["http_client"] = httpx.AsyncClient(
+                transport=PublicModelTransport(), trust_env=False, follow_redirects=False,
+            )
+        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0, **options)
 
     async def complete_json(
         self,
@@ -401,7 +403,6 @@ class AIStarLLMClient:
                 {"role": "user", "content": user_prompt},
             ],
             response_format={"type": "json_object"},
-            temperature=0.2,
             max_tokens=max_tokens,
             **({"stream": True, "stream_options": {"include_usage": True}} if streaming else {}),
         )
@@ -457,5 +458,10 @@ def create_llm_client(settings: AISettings) -> BaseLLMClient:
 
         return ProxyAPIClient(settings)
     if settings.llm_provider == "aistar":
-        return AIStarLLMClient(settings)
+        return OpenAICompatibleClient(
+            base_url=settings.ai_star_base_url,
+            api_key=settings.ai_star_api_key,
+            model=settings.ai_star_model,
+            timeout=settings.llm_call_timeout_seconds,
+        )
     return MockLLMClient()

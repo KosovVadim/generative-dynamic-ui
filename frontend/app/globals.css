@@ -610,3 +610,12 @@ button img { pointer-events: none; }
 @keyframes guide-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes guide-line { from { stroke-dashoffset: 240; } to { stroke-dashoffset: 0; } }
 .guide-anchor { display: flow-root; }
+
+.right-panel:has(.provider-settings) { width: min(320px, calc(100vw - 32px)); height: auto; }
+.provider-settings { display: grid; gap: 10px; margin-top: 16px; }
+.provider-settings h3 { margin: 0; font-size: 15px; }
+.provider-settings p { overflow-wrap: anywhere; }
+.provider-settings label { display: grid; gap: 4px; }
+.provider-settings :is(input, select) { width: 100%; padding: 8px; border: 1px solid var(--a2ui-line); border-radius: 9px; background: var(--paper); color: var(--ink); }
+.provider-settings button { padding: 8px; border-radius: 9px; background: var(--canvas); }
+.provider-settings button:disabled { opacity: .5; cursor: default; }
