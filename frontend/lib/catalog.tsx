@@ -113,14 +113,14 @@ const Table = createComponentImplementation({
         ? first - second : str(first).localeCompare(str(second), "ru", { numeric: true }));
     });
   }
-  return <div className="table-scroll"><table className="generated-table"><thead><tr>{columns.map(column => {
+  return <div className="table-scroll"><table className="generated-table" data-sortable={!!props.sortable} role="table"><thead role="rowgroup"><tr role="row">{columns.map(column => {
     const key = safeField(column.key);
-    return <th key={key} scope="col" aria-sort={sort?.key === key ? sort.direction > 0 ? "ascending" : "descending" : undefined}>
+    return <th role="columnheader" key={key} scope="col" aria-sort={sort?.key === key ? sort.direction > 0 ? "ascending" : "descending" : undefined}>
       {props.sortable ? <button onClick={() => setSort({ key, direction: sort?.key === key ? -sort.direction : 1 })}>{str(column.label)}</button> : str(column.label)}
     </th>;
-  })}</tr></thead><tbody>{items.map((item, index) => <tr key={str(item.id) || index} data-selected={item.id === props.selectedId}>{columns.map((column, i) => <td key={str(column.key)}>
+  })}</tr></thead><tbody role="rowgroup">{items.map((item, index) => <tr role="row" key={str(item.id) || index} data-selected={item.id === props.selectedId}>{columns.map((column, i) => <td role="cell" key={str(column.key)}><span className="mobile-cell-label" aria-hidden="true">{str(column.label)}</span><div className="mobile-cell-value">
     {i === 0 && props.setSelectedId ? <button onClick={() => props.setSelectedId?.(str(item.id))}>{str(item[safeField(column.key)])}</button> : str(item[safeField(column.key)])}
-  </td>)}</tr>)}</tbody></table>{!items.length && <p className="table-empty">{props.emptyText || "Нет данных"}</p>}</div>;
+  </div></td>)}</tr>)}</tbody></table>{!items.length && <p className="table-empty">{props.emptyText || "Нет данных"}</p>}</div>;
 });
 
 const Timeline = createComponentImplementation({

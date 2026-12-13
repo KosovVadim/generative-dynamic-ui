@@ -249,6 +249,7 @@ const Kanban = createComponentImplementation({
   const { visible } = boundRecords(props.items);
   const groups = records(props.groups);
   const groupField = props.groupField;
+  const [mobileGroup, setMobileGroup] = useState<string>();
   const drag = useRef(-1);
   function move(index: number, group: string) {
     const all = currentItems(context, path);
@@ -261,28 +262,39 @@ const Kanban = createComponentImplementation({
   const known = new Set(groups.map(group => group.id));
   const cols = visible.some(({ record }) => !known.has(record[groupField]))
     ? [...groups, { id: "", label: "Без группы" }] : groups;
-  return <div className="ui-kanban">
-    {cols.map(group => {
-      const id = str(group.id);
-      const groupItems = visible.filter(({ record }) => id ? record[groupField] === id : !known.has(record[groupField]));
-      return <section className="ui-kanban-column" key={id} onDragOver={id ? allowDrop : undefined} onDrop={id ? event => {
-        event.preventDefault(); move(drag.current, id); drag.current = -1;
-      } : undefined}>
-        <header className="ui-between"><strong>{str(group.label)}</strong><span className="ui-chip">{groupItems.length}</span></header>
-        {groupItems.length ? groupItems.map(({ record, index }) => {
-          const child = props.templates[index];
-          return <article key={str(record.id) || index} draggable={!!path} onDragStart={event => {
-            drag.current = index; event.dataTransfer.setData("application/x-a2ui-row", "row"); event.dataTransfer.effectAllowed = "move";
-          }} onDragEnd={() => { drag.current = -1; }}>
-            {typeof child === "string" ? buildChild(child) : child && buildChild(child.id, child.basePath)}
-            {path && groups.length > 1 && <select className="ui-input" aria-label={`Группа карточки ${index + 1}`} value={id} onChange={event => move(index, event.currentTarget.value)}>
-              {!id && <option value="" disabled>Переместить в группу</option>}
-              {groups.map(group => <option key={str(group.id)} value={str(group.id)}>{str(group.label)}</option>)}
-            </select>}
-          </article>;
-        }) : <p>Нет карточек</p>}
-      </section>;
-    })}
+  const activeGroup = mobileGroup !== undefined && cols.some(group => str(group.id) === mobileGroup)
+    ? mobileGroup : str(cols[0]?.id);
+  return <div className="ui-kanban-board">
+    {cols.length > 1 && <div className="ui-kanban-switcher" role="group" aria-label="Статус карточек">
+      {cols.map(group => {
+        const id = str(group.id);
+        return <button key={id} type="button" aria-pressed={id === activeGroup}
+          onClick={() => setMobileGroup(id)}>{str(group.label)}</button>;
+      })}
+    </div>}
+    <div className="ui-kanban">
+      {cols.map(group => {
+        const id = str(group.id);
+        const groupItems = visible.filter(({ record }) => id ? record[groupField] === id : !known.has(record[groupField]));
+        return <section className="ui-kanban-column" key={id} data-mobile-active={id === activeGroup} onDragOver={id ? allowDrop : undefined} onDrop={id ? event => {
+          event.preventDefault(); move(drag.current, id); drag.current = -1;
+        } : undefined}>
+          <header className="ui-between"><strong>{str(group.label)}</strong><span className="ui-chip">{groupItems.length}</span></header>
+          {groupItems.length ? groupItems.map(({ record, index }) => {
+            const child = props.templates[index];
+            return <article key={str(record.id) || index} draggable={!!path} onDragStart={event => {
+              drag.current = index; event.dataTransfer.setData("application/x-a2ui-row", "row"); event.dataTransfer.effectAllowed = "move";
+            }} onDragEnd={() => { drag.current = -1; }}>
+              {typeof child === "string" ? buildChild(child) : child && buildChild(child.id, child.basePath)}
+              {path && groups.length > 1 && <select className="ui-input" aria-label={`Группа карточки ${index + 1}`} value={id} onChange={event => move(index, event.currentTarget.value)}>
+                {!id && <option value="" disabled>Переместить в группу</option>}
+                {groups.map(group => <option key={str(group.id)} value={str(group.id)}>{str(group.label)}</option>)}
+              </select>}
+            </article>;
+          }) : <p>Нет карточек</p>}
+        </section>;
+      })}
+    </div>
   </div>;
 });
 
@@ -305,12 +317,12 @@ const EditableDataGrid = createComponentImplementation({
   const canRemove = !!path && !!remove && typeof remove === "object" && "functionCall" in remove;
   return <section className="ui-panel ui-datagrid">
     {props.addAction && <div className="ui-actions"><button className="ui-button" type="button" onClick={() => void props.addAction?.()}>Добавить строку</button></div>}
-    <div className="table-scroll"><table className="generated-table"><thead><tr>{cols.map(col => <th scope="col" key={str(col.key)}>{str(col.label)}</th>)}{canRemove && <th scope="col">Действия</th>}</tr></thead>
-      <tbody>{visible.map(({ record: entry, index: i }) => <tr key={str(entry.id) || i}>{cols.map(col => {
+    <div className="table-scroll"><table className="generated-table" role="table"><thead role="rowgroup"><tr role="row">{cols.map(col => <th role="columnheader" scope="col" key={str(col.key)}>{str(col.label)}</th>)}{canRemove && <th role="columnheader" scope="col">Действия</th>}</tr></thead>
+      <tbody role="rowgroup">{visible.map(({ record: entry, index: i }) => <tr role="row" key={str(entry.id) || i}>{cols.map(col => {
         const key = str(col.key);
         const current = entry[key];
         const label = `${str(col.label)}, строка ${i + 1}`;
-        return <td key={key}>{path && col.editable && key !== "id"
+        return <td role="cell" key={key}><span className="mobile-cell-label" aria-hidden="true">{str(col.label)}</span><div className="mobile-cell-value">{path && col.editable && key !== "id"
           ? col.format === "boolean"
             ? <input type="checkbox" aria-label={label} checked={!!current} onChange={event => edit(i, key, event.currentTarget.checked)} />
             : <input className="ui-input" aria-label={label} type={col.format === "number" ? "number" : col.format === "date" ? "date" : "text"}
@@ -320,8 +332,8 @@ const EditableDataGrid = createComponentImplementation({
                   else if (!input.value) edit(i, key, null);
                   else if (Number.isFinite(input.valueAsNumber)) edit(i, key, input.valueAsNumber);
                 }} />
-          : typeof current === "boolean" ? current ? "Да" : "Нет" : str(current)}</td>;
-      })}{canRemove && <td><button className="ui-button" type="button" onClick={() => removeRow(i)}>Удалить</button></td>}</tr>)}</tbody>
+          : typeof current === "boolean" ? current ? "Да" : "Нет" : str(current)}</div></td>;
+      })}{canRemove && <td role="cell" className="mobile-cell-action"><button className="ui-button" type="button" onClick={() => removeRow(i)}>Удалить</button></td>}</tr>)}</tbody>
     </table>{!visible.length && <p className="table-empty">Нет данных</p>}</div>
   </section>;
 });
