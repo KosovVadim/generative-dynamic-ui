@@ -23,13 +23,13 @@ jobs:
           persist-credentials: false
       - name: Build and verify application
         run: |
-          docker build -t "dgi:$GITHUB_SHA" .
+          docker build --build-arg "FORMA_RELEASE=$GITHUB_SHA" -t "dgi:$GITHUB_SHA" .
           export DGI_IMAGE="dgi:$GITHUB_SHA" POSTGRES_PASSWORD="$(openssl rand -hex 24)"
           docker compose -f deploy/compose.yaml up -d --wait --wait-timeout 150 || {
             docker compose -f deploy/compose.yaml logs --tail 60
             exit 1
           }
-          curl -fsS http://localhost/health
+          curl -fsS http://localhost/health | jq -e --arg revision "$GITHUB_SHA" '.release == $revision'
           curl -fsS http://localhost/ -o /dev/null
           docker save "$DGI_IMAGE" | gzip -1 > release.tar.gz
       - name: Keep a short-lived copy for manual recovery

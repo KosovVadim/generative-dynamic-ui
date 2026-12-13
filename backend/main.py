@@ -1,6 +1,8 @@
 import asyncio
 import hashlib
 import logging
+import os
+import re
 import secrets
 import sys
 import time
@@ -32,6 +34,7 @@ def digest(value):
 
 def create_app(settings=None, agent=None):
     cfg = settings or Settings()
+    release = os.getenv("FORMA_RELEASE", "")
     db = Database(cfg.database_url)
     work = Workbench(db)
     documents = Documents(cfg.source_dir)
@@ -109,6 +112,7 @@ def create_app(settings=None, agent=None):
             await conn.execute(select(profiles.c.id).limit(1))
         return {
             "database": "ok",
+            "release": release if re.fullmatch(r"[a-f0-9]{40}", release) else None,
             "agent_configured": bool(cfg.agent_url or agent),
             "provider": getattr(getattr(agent, "settings", None), "llm_provider", None),
         }
