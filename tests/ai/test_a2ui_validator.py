@@ -81,3 +81,48 @@ def test_validator_blocks_unknown_component_and_disallowed_action() -> None:
     assert any("Metric" in e and "_WrappedReferencingError" not in e for e in res.errors)
     assert any("Select" in e and "_WrappedReferencingError" not in e for e in res.errors)
     assert any("delete_all_users" in e for e in res.errors)
+
+
+def test_nested_function_dispatch_checks_arguments_and_preserves_safe_logs(caplog):
+    import logging
+
+    catalog = get_catalog()
+    validator = A2UIValidator(catalog)
+    args = {"items": {"@path": "/user/items"}, "field": "quantity"}
+    nested = {"@call": "sumBy", "args": args}
+    text = {"@call": "formatNumber", "args": {"value": nested}}
+    surface = {
+        "surfaceId": "main",
+        "catalogId": catalog.catalog_id,
+        "components": [{"id": "root", "component": "Text", "text": text}],
+    }
+    payload = {"messages": [{"version": "1.0", "createSurface": surface}]}
+    assert validator.validate(payload, []).valid
+    with caplog.at_level(logging.INFO, logger="forma"):
+        for bad in [
+            {"@call": "unsupported", "args": args},
+            {"@call": "sumBy", "args": {"items": []}},
+            {"@call": "sumBy", "args": {**args, "field": "private value"}},
+            {"@call": "sumBy", "args": args, "unexpected": True},
+            {"@call": "@index", "args": {"offset": "private value"}},
+        ]:
+            text["args"]["value"] = bad
+            assert not validator.validate(payload, [], trace_id="trial").valid
+    assert "trace_id=trial" in caplog.text
+    assert "private value" not in caplog.text
+
+
+def test_graph_checks_final_surface_across_messages_and_defers_partial_edits():
+    catalog = get_catalog()
+    validator = A2UIValidator(catalog)
+    root = {"id": "root", "component": "Column", "children": ["label"]}
+    surface = {"surfaceId": "main", "catalogId": catalog.catalog_id, "components": [root]}
+    create = {"version": "1.0", "createSurface": surface}
+    label = {"id": "label", "component": "Text", "text": "OK"}
+    update = {"version": "1.0", "updateComponents": {"surfaceId": "main", "components": [label]}}
+    assert not validator.validate({"messages": [create]}, []).valid
+    assert validator.validate({"messages": [create, update]}, []).valid
+    assert validator.validate({"messages": [update]}, [], {"main"}).valid
+    root["children"] = ["root"]
+    assert not validator.validate({"messages": [create]}, []).valid
+    assert not validator.validate({"messages": [create, update]}, []).valid

@@ -231,7 +231,7 @@ async def test_preview_emitted_before_model_finishes():
 
 
 @pytest.mark.asyncio
-async def test_schema_valid_canvas_with_unused_node_gets_repaired_before_commit():
+async def test_unused_node_gets_repaired_during_schema_validation():
     from ai_engine.agent_loop import run_agent_loop
     from ai_engine.config import AISettings
     from backend.team_agent import check_candidate
@@ -259,7 +259,7 @@ async def test_schema_valid_canvas_with_unused_node_gets_repaired_before_commit(
         check_canvas=lambda messages: check_candidate({}, messages),
     )]
     retry, = [e for e in events if e.payload.get("stage") == "validation_retry"]
-    assert retry.payload["layer"] == "canvas"
-    assert "reference them from root: total" in client.complete_json.await_args.kwargs["user_prompt"]
+    assert retry.payload["layer"] == "schema"
+    assert "unreachable orphan components from 'root': total" in client.complete_json.await_args.kwargs["user_prompt"]
     final, = [e for e in events if e.type == "a2ui_spec"]
     assert final.payload["messages"] == accepted["messages"]

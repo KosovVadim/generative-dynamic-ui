@@ -12,6 +12,8 @@ from pydantic import (
     model_validator,
 )
 
+from shared.clarification import Clarification
+
 Key = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 Revision = Annotated[int, Field(ge=0, le=2**31 - 1)]
@@ -123,6 +125,13 @@ class Result(Strict):
     a2ui: list[dict] = Field(default_factory=list, max_length=64)
     memory: Text | None = None
     keep_canvas_on_empty_search: bool = False
+    clarification: Clarification | None = None
+
+    @model_validator(mode="after")
+    def clarification_has_no_mutations(self):
+        if self.clarification and (self.a2ui or self.memory):
+            raise ValueError("A clarification cannot change the canvas or memory")
+        return self
 
 
 class Failure(Strict):

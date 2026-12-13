@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from ai_engine.catalog import A2UICatalog
@@ -13,6 +14,19 @@ from ai_engine.response_schema import projected_catalog, ui_schema
 from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
 from shared.generation_limits import UI_RESPONSE_TOKENS
+
+
+def _repair_feedback(errors: list[str]) -> str:
+    # Identical errors often repeat across every row or metric in a generated surface.
+    by_issue: dict[str, int] = {}
+    for error in errors:
+        issue = re.sub(r"^Component '[^']+' \((\w+)\)", r"\1", error)
+        by_issue[issue] = by_issue.get(issue, 0) + 1
+    bullets = [
+        f"- {issue[:350]}" + (f" ({count} components)" if count > 1 else "")
+        for issue, count in list(by_issue.items())[:8]
+    ]
+    return "\n\nPrevious output failed validation. Fix these errors in a complete response:\n" + "\n".join(bullets)
 
 
 async def run_ui_generator(
@@ -59,10 +73,7 @@ async def run_ui_generator(
     sys_tokens = budget.estimate_text_tokens(system_prompt) + schema_cost
     feedback = ""
     if validation_feedback:
-        issues = list(dict.fromkeys(validation_feedback))[:8]
-        feedback = "\n\nPrevious output failed validation. Fix these errors:\n- " + "\n- ".join(
-            issue[:350] for issue in issues
-        )
+        feedback = _repair_feedback(validation_feedback)
     max_context = available - sys_tokens - budget.estimate_text_tokens(feedback) - 100
     user_msg = build_ui_generator_user_message(
         request=request,

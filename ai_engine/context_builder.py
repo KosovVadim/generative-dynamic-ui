@@ -23,10 +23,24 @@ def build_analyst_user_message(request: AgentRequest) -> str:
 
     if request.current_ui_spec is not None:
         parts.append("Note: User is modifying an existing generated interface.")
-    if request.history:
-        recent=[{k:v[:250] for k,v in turn.items()} for turn in request.history[-3:]]
-        parts.append(wrap_untrusted("recent_dialogue",json.dumps(recent,ensure_ascii=False)))
+    if request.current_data_model and "user" in request.current_data_model:
+        saved = json.dumps(request.current_data_model["user"], ensure_ascii=False)
+        parts.append(wrap_untrusted("saved_canvas_inputs", saved[:2400]))
+    parts.extend(_conversation_context(request))
     return "\n\n".join(parts)
+
+
+def _conversation_context(request: AgentRequest) -> list[str]:
+    sections = []
+    if request.history:
+        recent = [
+            {key: turn[key][:700] for key in ("message", "answer") if key in turn}
+            for turn in request.history[-3:]
+        ]
+        sections.append(wrap_untrusted("recent_dialogue", json.dumps(recent, ensure_ascii=False)))
+    if request.previous_clarification:
+        sections.append(wrap_untrusted("last_clarification", request.previous_clarification.model_dump_json()))
+    return sections
 
 
 def build_ui_generator_user_message(
@@ -45,6 +59,8 @@ def build_ui_generator_user_message(
         "Original user request:\n" + wrap_untrusted("user_query", request.query),
     ]
 
+    if request.previous_clarification and analysis.continues_task:
+        sections.extend(_conversation_context(request))
     if request.preferences:
         sections.append(
             "User preferences:\n" + wrap_untrusted("user_preferences", json.dumps(request.preferences, ensure_ascii=False))

@@ -18,7 +18,7 @@ from ai_engine.catalog import A2UICatalog, get_catalog
 from ai_engine.config import AISettings, get_settings
 from ai_engine.llm_client import BaseLLMClient, create_llm_client
 from ai_engine.schemas import AgentEvent, AgentRequest, SourceRef, ValidationResult
-from ai_engine.security import scan_prompt_injection
+from ai_engine.security import sanitize_text, scan_prompt_injection
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
 from ai_engine.ui_generator import run_ui_generator
 from rag.retriever import LocalVectorRetriever, VectorRetriever
@@ -85,6 +85,24 @@ async def run_agent_loop(
             if _is_cancelled():
                 yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled", "message": "Cancelled"})
                 return
+
+            clarification = analysis.clarification
+            previous = request.previous_clarification
+            if clarification and analysis.missing_fields:
+                plan = sanitize_text(clarification.plan).strip()
+                question = sanitize_text(clarification.question).strip()
+                same_question = (
+                    analysis.continues_task
+                    and previous is not None
+                    and question.casefold().rstrip("?") == previous.question.casefold().rstrip("?")
+                )
+                if plan and question and not same_question:
+                    yield AgentEvent(
+                        trace_id=trace_id, type="clarification", payload={"plan": plan, "question": question}
+                    )
+                    yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
+                    yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})
+                    return
 
             # Step 2: Bounded tool calls (RAG via MCP/retriever + optional flights)
             sources: list[SourceRef] = []

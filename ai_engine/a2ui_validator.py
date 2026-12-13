@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import sys
@@ -32,74 +33,214 @@ def _log_schema_error(trace_id, message_index, error, *, component=None, compone
     )
 
 
-def _build_validators(catalog_dict: dict[str, Any]) -> tuple[Draft202012Validator, Registry]:
+_FUNCTION_CALL_STUB: dict[str, Any] = {
+    "type": "object",
+    "required": ["@call"],
+    "properties": {
+        "@call": {"type": "string", "not": {"const": "@index"}},
+        "args": {"type": "object"},
+    },
+}
+
+_COMPONENT_STUB: dict[str, Any] = {
+    "type": "object",
+    "required": ["id", "component"],
+    "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "component": {"type": "string", "minLength": 1},
+    },
+}
+
+
+def _build_fast_validators(catalog_dict: dict[str, Any]) -> tuple[Draft202012Validator, Registry]:
+    """Build a non-backtracking Registry where anyComponent and anyFunction are O(1) stubs.
+
+    Actual component and @call schemas are dispatched directly by name in O(1) per node,
+    eliminating exponential oneOf backtracking on nested @call expressions.
+    """
     common = json.loads((SPEC_DIR / "common_types.json").read_text(encoding="utf-8"))
     wire = json.loads((SPEC_DIR / "agent_to_renderer.json").read_text(encoding="utf-8"))
+
+    fast_catalog = copy.deepcopy(catalog_dict)
+    defs = fast_catalog.setdefault("$defs", {})
+    defs["anyFunction"] = _FUNCTION_CALL_STUB
+    defs["anyComponent"] = _COMPONENT_STUB
+
+    fast_wire = copy.deepcopy(wire)
+    fast_wire["$defs"]["Component"] = _COMPONENT_STUB
+
     registry = Registry().with_resources(
         (uri, Resource.from_contents(document))
         for uri, document in {
             common["$id"]: common,
-            urljoin(wire["$id"], "catalog.json"): catalog_dict,
-            urljoin(common["$id"], "catalog.json"): catalog_dict,
-            urljoin(catalog_dict["$id"], "catalog.json"): catalog_dict,
-            catalog_dict["$id"]: catalog_dict,
-            urljoin(catalog_dict["$id"], "common_types.json"): common,
+            urljoin(wire["$id"], "catalog.json"): fast_catalog,
+            urljoin(common["$id"], "catalog.json"): fast_catalog,
+            urljoin(fast_catalog["$id"], "catalog.json"): fast_catalog,
+            fast_catalog["$id"]: fast_catalog,
+            urljoin(fast_catalog["$id"], "common_types.json"): common,
         }.items()
     )
-    return Draft202012Validator(wire, registry=registry, format_checker=FormatChecker()), registry
+    return Draft202012Validator(fast_wire, registry=registry, format_checker=FormatChecker()), registry
+
+
+def _iter_child_refs(node: dict[str, Any]) -> list[str]:
+    refs: list[str] = []
+    if isinstance(node.get("child"), str):
+        refs.append(node["child"])
+    children = node.get("children")
+    if isinstance(children, list):
+        refs.extend(c for c in children if isinstance(c, str))
+    elif isinstance(children, dict) and isinstance(children.get("componentId"), str):
+        refs.append(children["componentId"])
+    if node.get("component") == "Conditional":
+        for key in ("whenTrue", "whenFalse"):
+            if isinstance(node.get(key), str):
+                refs.append(node[key])
+    for key in {
+        "Flashcard": ("front", "back"),
+        "Kanban": ("cardTemplate",),
+        "SortableList": ("itemTemplate",),
+    }.get(str(node.get("component")), ()):
+        if isinstance(node.get(key), str):
+            refs.append(node[key])
+    if node.get("component") == "Tabs" and isinstance(node.get("tabs"), list):
+        for tab in node["tabs"]:
+            if isinstance(tab, dict) and isinstance(tab.get("child"), str):
+                refs.append(tab["child"])
+    return refs
+
+
+def _validate_component_graph(
+    components_map: dict[str, dict[str, Any]],
+    errors: list[str],
+    msg_idx: int,
+) -> None:
+    if not components_map:
+        return
+    if "root" not in components_map:
+        errors.append(f"Message {msg_idx}: createSurface is missing required root component 'root'.")
+        return
+
+    # Use the same ID restrictions as the renderer.
+    for cid, node in components_map.items():
+        if not cid.isascii() or not cid.isidentifier() or len(cid) > 64:
+            errors.append(
+                f"Message {msg_idx}: component id '{cid}' must be a valid ASCII identifier up to 64 characters "
+                "(letters, digits, and '_' only; no hyphens '-')."
+            )
+        for target in _iter_child_refs(node):
+            if target not in components_map:
+                errors.append(f"Message {msg_idx}: component '{cid}' references missing child '{target}'.")
+
+    if "root" not in components_map:
+        return
+
+    seen: set[str] = set()
+
+    def _visit(key: str, stack: set[str]) -> None:
+        if key in stack:
+            errors.append(f"Message {msg_idx}: cycle detected at component '{key}'.")
+            return
+        if len(stack) >= 32:
+            errors.append(f"Message {msg_idx}: component tree exceeds maximum depth (32).")
+            return
+        if key in seen or key not in components_map:
+            return
+        next_stack = stack | {key}
+        for child_id in _iter_child_refs(components_map[key]):
+            _visit(child_id, next_stack)
+        seen.add(key)
+
+    _visit("root", set())
+    if len(seen) != len(components_map):
+        orphans = sorted(set(components_map) - seen)
+        errors.append(f"Message {msg_idx}: unreachable orphan components from 'root': {', '.join(orphans[:5])}.")
 
 
 class A2UIValidator:
-    """Validates generated A2UI 1.0 messages against Vadim's JSON Schema, actions, XSS, and RAG citations."""
+    """Validates generated A2UI 1.0 messages via O(1) component/@call schema dispatch, graph, action, XSS, and citation checks."""
 
     def __init__(self, catalog: A2UICatalog) -> None:
         self.catalog = catalog
-        self._wire_validator, self._registry = _build_validators(catalog.raw)
+        self._wire_validator, self._registry = _build_fast_validators(catalog.raw)
         self._component_validators: dict[str, Draft202012Validator] = {}
+        self._function_validators: dict[str, Draft202012Validator] = {}
 
-    def _diagnose_components(self, msg: dict[str, Any], msg_idx: int, trace_id: str | None = None) -> list[str]:
-        """Pinpoint exact component-level schema errors when top-level oneOf fails."""
-        comps = None
-        if isinstance(msg.get("createSurface"), dict):
-            comps = msg["createSurface"].get("components")
-        elif isinstance(msg.get("updateComponents"), dict):
-            comps = msg["updateComponents"].get("components")
-        if not isinstance(comps, list):
-            return []
+    def _get_component_validator(self, ctype: str) -> Draft202012Validator:
+        if ctype not in self._component_validators:
+            catalog_uri = self.catalog.raw["$id"]
+            common_uri = urljoin(catalog_uri, "common_types.json")
+            wrapped = {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "allOf": [
+                    {"$ref": f"{common_uri}#/$defs/ComponentCommon"},
+                    {"$ref": f"{catalog_uri}#/components/{ctype}"},
+                ],
+                "unevaluatedProperties": False,
+            }
+            self._component_validators[ctype] = Draft202012Validator(
+                wrapped, registry=self._registry, format_checker=FormatChecker()
+            )
+        return self._component_validators[ctype]
 
-        found: list[str] = []
-        for component_index, c in enumerate(comps):
-            if not isinstance(c, dict):
-                found.append(f"Message {msg_idx}: component entry is not an object.")
+    def _get_function_validator(self, fn_name: str) -> Draft202012Validator:
+        if fn_name not in self._function_validators:
+            catalog_uri = self.catalog.raw["$id"]
+            wrapped = {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "allOf": [
+                    {"$ref": urljoin(catalog_uri, "common_types.json#/$defs/FunctionCommon")},
+                    {"$ref": f"{catalog_uri}#/functions/{fn_name}"},
+                ],
+                "unevaluatedProperties": False,
+            }
+            self._function_validators[fn_name] = Draft202012Validator(
+                wrapped, registry=self._registry, format_checker=FormatChecker()
+            )
+        return self._function_validators[fn_name]
+
+    def _check_calls(self, node, errors, idx, trace_id, component=None, index=None):
+        """Check each nested call once against its own function definition."""
+        if len(errors) >= 8:
+            return
+        if isinstance(node, list):
+            for value in node:
+                self._check_calls(value, errors, idx, trace_id, component, index)
+        elif isinstance(node, dict):
+            for value in node.values():
+                self._check_calls(value, errors, idx, trace_id, component, index)
+            if "@call" not in node or node["@call"] == "@index":
+                return
+            name = node["@call"]
+            if not isinstance(name, str) or not self.catalog.is_valid_function(name):
+                errors.append(f"Message {idx}: unknown function '{name}'.")
+                return
+            for error in self._get_function_validator(name).iter_errors(node):
+                _log_schema_error(trace_id, idx, error, component=component, component_index=index)
+                errors.append(f"Message {idx}, function '{name}' at {error.json_path}: {error.message}")
+                if len(errors) >= 8:
+                    break
+
+    def _validate_nodes(self, components, idx, errors, trace_id):
+        nodes = {}
+        for index, node in enumerate(components):
+            if len(errors) >= 8:
+                break
+            cid, kind = node["id"], node["component"]
+            if not isinstance(kind, str) or kind == "Surface" or not self.catalog.is_valid_component(kind):
+                errors.append(f"Message {idx}, component '{cid}': unknown component '{kind}'.")
                 continue
-            cid = c.get("id", "?")
-            ctype = c.get("component")
-            if not isinstance(ctype, str) or not self.catalog.is_valid_component(ctype):
-                found.append(f"Message {msg_idx}, component '{cid}': unknown component '{ctype}'.")
+            if not isinstance(cid, str) or cid in nodes:
+                errors.append(f"Message {idx}: duplicate or invalid component ID '{cid}'.")
                 continue
-            if ctype not in self._component_validators:
-                catalog_uri = self.catalog.raw["$id"]
-                wrapped = {
-                    "$schema": "https://json-schema.org/draft/2020-12/schema",
-                    "$ref": f"{catalog_uri}#/components/{ctype}",
-                }
-                self._component_validators[ctype] = Draft202012Validator(
-                    wrapped, registry=self._registry, format_checker=FormatChecker()
-                )
-            try:
-                for err in self._component_validators[ctype].iter_errors(c):
-                    _log_schema_error(
-                        trace_id, msg_idx, err, component=ctype, component_index=component_index,
-                    )
-                    path = ".".join(str(p) for p in err.path) or "root"
-                    found.append(f"Component '{cid}' ({ctype}) at '{path}': {err.message}")
-                    if len(found) >= 6:
-                        return found
-            except Exception as exc:
-                found.append(f"Component '{cid}' ({ctype}): schema check error ({type(exc).__name__})")
-                if len(found) >= 6:
-                    return found
-        return found
+            nodes[cid] = node
+            for error in self._get_component_validator(kind).iter_errors(node):
+                _log_schema_error(trace_id, idx, error, component=kind, component_index=index)
+                errors.append(f"Component '{cid}' ({kind}) at {error.json_path}: {error.message}")
+                if len(errors) >= 8:
+                    break
+            self._check_calls(node, errors, idx, trace_id, kind, index)
+        return nodes
 
     def validate(
         self,
@@ -121,6 +262,7 @@ class A2UIValidator:
 
         surfaces: set[str] = set(existing_surfaces or set())
         sanitized_messages: list[dict[str, Any]] = []
+        graphs = {}
 
         for idx, msg in enumerate(messages, start=1):
             if not isinstance(msg, dict):
@@ -130,14 +272,9 @@ class A2UIValidator:
             # 1. JSON Schema validation against spec/agent_to_renderer.json + catalog
             schema_errors = sorted(self._wire_validator.iter_errors(msg), key=lambda e: list(e.path))
             if schema_errors:
-                comp_errors = self._diagnose_components(msg, idx, trace_id)
-                if comp_errors:
-                    errors.extend(comp_errors)
-                else:
-                    first_err = schema_errors[0]
-                    _log_schema_error(trace_id, idx, first_err)
-                    loc = ".".join(str(p) for p in first_err.path) or "root"
-                    errors.append(f"Message {idx} schema error at '{loc}': {first_err.message[:200]}")
+                first_err = schema_errors[0]
+                _log_schema_error(trace_id, idx, first_err)
+                errors.append(f"Message {idx} schema error at {first_err.json_path}: {first_err.message[:200]}")
                 self._sanitize_and_check_actions(msg, idx, errors)
                 continue
 
@@ -154,6 +291,7 @@ class A2UIValidator:
                     errors.append(f"Message {idx}: surface '{sid}' already exists.")
                     continue
                 surfaces.add(sid)
+                graphs[sid] = (idx, {})
 
             for op in ("updateComponents", "updateDataModel", "deleteSurface"):
                 if op in msg:
@@ -162,10 +300,24 @@ class A2UIValidator:
                         errors.append(f"Message {idx}: unknown surfaceId '{sid}' for '{op}'.")
                     elif op == "deleteSurface":
                         surfaces.remove(sid)
+                        graphs.pop(sid, None)
+
+            data = msg.get("createSurface") or msg.get("updateComponents")
+            if data:
+                nodes = self._validate_nodes(data.get("components", []), idx, errors, trace_id)
+                if data["surfaceId"] in graphs:
+                    graphs[data["surfaceId"]][1].update(nodes)
+            elif "callRendererFunction" in msg:
+                self._check_calls(msg["callRendererFunction"]["callFunction"], errors, idx, trace_id)
 
             # 3. Server action whitelist & XSS string sanitization
             cleaned_msg = self._sanitize_and_check_actions(msg, idx, errors)
             sanitized_messages.append(cleaned_msg)
+
+        # References may span messages. For edits only the backend has the complete tree.
+        if not errors:
+            for index, nodes in graphs.values():
+                _validate_component_graph(nodes, errors, index)
 
         # 4. Grounded citations verification
         grounded_ids = {s.source_id for s in grounded_sources}

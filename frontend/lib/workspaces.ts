@@ -8,7 +8,7 @@ import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type W
 
 export type Tab = Workspace & {
   draft: string; busy?: boolean; preview?: Canvas | null; error?: string;
-  epoch: number; generationReady?: number; showGuide?: boolean; proposal?: Proposal; submitted?: boolean;
+  epoch: number; generationReady?: number; showGuide?: boolean; proposal?: Proposal;
 };
 
 type Store = { tabs: Record<string, Tab>; open: string[]; active: string };
@@ -237,7 +237,17 @@ export function useWorkspaces(demo: boolean) {
         } else if (event.stage === "confirmation_required" && event.action) {
           patch(id, { proposal: event.action });
         } else if (event.stage === "completed") {
-          patch(id, tab => ({ canvas: complete, showGuide: !tab.canvas && changed && !job.cancelled, revision: event.revision ?? tab.revision, sources, submitted: true, epoch: tab.epoch + Number(changed), generationReady: changed && complete && !job.cancelled ? (tab.generationReady ?? 0) + 1 : tab.generationReady }));
+          patch(id, tab => ({
+            canvas: complete,
+            showGuide: !tab.canvas && changed && !job.cancelled,
+            revision: event.revision ?? tab.revision,
+            sources,
+            submitted: true,
+            answer: event.answer ?? tab.answer,
+            clarification: event.answer ? event.clarification : tab.clarification,
+            epoch: tab.epoch + Number(changed),
+            generationReady: changed && complete && !job.cancelled ? (tab.generationReady ?? 0) + 1 : tab.generationReady,
+          }));
         } else if (event.stage === "cancelled") {
           patch(id, { draft: prompt });
         }
