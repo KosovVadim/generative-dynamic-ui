@@ -55,6 +55,32 @@ def validate_graph(nodes):
     require(not unreachable, f"Remove unused components or reference them from root: {', '.join(unreachable)}.")
 
 
+def check_bindings(nodes, state):
+    """The renderer rejects writes to missing fields and changes in value type."""
+    for node in nodes.values():
+        if node["component"] not in {"Switch", "CheckBox", "NumberInput", "Slider", "TextField"}:
+            continue
+        binding = node.get("value")
+        path = binding.get("@path") if isinstance(binding, dict) else None
+        # Relative paths are resolved by the renderer for each template item.
+        if not isinstance(path, str) or not path.startswith("/user/"):
+            continue
+        value = state
+        for token in path[1:].split("/"):
+            key = token.replace("~1", "/").replace("~0", "~")
+            if isinstance(value, list) and key.isascii() and key.isdecimal() and len(key) < 10 and int(key) < len(value):
+                value = value[int(key)]
+            else:
+                require(isinstance(value, dict) and key in value, f"Initialize {path} for {node['id']}.")
+                value = value[key]
+        if node["component"] in {"Switch", "CheckBox"}:
+            require(type(value) is bool, f"Bind {node['id']} to a boolean field, e.g. /user/items/0/done.")
+        elif node["component"] == "TextField":
+            require(isinstance(value, str), f"Bind {node['id']} to a string field.")
+        else:
+            require(type(value) in (float, int), f"Bind {node['id']} to a numeric field.")
+
+
 def update_state(state, path, value):
     if path in ("", "/"):
         require(isinstance(value, dict))
@@ -121,12 +147,14 @@ def apply_team(current, messages):
         else:
             unique = set()
             for node in data.get("components", []):
-                require(valid_key(node["id"]), "Component IDs must be 1–64 ASCII letters, digits, underscores or hyphens.")
+                require(valid_key(node["id"]) and node["id"].isidentifier(),
+                        "Component IDs must match ^[A-Za-z_][A-Za-z0-9_]{0,63}$. Update all references.")
                 require(node["id"] not in unique, f"Duplicate component ID: {node['id']!r}.")
                 unique.add(node["id"])
                 canvas["components"][node["id"]] = node
     if canvas:
         require(len(canvas["components"]) <= 512 and isinstance(canvas["state"], dict))
         validate_graph(canvas["components"])
+        check_bindings(canvas["components"], canvas["state"])
         check_state(canvas["state"], json_pointer=True)
     return bounded(canvas)

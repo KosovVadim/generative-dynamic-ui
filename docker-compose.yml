@@ -40,6 +40,8 @@ services:
       AGENT_URL: ${AGENT_URL:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       AI_STAR_API_KEY: ${AI_STAR_API_KEY:-}
+      PROXYAPI_API_KEY: ${PROXYAPI_API_KEY:-}
+      PROXYAPI_MODEL: ${PROXYAPI_MODEL:-deepseek/deepseek-v4.1-flash-1017}
       AI_STAR_MODEL: ${AI_STAR_MODEL:-deepseek-v4.1-flash-1017}
       TEAM_MCP_URL: ${TEAM_MCP_URL:-http://mcp:8001/mcp}
       SECURE_COOKIE: ${SECURE_COOKIE:-false}

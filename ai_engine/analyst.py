@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+
+from ai_engine.catalog import get_catalog
 from ai_engine.context_builder import build_analyst_user_message
 from ai_engine.llm_client import BaseLLMClient
 from ai_engine.prompts.analyst import ANALYST_SYSTEM_PROMPT
@@ -16,12 +19,19 @@ async def run_analyst(
 ) -> AnalysisResult:
     """Run the Analyst agent within the token budget and return validated AnalysisResult."""
     user_msg = build_analyst_user_message(request)
-    est_in = budget.estimate_text_tokens(ANALYST_SYSTEM_PROMPT) + budget.estimate_text_tokens(user_msg)
+    system = ANALYST_SYSTEM_PROMPT
+    schema_tokens = 0
+    if getattr(llm_client, "supports_schema", False) is True:
+        system = system.replace("Set suggested_components to [].",
+            "Select up to 12 useful component types in suggested_components, including all controls, "
+            "displays and charts needed. Choose from: " + ", ".join(sorted(get_catalog().components)))
+        schema_tokens = budget.estimate_text_tokens(json.dumps(AnalysisResult.model_json_schema()))
+    est_in = budget.estimate_text_tokens(system) + budget.estimate_text_tokens(user_msg) + schema_tokens
     max_out = min(600, budget.reserve_call(estimated_input=est_in, min_output_reserve=150))
 
     raw, usage = await llm_client.complete_json(
         role="analyst",
-        system_prompt=ANALYST_SYSTEM_PROMPT,
+        system_prompt=system,
         user_prompt=user_msg,
         max_tokens=max_out,
     )

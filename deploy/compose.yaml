@@ -50,6 +50,8 @@ services:
       MCP_SERVER_URL: http://mcp:8001/mcp
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       AI_STAR_API_KEY: ${AI_STAR_API_KEY:-}
+      PROXYAPI_API_KEY: ${PROXYAPI_API_KEY:-}
+      PROXYAPI_MODEL: ${PROXYAPI_MODEL:-deepseek/deepseek-v4.1-flash-1017}
     volumes:
       - sources:/app/sources
     ports:

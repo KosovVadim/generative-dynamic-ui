@@ -218,7 +218,8 @@ class Runs:
             status="started",
             schema=getattr(self.agent, "protocol_version", VERSION),
         )
-        budget = Budget()
+        cfg = getattr(self.agent, "settings", None)
+        budget = Budget(input_limit=cfg.max_input_tokens if getattr(cfg, "llm_provider", None) == "proxyapi" else INPUT_TOKENS)
         validation_layer = None
         try:
             context.update(
@@ -228,7 +229,7 @@ class Runs:
                     "seconds": self.settings.turn_seconds,
                     "calls": 3,
                     "searches": 1,
-                    "input_tokens": INPUT_TOKENS,
+                    "input_tokens": budget.input_limit,
                     "output_tokens": OUTPUT_TOKENS,
                 },
             )

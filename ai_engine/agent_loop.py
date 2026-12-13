@@ -256,5 +256,8 @@ async def run_agent_loop(
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "timeout", "message": "Generation timed out."})
     except Exception as exc:
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "internal_error", "message": type(exc).__name__})
+    finally:
+        if llm_client is None and getattr(client, "supports_schema", False) is True:
+            await client.client.aclose()
     yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
     yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})

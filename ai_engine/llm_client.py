@@ -451,7 +451,11 @@ class AIStarLLMClient:
 
 
 def create_llm_client(settings: AISettings) -> BaseLLMClient:
-    """Factory returning MockLLMClient or AIStarLLMClient based on settings."""
+    """Choose one provider without forwarding credentials to a fallback."""
+    if settings.llm_provider == "proxyapi":
+        from ai_engine.proxyapi import ProxyAPIClient
+
+        return ProxyAPIClient(settings)
     if settings.llm_provider == "aistar":
         return AIStarLLMClient(settings)
     return MockLLMClient()

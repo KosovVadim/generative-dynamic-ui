@@ -30,7 +30,11 @@ class MeteredClient:
 
     @property
     def supports_preview(self):
-        return isinstance(self.client, AIStarLLMClient)
+        return isinstance(self.client, AIStarLLMClient) or getattr(self.client, "supports_preview", False)
+
+    @property
+    def supports_schema(self):
+        return getattr(self.client, "supports_schema", False)
 
     async def complete_json(self, *, role, **kwargs):
         started = time.monotonic()
@@ -164,7 +168,7 @@ class TeamAgent:
             current_data_model=current.get("state"),
         )
         base = create_llm_client(cfg)
-        meter = MeteredClient(base, "mock" if cfg.llm_provider == "mock" else cfg.ai_star_model)
+        meter = MeteredClient(base, getattr(base, "model", "mock"))
         spec = None
         failure = None
         validation_layer = None
@@ -235,7 +239,9 @@ class TeamAgent:
                             "search_unavailable": "search_unavailable",
                         }.get(payload["code"], "model_error")
         finally:
-            if isinstance(base, AIStarLLMClient):
+            if getattr(base, "supports_schema", False):
+                await base.client.aclose()
+            elif isinstance(base, AIStarLLMClient):
                 await base.client.close()
         if failure or spec is None:
             yield Failure(

@@ -1,0 +1,77 @@
+"""ProxyAPI Responses transport. Credentials never leave the configured provider."""
+import json
+
+import httpx
+
+from ai_engine.llm_client import LLMOutputParseError, first_stream_message
+from ai_engine.schemas import AnalysisResult
+
+
+class ProxyAPIClient:
+    supports_preview = True
+    supports_schema = True
+
+    def __init__(self, settings):
+        if not settings.proxyapi_api_key:
+            raise ValueError("PROXYAPI_API_KEY is required for ProxyAPI")
+        self.model = settings.proxyapi_model
+        self.client = httpx.AsyncClient(
+            headers={"Authorization": "Bearer " + settings.proxyapi_api_key},
+            timeout=settings.llm_call_timeout_seconds, trust_env=False, follow_redirects=False,
+        )
+
+    async def complete_json(self, role, system_prompt, user_prompt, max_tokens=1500,
+                            on_message=None, response_schema=None):
+        if role == "analyst":
+            response_schema = AnalysisResult.model_json_schema()
+        if not response_schema:
+            raise ValueError("Missing response schema")
+        body = {
+            "model": self.model, "instructions": system_prompt, "input": user_prompt,
+            "temperature": 0.2, "reasoning": {"effort": "none"}, "max_output_tokens": max_tokens,
+            "text": {"format": {"type": "json_schema", "strict": True,
+                                "name": role, "schema": response_schema}},
+            "stream": on_message is not None,
+        }
+        chunks, data, preview = [], {}, False
+        async with self.client.stream("POST", "https://api.proxyapi.ru/v1/responses", json=body) as response:
+            response.raise_for_status()
+            if "text/event-stream" in response.headers.get("content-type", ""):
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:") or line[5:].strip() in {"", "[DONE]"}:
+                        continue
+                    event = json.loads(line[5:])
+                    kind = event.get("type")
+                    if kind == "response.output_text.delta":
+                        chunks.append(event["delta"])
+                        if on_message and not preview:
+                            item = first_stream_message("".join(chunks))
+                            if item:
+                                on_message(item)
+                                preview = True
+                    elif kind in {"response.completed", "response.incomplete", "response.failed"}:
+                        data = event["response"]
+                    elif kind == "error":
+                        raise RuntimeError("ProxyAPI stream failed")
+            else:
+                await response.aread()
+                data = response.json()
+        counts = data.get("usage") or {}
+        usage = {
+            "input_tokens": counts.get("input_tokens", 0),
+            "output_tokens": counts.get("output_tokens", 0),
+            "reasoning_tokens": (counts.get("output_tokens_details") or {}).get("reasoning_tokens", 0),
+        }
+        if data.get("status") != "completed":
+            raise LLMOutputParseError("Incomplete response. Return a shorter complete object.", usage)
+        raw = "".join(chunks) or "".join(
+            part["text"] for item in data.get("output", []) if item.get("type") == "message"
+            for part in item.get("content", []) if part.get("type") == "output_text"
+        )
+        try:
+            obj = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise LLMOutputParseError(f"Malformed JSON for {role}: {exc.msg}", usage) from exc
+        if not isinstance(obj, dict):
+            raise LLMOutputParseError("Expected a JSON object.", usage)
+        return obj, usage
