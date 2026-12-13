@@ -93,15 +93,6 @@ def check_candidate(current, messages):
     return []
 
 
-BUILTIN_BYOK_URLS = {
-    "https://api.openai.com/v1",
-    "https://api.deepseek.com",
-    "https://api.deepseek.com/v1",
-    "https://openrouter.ai/api/v1",
-    "https://ai.starimg.ru/v1",
-}
-
-
 class TeamAgent:
     supports_byok = True
     protocol_version = "1.0"
@@ -112,13 +103,6 @@ class TeamAgent:
         self.remote_mcp = remote_mcp
         self._server = None
         self._lock = asyncio.Lock()
-
-    def allows_byok_endpoint(self, base_url: str) -> bool:
-        extra = {
-            entry.strip().rstrip("/") for entry in self.settings.byok_allowed_base_urls.split(",")
-            if entry.strip().startswith("https://")
-        }
-        return base_url.rstrip("/") in BUILTIN_BYOK_URLS | extra
 
     @cached_property
     def originals(self):
@@ -186,6 +170,7 @@ class TeamAgent:
                 base_url=byok.base_url.rstrip("/"),
                 api_key=byok.api_key.get_secret_value(),
                 model=byok.model,
+                public_endpoint=True,
                 timeout=cfg.llm_call_timeout_seconds,
             )
         elif cfg.llm_provider == "aistar" and not cfg.ai_star_api_key:
@@ -263,6 +248,7 @@ class TeamAgent:
                             "validation_failed": "invalid_ui",
                             "search_unavailable": "search_unavailable",
                             "provider_auth": "provider_auth",
+                            "byok_endpoint_not_allowed": "byok_endpoint_not_allowed",
                             "provider_limit": "provider_limit",
                             "provider_model": "provider_model",
                             "provider_unavailable": "provider_unavailable",

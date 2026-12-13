@@ -26,7 +26,6 @@ class AISettings(BaseSettings):
     llm_provider: Literal["mock", "aistar"] = "mock"
     ai_star_base_url: str = "https://ai.starimg.ru/v1"
     ai_star_api_key: str = ""
-    byok_allowed_base_urls: str = ""
     ai_star_model: str = "deepseek-v4.1-flash-1017"
 
     rag_backend: Literal["local", "pgvector"] = "local"

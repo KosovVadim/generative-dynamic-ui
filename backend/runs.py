@@ -9,6 +9,8 @@ import httpx
 from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 from pydantic import ValidationError
 
+from ai_engine.byok_transport import parse_base_url
+
 from .canvas import VERSION, apply_messages
 from .contracts import Failure, Preview, Result, Search, Stage, Usage
 from .domain import Budget, Problem, needs_consent
@@ -84,8 +86,11 @@ class Runs:
         byok = turn.byok
         if byok and getattr(self.agent, "supports_byok", False) is not True:
             raise Problem("byok_unavailable")
-        if byok and not self.agent.allows_byok_endpoint(byok.base_url):
-            raise Problem("byok_endpoint_not_allowed")
+        if byok:
+            try:
+                parse_base_url(byok.base_url)
+            except (ValueError, httpx.InvalidURL):
+                raise Problem("byok_endpoint_not_allowed") from None
         self.prune()
         fingerprint = hashlib.sha256(turn.model_dump_json().encode()).digest()
         if byok:

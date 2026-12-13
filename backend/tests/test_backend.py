@@ -496,38 +496,52 @@ def test_a2ui_json_pointer_keys_survive_generation_and_edit(client, agent):
     }).status_code == 422
 
 
-def test_byok_uses_selected_provider_and_reports_rejected_key(config, monkeypatch):
+def test_byok_pins_public_endpoint_and_rejects_private_dns(config, monkeypatch):
     import httpx
-    import openai
 
     calls = []
 
-    def provider(request):
-        calls.append((request.url.host, request.headers["authorization"], json.loads(request.content)["model"]))
+    async def resolve(_loop, host, port, **kwargs):
+        public = (2, 1, 6, "", ("8.8.8.8", port))
+        private = (2, 1, 6, "", ("127.0.0.1", port))
+        return [public, private] if host == "mixed.example" else [public]
+
+    async def provider(_transport, request):
+        calls.append((request.url.host, request.headers["host"], request.extensions["sni_hostname"],
+                      request.headers["authorization"], json.loads(await request.aread())["model"]))
+        assert request.url.path == "/custom/v1/chat/completions"
+        if request.headers["host"] == "redirect.example":
+            return httpx.Response(302, headers={"location": "https://mixed.example/private"})
         return httpx.Response(401, json={"error": {"message": "Test key rejected"}})
 
-    def sdk(**kwargs):
-        return openai.AsyncOpenAI(
-            **kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(provider)),
-        )
-
-    monkeypatch.setattr("ai_engine.llm_client.AsyncOpenAI", sdk)
+    monkeypatch.setattr(asyncio.BaseEventLoop, "getaddrinfo", resolve)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", provider)
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     config.agent_mode = "team"
     with TestClient(create_app(config)) as c:
         login(c)
         chat_id = chat(c)
-        response = c.post("/api/turn", json={
-            "chat_id": chat_id, "revision": 0, "request_id": "test-key-request", "message": "Сделай план",
-            "byok": {"base_url": "https://api.deepseek.com/v1/", "model": "deepseek-chat", "api_key": "test-private-key"},
-        })
-        blocked = c.post("/api/turn", json={
-            "chat_id": chat_id, "revision": 0, "request_id": "blocked-endpoint", "message": "Сделай план",
-            "byok": {"base_url": "https://unknown.example/v1", "model": "test", "api_key": "test-private-key"},
-        })
-        assert blocked.json() == {"error": "byok_endpoint_not_allowed"}
+
+        def turn(name, base_url):
+            return c.post("/api/turn", json={
+                "chat_id": chat_id, "revision": 0, "request_id": name, "message": "Сделай план",
+                "byok": {"base_url": base_url, "model": "my-model", "api_key": "test-private-key"},
+            })
+
+        response = turn("public", "https://new-provider.example/custom/v1/")
         assert response.status_code == 202
         assert events(c, response.json())[-1] == ("error", {"code": "provider_auth"})
-        assert calls == [("api.deepseek.com", "Bearer test-private-key", "deepseek-chat")]
+        blocked = turn("mixed", "https://mixed.example/custom/v1")
+        assert blocked.status_code == 202
+        assert events(c, blocked.json())[-1] == ("error", {"code": "byok_endpoint_not_allowed"})
+        assert turn("invalid", "http://new-provider.example/custom/v1").json() == {
+            "error": "byok_endpoint_not_allowed",
+        }
+        redirected = turn("redirect", "https://redirect.example/custom/v1")
+        assert events(c, redirected.json())[-1] == ("error", {"code": "provider_unavailable"})
+        assert calls == [
+            ("8.8.8.8", "new-provider.example", "new-provider.example", "Bearer test-private-key", "my-model"),
+            ("8.8.8.8", "redirect.example", "redirect.example", "Bearer test-private-key", "my-model"),
+        ]
         assert "test-private-key" not in c.get(f"/api/chats/{chat_id}").text
         assert "test-private-key" not in c.get(response.json()["events"]).text

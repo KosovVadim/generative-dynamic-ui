@@ -6,7 +6,10 @@ import json
 import re
 from typing import Any, Protocol
 
+import httpx
 from openai import AsyncOpenAI
+
+from ai_engine.byok_transport import PublicModelTransport
 
 from ai_engine.catalog import get_catalog
 from ai_engine.config import AISettings
@@ -375,9 +378,14 @@ def first_stream_message(content: str):
 class OpenAICompatibleClient:
     """JSON generation using an OpenAI-compatible provider."""
 
-    def __init__(self, *, base_url: str, api_key: str, model: str, timeout: float) -> None:
+    def __init__(self, *, base_url: str, api_key: str, model: str, timeout: float, public_endpoint: bool = False) -> None:
         self.model = model
-        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
+        options = {}
+        if public_endpoint:
+            options["http_client"] = httpx.AsyncClient(
+                transport=PublicModelTransport(), trust_env=False, follow_redirects=False,
+            )
+        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0, **options)
 
     async def complete_json(
         self,

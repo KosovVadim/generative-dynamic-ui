@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from ai_engine.a2ui_validator import A2UIValidator
 from ai_engine.analyst import run_analyst
+from ai_engine.byok_transport import UnsafeModelEndpoint
 from ai_engine.catalog import A2UICatalog, get_catalog
 from ai_engine.config import AISettings, get_settings
 from ai_engine.llm_client import BaseLLMClient, create_llm_client
@@ -266,8 +267,9 @@ async def run_agent_loop(
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": code})
     except APITimeoutError:
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "timeout"})
-    except APIConnectionError:
-        yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "provider_unavailable"})
+    except APIConnectionError as exc:
+        code = "byok_endpoint_not_allowed" if isinstance(exc.__cause__, UnsafeModelEndpoint) else "provider_unavailable"
+        yield AgentEvent(trace_id=trace_id, type="error", payload={"code": code})
     except asyncio.TimeoutError:
         yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "timeout", "message": "Generation timed out."})
     except Exception as exc:
