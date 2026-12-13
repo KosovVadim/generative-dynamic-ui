@@ -182,7 +182,9 @@ async def run_agent_loop(
                     isinstance(message, dict) and "createSurface" in message for message in messages
                 )
                 existing = {current["surfaceId"]} if current.get("surfaceId") and not starts_with_create else set()
-                final_validation = validator.validate(raw_ui, grounded_sources=sources, existing_surfaces=existing)
+                final_validation = validator.validate(
+                    raw_ui, grounded_sources=sources, existing_surfaces=existing, trace_id=trace_id,
+                )
                 layer = "schema"
                 if final_validation.valid and final_validation.sanitized_spec is not None:
                     errors = check_canvas(final_validation.sanitized_spec["messages"]) if check_canvas else []

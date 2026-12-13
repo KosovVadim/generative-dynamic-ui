@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from typing import Any
 from urllib.parse import urljoin
@@ -17,6 +18,18 @@ from ai_engine.security import sanitize_text
 
 if str(SHARED_A2UI_DIR) not in sys.path:
     sys.path.insert(0, str(SHARED_A2UI_DIR))
+
+
+def _log_schema_error(trace_id, message_index, error, *, component=None, component_index=None):
+    if trace_id is None:
+        return
+    # Schema paths contain only keys from our schema. Instance values and keys
+    # can come from user data, so keep them out of the journal.
+    logging.getLogger("forma").info(
+        "A2UI schema violation trace_id=%s message=%s component_index=%s component=%s rule=%s schema_path=%s",
+        trace_id, message_index, component_index, component,
+        error.validator, "/".join(map(str, error.absolute_schema_path)),
+    )
 
 
 def _build_validators(catalog_dict: dict[str, Any]) -> tuple[Draft202012Validator, Registry]:
@@ -44,7 +57,7 @@ class A2UIValidator:
         self._wire_validator, self._registry = _build_validators(catalog.raw)
         self._component_validators: dict[str, Draft202012Validator] = {}
 
-    def _diagnose_components(self, msg: dict[str, Any], msg_idx: int) -> list[str]:
+    def _diagnose_components(self, msg: dict[str, Any], msg_idx: int, trace_id: str | None = None) -> list[str]:
         """Pinpoint exact component-level schema errors when top-level oneOf fails."""
         comps = None
         if isinstance(msg.get("createSurface"), dict):
@@ -55,7 +68,7 @@ class A2UIValidator:
             return []
 
         found: list[str] = []
-        for c in comps:
+        for component_index, c in enumerate(comps):
             if not isinstance(c, dict):
                 found.append(f"Message {msg_idx}: component entry is not an object.")
                 continue
@@ -75,6 +88,9 @@ class A2UIValidator:
                 )
             try:
                 for err in self._component_validators[ctype].iter_errors(c):
+                    _log_schema_error(
+                        trace_id, msg_idx, err, component=ctype, component_index=component_index,
+                    )
                     path = ".".join(str(p) for p in err.path) or "root"
                     found.append(f"Component '{cid}' ({ctype}) at '{path}': {err.message}")
                     if len(found) >= 6:
@@ -90,6 +106,8 @@ class A2UIValidator:
         payload: dict[str, Any],
         grounded_sources: list[SourceRef],
         existing_surfaces: set[str] | None = None,
+        *,
+        trace_id: str | None = None,
     ) -> ValidationResult:
         errors: list[str] = []
         warnings: list[str] = []
@@ -112,11 +130,12 @@ class A2UIValidator:
             # 1. JSON Schema validation against spec/agent_to_renderer.json + catalog
             schema_errors = sorted(self._wire_validator.iter_errors(msg), key=lambda e: list(e.path))
             if schema_errors:
-                comp_errors = self._diagnose_components(msg, idx)
+                comp_errors = self._diagnose_components(msg, idx, trace_id)
                 if comp_errors:
                     errors.extend(comp_errors)
                 else:
                     first_err = schema_errors[0]
+                    _log_schema_error(trace_id, idx, first_err)
                     loc = ".".join(str(p) for p in first_err.path) or "root"
                     errors.append(f"Message {idx} schema error at '{loc}': {first_err.message[:200]}")
                 self._sanitize_and_check_actions(msg, idx, errors)
