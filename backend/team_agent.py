@@ -167,6 +167,7 @@ class TeamAgent:
         meter = MeteredClient(base, "mock" if cfg.llm_provider == "mock" else cfg.ai_star_model)
         spec = None
         failure = None
+        validation_layer = None
         refs = {}
         flight_params = None
         stages = {
@@ -219,6 +220,7 @@ class TeamAgent:
                     elif event.type == "a2ui_preview":
                         yield Preview(type="preview", a2ui=payload["messages"], provisional=True)
                     elif event.type == "status" and payload["stage"] == "validation_retry":
+                        validation_layer = payload["layer"]
                         logging.getLogger("forma").info(
                             "A2UI validation rejected candidate trace_id=%s attempt=%s layer=%s issues=%d",
                             context.get("trace_id", event.trace_id), payload["attempt"], payload["layer"], len(payload["errors"]),
@@ -236,7 +238,10 @@ class TeamAgent:
             if isinstance(base, AIStarLLMClient):
                 await base.client.close()
         if failure or spec is None:
-            yield Failure(type="error", code=failure or "model_error")
+            yield Failure(
+                type="error", code=failure or "model_error",
+                validation_layer=validation_layer if failure == "invalid_ui" else None,
+            )
             return
         answer = spec["summary"] or "Интерфейс готов."
         if cfg.llm_provider == "mock":

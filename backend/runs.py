@@ -136,7 +136,7 @@ class Runs:
             if count > 32 or result is not None:
                 raise Problem("invalid_agent_response")
             if isinstance(event, Failure):
-                raise Problem(event.code)
+                raise Problem(event.code, detail=event.validation_layer)
             if isinstance(event, Stage):
                 run.emit(event.name)
             elif isinstance(event, Usage):
@@ -219,6 +219,7 @@ class Runs:
             schema=getattr(self.agent, "protocol_version", VERSION),
         )
         budget = Budget()
+        validation_layer = None
         try:
             context.update(
                 profile_id=hashlib.sha256(("agent:" + run.owner).encode()).hexdigest(),
@@ -247,6 +248,8 @@ class Runs:
             return
         except Problem as exc:
             code = exc.code
+            if code == "invalid_ui":
+                validation_layer = exc.detail if exc.detail in {"model_json", "schema", "canvas"} else "canvas"
         except (TimeoutError, httpx.TimeoutException):
             code = "timeout"
         except httpx.HTTPError:
@@ -256,5 +259,6 @@ class Runs:
         except Exception as exc:  # noqa: BLE001 - close the SSE stream without leaking upstream data
             log(trace_id=run.id, error_class=type(exc).__name__)
             code = "internal_error"
-        run.emit("error", code=code)
-        log(status="error", code=code, **self.metrics(run, budget, start))
+        diagnostics = {"validation_layer": validation_layer, "trace_id": run.id} if validation_layer else {}
+        run.emit("error", code=code, **diagnostics)
+        log(status="error", code=code, validation_layer=validation_layer, **self.metrics(run, budget, start))

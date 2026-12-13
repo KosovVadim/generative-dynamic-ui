@@ -255,13 +255,19 @@ def test_followup_state_replay_and_confirmation(client, agent):
         ),
         ({"type": "usage", "stage": "analyst", "input_tokens": 20001, "ms": 2}, "budget_exceeded"),
         ({"type": "error", "code": "search_unavailable"}, "search_unavailable"),
+        ({"type": "error", "code": "invalid_ui", "validation_layer": "schema"}, "invalid_ui"),
         ({"type": "result", "answer": "x", "approve": True}, "invalid_agent_response"),
     ],
 )
 def test_untrusted_or_failed_agent(client, agent, reply, code):
     agent.events = [reply]
     key = chat(client)
-    assert events(client, start(client, key))[-1] == ("error", {"code": code})
+    run = start(client, key)
+    stage, payload = events(client, run)[-1]
+    expected = {"code": code}
+    if code == "invalid_ui":
+        expected.update(validation_layer=reply.get("validation_layer", "canvas"), trace_id=run["run_id"])
+    assert (stage, payload) == ("error", expected)
     assert client.get("/api/chats/" + key).json()["revision"] == 0
 
 

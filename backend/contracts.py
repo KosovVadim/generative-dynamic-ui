@@ -120,6 +120,7 @@ class Result(Strict):
 class Failure(Strict):
     type: Literal["error"]
     code: Literal["model_error", "search_unavailable", "timeout", "budget_exceeded", "invalid_ui"]
+    validation_layer: Literal["model_json", "schema", "canvas"] | None = None
 
 
 event_adapter = TypeAdapter(
