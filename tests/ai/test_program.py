@@ -27,3 +27,12 @@ def test_guest_state_is_bounded_object(bad):
     messages[0]["createSurface"]["dataModel"]["user"]["app"] = bad
     with pytest.raises(Problem):
         apply_team(None, messages)
+
+
+@pytest.mark.asyncio
+async def test_incomplete_guest_is_rejected_without_running_source():
+    from ai_engine.program import check_syntax
+
+    await check_syntax("throw new Error('must not run');")
+    with pytest.raises(ValueError):
+        await check_syntax("let h='<section><p class=")

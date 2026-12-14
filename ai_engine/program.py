@@ -1,4 +1,8 @@
 """Small guest programs run only inside the browser's isolated QuickJS VM."""
+import asyncio
+import shutil
+import subprocess
+
 from pydantic import Field
 
 from ai_engine.collection_plan import Record
@@ -14,8 +18,21 @@ class Program(Record):
         return dict(messages=[dict(version="1.0", createSurface=surface)], summary="", citations=[])
 
 
+async def check_syntax(source: str) -> None:
+    # Parse stdin only. Never run guest code in Node or expose the server environment.
+    wrapped = '"use strict"; const run = function(s, action, f, esc) {\n' + source + '\n};'
+    try:
+        await asyncio.to_thread(
+            subprocess.run, [shutil.which("node") or "node", "--check", "--input-type=commonjs", "-"],
+            input=wrapped.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=True, timeout=2, env={},
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("Program syntax check failed") from exc
+
+
 INSTRUCTIONS = """Make a working personal mini-app. Output JSON {source: string} only.
-source is the BODY of a synchronous JavaScript function (s, action, f, esc). No outer function, markdown, DOM, network, imports, timers, handlers or CSS. Return an HTML string every call.
+source is the BODY of a synchronous JavaScript function (s, action, f, esc). No outer function, markdown, DOM, network, imports, timers, handlers or CSS. Return an HTML string every call. Use JS template literals with SINGLE quotes for HTML attributes to avoid broken JSON escaping. Finish with an explicit return.
 s is your persistent mutable JSON object. Initialize defaults on empty {} on every render. Keep all data in s. action is '' on open, then the clicked button's data-action string. f is a map of all current input names to string values (checkbox '1' or ''). Read f only for clicks. Handle actions before rendering. Use esc(value) on dynamic text and attributes.
 Example body: s.items ??= []; if(action==='add' && f.title.trim()) s.items.push(f.title.trim()); return '<section><input name="title" placeholder="Название"><button data-action="add">Добавить</button>'+s.items.map(x=>'<p>'+esc(x)+'</p>').join('')+'</section>';
 Only these tags render: section (white rounded panel), div, article (card), header, h2,h3,p,small,strong,b,span,label,button,input,textarea,select,option,ul,ol,li,br,progress,table,thead,tbody,tr,th,td.
