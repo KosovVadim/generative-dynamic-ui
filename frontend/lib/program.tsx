@@ -17,6 +17,12 @@ function render(html: string) {
     if (tag === "button") {
       props.type = "button";
       props["data-action"] = a["data-action"];
+      const extra: Record<string,string> = Object.create(null);
+      for (const [name, value] of Object.entries(a)) {
+        if (/^data-[a-z0-9_]+$/.test(name) && name !== "data-action") extra[name.slice(5)] = value;
+      }
+      if (a.name && a.value !== undefined) extra[a.name] = a.value;
+      props["data-fields"] = JSON.stringify(extra);
     }
     if (["input","select","textarea"].includes(tag)) {
       if (/^[a-zA-Z0-9_-]{1,64}$/.test(a.name ?? "")) props["data-field"] = a.name;
@@ -44,10 +50,12 @@ export function Program({source, state, save}: {source: string; state: string; s
   const [view, setView] = useState<ReactNode>(null);
   const [failed, setFailed] = useState(false);
   const run = useRef<((action: string, fields: Record<string,string>) => void) | null>(null);
+  const changed = useRef<Record<string,string>>(Object.create(null));
   const current = useRef({state, save});
   current.current = {state, save};
   useEffect(() => {
     const w = new Worker("/forma-program-v1.js");
+    let snapshot = current.current.state;
     let busy = false, timer = 0, revision = 0;
     const fail = () => { w.terminate(); clearTimeout(timer); setFailed(true); };
     w.onerror = fail;
@@ -55,7 +63,7 @@ export function Program({source, state, save}: {source: string; state: string; s
       if (busy) return;
       busy = true;
       timer = window.setTimeout(fail, 6000);
-      w.postMessage({source, state: current.current.state, action, fields});
+      w.postMessage({source, state: snapshot, action, fields});
     };
     w.onmessage = ({data}) => {
       clearTimeout(timer);
@@ -63,6 +71,8 @@ export function Program({source, state, save}: {source: string; state: string; s
       if (!data) return fail();
       try {
         const content = render(data.html);
+        snapshot = data.state;
+        changed.current = Object.create(null);
         setView(<div key={++revision}>{content}</div>);
         if (revision > 1 && data.state !== current.current.state) current.current.save(data.state);
       } catch { fail(); }
@@ -72,15 +82,19 @@ export function Program({source, state, save}: {source: string; state: string; s
     return () => { clearTimeout(timer); w.terminate(); run.current = null; };
   }, [source]);
   if (failed) return <p role="alert">Блок остановлен. Попросите изменить его логику.</p>;
-  return <div className="forma-program" onClick={event => {
+  return <div className="forma-program" onChange={event => {
+    const el = event.target as HTMLInputElement;
+    if (el.dataset.field) changed.current[el.dataset.field] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+  }} onClick={event => {
     const button = (event.target as Element).closest("button");
     const action = button?.dataset.action;
-    if (!action) return;
+    if (!button || !action) return;
     const fields = Object.create(null);
     for (const el of event.currentTarget.querySelectorAll<HTMLInputElement>("[data-field]")) {
       if (el.type === "radio" && !el.checked) continue;
       fields[el.dataset.field!] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
     }
+    Object.assign(fields, changed.current, JSON.parse(button.dataset.fields ?? "{}"));
     run.current?.(action, fields);
   }}>{view}</div>;
 }

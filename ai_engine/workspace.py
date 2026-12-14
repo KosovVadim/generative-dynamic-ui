@@ -14,11 +14,11 @@ ROUTING = """
 Keep domain for the topic. Independently choose the REQUIRED interaction field by supported mechanics.
 For an editable estimate (смета, количество × цена, остаток) use interaction calculation even for domain budget.
 For domain overnight_itinerary choose direct.
-- program: custom JavaScript inside an isolated CodeBlock. Prefer for reusable apps needing workflow logic, state transitions, answer checks, conditional writes, validation, history or automatic comparisons. Prefer over matrix for these. Keep ordinary calculations and travel in their existing modes. A limit is not an unsupported formula.
+- program: custom JavaScript inside an isolated CodeBlock. Use for interactive workflows: boards with movable cards, state transitions, answer checks, conditional writes, validation, history or automatic comparisons. These take precedence over matrix. Keep ordinary calculations and travel in their existing modes. A limit is not an unsupported formula.
 - spatial: when the alternatives are actual places, destinations, venues or other objects with relevant locations. Always prefer spatial for "where to go", even without a map request. Full overnight itineraries still use overnight_itinerary.
 - curate: explore non-spatial alternatives or subjects with reasons, compare and select related options into an ordered shortlist or plan.
 - calculation: line items with editable quantities and unit prices, subtotal and total against an optional limit. For estimates, invoices, supplies or other quantity × value rollups. No arbitrary formulas.
-- matrix: editable repeatable records with side-by-side results, checklist columns, or allocating resources to time intervals with live overlap checks. Supports add/delete and local edits. Do not use when formulas, external execution or other specialized controls are essential.
+- matrix: simple spreadsheet-like records or checklists. Avoid for staged workflows or custom actions. Supports add/delete and local edits. Do not use when formulas, external execution or other specialized controls are essential.
 When asked to prepare examples or exercises, choose representative content yourself unless user input is indispensable. Otherwise keep the best existing domain. Do not override explicit MCP. Keep intent specific, including the useful result before interaction.
 """
 
