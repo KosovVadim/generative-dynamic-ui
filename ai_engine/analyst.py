@@ -25,6 +25,12 @@ async def run_analyst(
         system = system.replace("Set suggested_components to [].",
             "Select up to 12 useful component types in suggested_components, including all controls, "
             "displays and charts needed. Choose from: " + ", ".join(sorted(get_catalog().components)))
+        system += (
+            "\nFor a full personal itinerary with overnight stays, day plans, places and estimated "
+            "expenses use domain overnight_itinerary. Use no rag_queries for rough estimates. Optional budget or party size can be estimated "
+            "with explicit assumptions. Preserve this domain after clarification. Use other domains for "
+            "simple maps, standalone calculators, booking, live searches or different workflows."
+        )
         schema_tokens = budget.estimate_text_tokens(json.dumps(AnalysisResult.model_json_schema()))
     est_in = budget.estimate_text_tokens(system) + budget.estimate_text_tokens(user_msg) + schema_tokens
     max_out = min(600, budget.reserve_call(estimated_input=est_in, min_output_reserve=150))

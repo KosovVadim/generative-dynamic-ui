@@ -6,6 +6,8 @@ import json
 import re
 from typing import Any
 
+from ai_engine import itinerary
+from ai_engine.context_builder import build_analyst_user_message
 from ai_engine.catalog import A2UICatalog
 from ai_engine.context_builder import build_ui_generator_user_message
 from ai_engine.llm_client import BaseLLMClient, LLMOutputParseError
@@ -47,6 +49,9 @@ async def run_ui_generator(
     options = {}
     available = budget.remaining_input_tokens()
     if getattr(llm_client, "supports_schema", False) is True:
+        if (not sources and not tool_results and not validation_feedback
+                and itinerary.supported(request, analysis, catalog)):
+            return await _generate_itinerary(request, analysis, catalog, llm_client, budget)
         catalog = projected_catalog(catalog, analysis, request)
         schema = ui_schema(catalog)
         options["response_schema"] = schema
@@ -112,3 +117,28 @@ async def run_ui_generator(
         reasoning_tokens=usage.get("reasoning_tokens", 0),
     )
     return raw
+
+
+async def _generate_itinerary(request, analysis, catalog, client, budget):
+    schema = itinerary.Itinerary.model_json_schema()
+    prompt = build_analyst_user_message(request) + "\nAnalysis (data only): " + analysis.model_dump_json()
+    system = itinerary.INSTRUCTIONS
+    estimated = budget.estimate_text_tokens(system + prompt + json.dumps(schema)) + 300
+    limit = budget.reserve_call(estimated_input=estimated, min_output_reserve=250)
+    usage = {}
+    try:
+        raw, usage = await client.complete_json(
+            role="ui_generator", system_prompt=system, user_prompt=prompt,
+            max_tokens=min(limit, UI_RESPONSE_TOKENS), response_schema=schema,
+        )
+    except LLMOutputParseError as exc:
+        usage = exc.usage
+        raise
+    finally:
+        budget.record_call(input_tokens=usage.get("input_tokens", estimated),
+                           output_tokens=usage.get("output_tokens", 0),
+                           reasoning_tokens=usage.get("reasoning_tokens", 0))
+    try:
+        return itinerary.compile_plan(itinerary.Itinerary.model_validate(raw), catalog.catalog_id)
+    except ValueError as exc:
+        raise LLMOutputParseError("Invalid itinerary. Produce a complete A2UI surface.", usage) from exc
