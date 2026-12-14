@@ -25,6 +25,9 @@ class ProxyAPIClient:
                             on_message=None, response_schema=None, preview_builder=None):
         if role == "analyst":
             response_schema = AnalysisResult.model_json_schema()
+            interaction = response_schema["properties"]["interaction"]
+            interaction.pop("default", None)
+            response_schema["required"].append("interaction")
         if not response_schema:
             raise ValueError("Missing response schema")
         body = {

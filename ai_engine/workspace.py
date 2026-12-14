@@ -10,7 +10,9 @@ from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT, A2UI_CONT
 from ai_engine.records import Column, RecordSchema
 
 ROUTING = """
-For a new workspace choose domain by required interaction, regardless of topic:
+Keep domain for the topic. Independently choose the REQUIRED interaction field by supported mechanics.
+For an editable estimate (смета, количество × цена, остаток) use interaction calculation even for domain budget.
+For domain overnight_itinerary or complex unsupported tasks choose direct. A limit is not an unsupported formula.
 - spatial: when the alternatives are actual places, destinations, venues or other objects with relevant locations. Always prefer spatial for "where to go", even without a map request. Full overnight itineraries still use overnight_itinerary.
 - curate: explore non-spatial alternatives or subjects with reasons, compare and select related options into an ordered shortlist or plan.
 - calculation: line items with editable quantities and unit prices, subtotal and total against an optional limit. For estimates, invoices, supplies or other quantity × value rollups. No arbitrary formulas.
@@ -206,7 +208,7 @@ REQUIRED["spatial"] = REQUIRED["curate"]
 
 
 def select(request, analysis, catalog):
-    name = analysis.domain
+    name = analysis.interaction
     if (enabled() and not request.current_ui_spec and not analysis.needs_flights_tool
             and name in TYPES and REQUIRED[name] <= catalog.components.keys()
             and ({"collectionLabel"} if name in ("spatial", "curate") else {"appendItem", "removeItem"}) <= catalog.functions.keys()):

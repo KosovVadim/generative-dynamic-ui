@@ -31,7 +31,7 @@ async def test_compact_loop(domain):
         async def complete_json(self, role, **kwargs):
             if role == "analyst":
                 assert "curate" in kwargs["system_prompt"]
-                return dict(domain=domain, intent="test"), {}
+                return dict(domain="budget" if domain == "calculation" else "custom", interaction=domain, intent="test"), {}
             assert kwargs["response_schema"]["title"] == workspace.TYPES[domain].__name__
             return EXAMPLES[domain], {}
 
