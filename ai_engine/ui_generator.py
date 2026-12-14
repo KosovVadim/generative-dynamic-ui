@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from ai_engine.security import wrap_untrusted
-from ai_engine import itinerary
+from ai_engine import itinerary, workspace
 from ai_engine.records import RecordSchema, mcp_candidate
 from pydantic import ValidationError
 from ai_engine.context_builder import build_analyst_user_message
@@ -66,6 +66,10 @@ async def run_ui_generator(
         if (not sources and not tool_results
                 and itinerary.supported(request, analysis, catalog)):
             return await _generate_itinerary(request, analysis, catalog, llm_client, budget, validation_feedback, on_message)
+        if not sources and not tool_results and not validation_feedback and not mcp_candidate(request):
+            model = workspace.select(request, analysis, catalog)
+            if model:
+                return await _generate_workspace(request, analysis, catalog, llm_client, budget, model, on_message)
         catalog = projected_catalog(catalog, analysis, request)
         schema = ui_schema(catalog, creating=not request.current_ui_spec)
         options["response_schema"] = schema
@@ -203,3 +207,28 @@ async def _generate_itinerary(request, analysis, catalog, client, budget, feedba
         raise LLMOutputParseError("Trip fields: " + ", ".join(issues), usage) from exc
     except ValueError as exc:
         raise LLMOutputParseError("Trip fields: reduce visits to at most 200.", usage) from exc
+
+async def _generate_workspace(request, analysis, catalog, client, budget, model, on_message):
+    schema = model.model_json_schema()
+    system = workspace.instructions(model)
+    prompt = build_analyst_user_message(request) + wrap_untrusted("analysis", analysis.model_dump_json())
+    estimated = budget.estimate_text_tokens(system + prompt + json.dumps(schema)) + 300
+    limit = budget.reserve_call(estimated_input=estimated, min_output_reserve=250)
+    usage = {}
+    try:
+        raw, usage = await client.complete_json(
+            role="ui_generator", system_prompt=system, user_prompt=prompt,
+            max_tokens=min(limit, UI_RESPONSE_TOKENS), response_schema=schema,
+            **({"on_message": on_message, "preview_builder": lambda data: workspace.preview(
+                model, data, catalog.catalog_id)} if on_message else {}),
+        )
+        return model.model_validate(raw).compile(catalog.catalog_id)
+    except LLMOutputParseError as exc:
+        usage = exc.usage
+        raise
+    except ValueError as exc:
+        raise LLMOutputParseError("Compact plan rejected. Use standard A2UI.", usage) from exc
+    finally:
+        budget.record_call(input_tokens=usage.get("input_tokens", estimated),
+                           output_tokens=usage.get("output_tokens", 0),
+                           reasoning_tokens=usage.get("reasoning_tokens", 0))

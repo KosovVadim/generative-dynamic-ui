@@ -1,0 +1,202 @@
+"""Model-facing descriptions of interactions. Only the host writes IDs and data paths."""
+import math
+import os
+from typing import Literal
+
+from pydantic import Field
+
+from ai_engine.collection_plan import Choice, CollectionPlan, Group, Record, Slot, Text
+from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT, A2UI_CONTRACT
+from ai_engine.records import Column, RecordSchema
+
+ROUTING = """
+For a new workspace choose domain by required interaction, regardless of topic:
+- curate: explore or recommend alternatives, places or subjects with reasons, compare and select related options into an ordered shortlist or plan. Prefer for open-ended "where to go" and visual guides. Full overnight itineraries still use overnight_itinerary.
+- matrix: editable repeatable records with side-by-side results, checklist columns, or allocating resources to time intervals with live overlap checks. Supports add/delete and local edits. Do not use when formulas, external execution or other specialized controls are essential.
+Otherwise keep the best existing domain. Do not override explicit MCP. Keep intent specific, including the useful result before interaction.
+"""
+
+
+def enabled():
+    return os.getenv("FORMA_COMPACT_PLANS", "1") == "1"
+
+
+class Place(Record):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    article: str = Field(min_length=1, max_length=80, pattern=r"^[^|/]+$")
+
+
+class Option(Record):
+    title: Text
+    description: Text
+    category: Text
+    selected: bool
+    price: float | None = Field(ge=0, le=999999)
+    article: str | None = Field(max_length=80, pattern=r"^[^|/]+$")
+
+
+class Section(Record):
+    label: Text
+    reason: Text
+    location: Place | None
+    options: list[Option] = Field(min_length=1, max_length=10)
+
+
+def asset(place, article):
+    return f"wiki|{place.lat:.3f}|{place.lon:.3f}|{article.strip()}"
+
+
+class Curation(Record):
+    title: Text
+    unit: Text
+    currency: str = Field(min_length=1, max_length=6)
+    views: list[Literal["covers", "map", "gallery", "editor", "total"]] = Field(min_length=1, max_length=5)
+    sections: list[Section] = Field(min_length=1, max_length=8)
+    guide: str = Field(max_length=72)
+
+    def compile(self, catalog_id):
+        groups, markers = [], []
+        for i, section in enumerate(self.sections):
+            place = section.location
+            if place:
+                markers.append(dict(id=f"g{i}", label=section.label, position=dict(lat=place.lat, lon=place.lon)))
+            choices = [Choice(**o.model_dump(exclude={"article"}),
+                              mediaId=asset(place, o.article) if place and o.article else None)
+                       for o in section.options]
+            groups.append(Group(label=section.label, slots=[Slot(title=section.label, choices=choices)]))
+        views = list(dict.fromkeys(["covers", *self.views, "gallery", "editor"]))
+        if not markers and "map" in views:
+            views.remove("map")
+        if markers and "map" not in views:
+            views.insert(1, "map")
+        plan = CollectionPlan(groups=groups, title=self.title, unit=self.unit, currency=self.currency,
+                              views=[v for v in views if v not in ("covers", "map")])
+        result = plan.compile(catalog_id)
+        surface = result["messages"][0]["createSurface"]
+        nodes = surface["components"]
+        fixed = surface["dataModel"]["fixed"]
+        nodes[0]["children"] = views
+        selection = {"@path": "/user/selection"}
+
+        def add(key, kind, **props):
+            nodes.append(dict(id=key, component=kind, **props))
+            return key
+
+        pairs = []
+        add("covers", "Layout", mode="stack", children=pairs)
+        for i, section in enumerate(self.sections):
+            if i % 2 == 0:
+                row = []
+                mode = "split" if i + 1 < len(groups) else "stack"
+                pairs.append(add(f"row{i}", "Layout", mode=mode, children=row))
+            children = []
+            row.append(add(f"entry{i}", "Layout", mode="stack", gap="small", children=children))
+            if place := section.location:
+                children.append(add(f"tile{i}", "MediaTile", title=section.label,
+                                    asset=asset(place, place.article), value=f"g{i}",
+                                    selectedId=selection, jumpTo="details"))
+            else:
+                children.append(add(f"name{i}", "Typography", variant="heading", text=section.label))
+            children.append(add(f"reason{i}", "Typography", variant="body", text=section.reason))
+        views[views.index("gallery")] = add("details", "Layout", mode="stack", children=["gallery"])
+        if markers:
+            fixed["markers"] = markers
+            add("map", "Map", markers={"@path": "/fixed/markers"}, selectedId=selection)
+        if self.guide:
+            fixed["guide"] = dict(target="gallery", text=self.guide)
+        return result
+
+
+class FieldSpec(Record):
+    label: str = Field(min_length=1, max_length=60)
+    kind: Literal["text", "number", "boolean", "resource", "start", "end"]
+
+
+class Matrix(Record):
+    columns: list[FieldSpec] = Field(min_length=1, max_length=10)
+    rows: list[list[str]] = Field(max_length=50)
+    guide: str = Field(max_length=72)
+
+    def compile(self, catalog_id):
+        fields = [Column(key=f"c{i}", label=c.label, format="number" if c.kind == "number" else "text")
+                  for i, c in enumerate(self.columns)]
+        kinds = [c.kind for c in self.columns]
+        roles = ("resource", "start", "end")
+        if any(r in kinds for r in roles) and any(kinds.count(r) != 1 for r in roles):
+            raise ValueError("Expected one resource, start and end")
+        rows = []
+        for values in self.rows:
+            row = {}
+            for c, field, value in zip(self.columns, fields, values, strict=True):
+                if c.kind == "boolean" and value.lower() not in ("true", "false"):
+                    raise ValueError("Boolean cell")
+                if c.kind == "number" and not math.isfinite(float(value)):
+                    raise ValueError("Non-finite cell")
+                row[field.key] = float(value) if c.kind == "number" else value
+            rows.append(row)
+        result = RecordSchema(fields=fields, rows=rows).compile(catalog_id)
+        surface = result["messages"][0]["createSurface"]
+        surface["surfaceId"] = "matrix"
+        grid = surface["components"][0]
+        grid["id"] = "grid"
+        surface["components"].insert(0, dict(id="root", component="Layout", mode="stack", children=["grid"]))
+        fixed = surface["dataModel"]["fixed"] = dict(columns=grid.pop("columns"))
+        grid["columns"] = {"@path": "/fixed/columns"}
+        for spec, col in zip(self.columns, fixed["columns"], strict=True):
+            key = col["key"]
+            if spec.kind in roles:
+                col["intervalRole"] = spec.kind
+            if spec.kind == "boolean":
+                col["format"] = "boolean"
+                grid["addAction"]["functionCall"]["args"]["item"][key] = False
+                for row in surface["dataModel"]["user"]["records"]:
+                    row[key] = row[key].lower() == "true"
+        if self.guide:
+            fixed["guide"] = dict(target="grid", text=self.guide)
+        return result
+
+
+TYPES = {"curate": Curation, "matrix": Matrix}
+REQUIRED = {"curate": {"Layout", "Typography", "MediaTile", "Map", "SlotEditor", "ItemGallery"},
+            "matrix": {"Layout", "EditableDataGrid"}}
+
+
+def select(request, analysis, catalog):
+    name = analysis.domain
+    if (enabled() and not request.current_ui_spec and not analysis.needs_flights_tool
+            and name in TYPES and REQUIRED[name] <= catalog.components.keys()
+            and ({"collectionLabel"} if name == "curate" else {"appendItem", "removeItem"}) <= catalog.functions.keys()):
+        return TYPES[name]
+
+
+def instructions(model):
+    product = UI_GENERATOR_SYSTEM_PROMPT.removeprefix(A2UI_CONTRACT).split("- Return only JSON:")[0]
+    return product + """
+Return ONLY the supplied compact plan JSON. The host builds all UI, links and actions. Localize even short labels.
+Guide is a short hint about one supported action or empty. No code or URLs.
+""" + ("""
+Each section is a distinct alternative with a concrete reason and trade-off specific to the request.
+For geographic subjects include real coordinates and exact English Wikipedia article titles for photos,
+including landmarks in options. Otherwise location and articles null. Include 2-4 useful options per section.
+Select a thoughtful starting subset. The user can add/remove options within each section and reorder.
+Choose views in useful order. Covers and gallery and editor always appear, map for locations.
+Use total only for meaningful prices. Unknown prices null. Unit labels the ordered sections. Title labels gallery.
+""" if model is Curation else """
+All rows are ordered arrays of strings, one cell per column. For repeat runs use adjacent boolean columns per version
+and notes or results as needed. Boolean strings true/false only. Numeric strings must be finite decimals.
+For scheduling use exactly one resource, start and end column each, HH:MM same day, plus descriptive columns.
+Overlapping times for the same resource highlight automatically. Otherwise omit all three roles.
+Cells editable, add and remove available. Never claim execution or automated scoring. Label example data.
+""")
+
+
+def preview(model, data, catalog_id):
+    field = "sections" if model is Curation else "rows"
+    parts = list(data.get(field, []))
+    while parts:
+        try:
+            return model.model_validate({**data, field: parts, "guide": ""}).compile(catalog_id)["messages"][0]
+        except ValueError:
+            parts.pop()
+    return None

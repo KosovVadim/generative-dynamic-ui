@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from ai_engine import workspace
 from ai_engine.catalog import get_catalog
 from ai_engine.records import mcp_candidate
 from ai_engine.context_builder import build_analyst_user_message
@@ -46,6 +47,8 @@ async def run_analyst(
             "with explicit assumptions. Preserve this domain after clarification. Use other domains for "
             "simple maps, standalone calculators, booking, live searches or different workflows."
         )
+        if workspace.enabled() and not request.current_ui_spec and not mcp_candidate(request):
+            system += workspace.ROUTING
         schema_tokens = budget.estimate_text_tokens(json.dumps(AnalysisResult.model_json_schema()))
     est_in = budget.estimate_text_tokens(system) + budget.estimate_text_tokens(user_msg) + schema_tokens
     max_out = min(600, budget.reserve_call(estimated_input=est_in, min_output_reserve=150))

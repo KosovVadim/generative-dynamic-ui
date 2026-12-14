@@ -305,6 +305,25 @@ const EditableDataGrid = createComponentImplementation({
   const { all, visible } = boundRecords(props.rows);
   const cols = records(props.columns).filter(column => field(column.key)).slice(0, 24);
   const remove = context.componentModel.properties.removeAction;
+  const intervalKey = (role: string) => str(cols.find(c => c.intervalRole === role)?.key);
+  const resource = intervalKey("resource"), start = intervalKey("start"), end = intervalKey("end");
+  const issues = new Map<number, string>();
+  if (resource && start && end) {
+    const times = visible.map(({ record, index }) => ({
+      index, name: str(record[resource]).trim().toLowerCase(), from: str(record[start]), to: str(record[end])
+    }));
+    const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const valid = times.filter(t => {
+      if (!t.name && !t.from && !t.to) return false;
+      if (t.name && clock.test(t.from) && clock.test(t.to) && t.from < t.to) return true;
+      issues.set(t.index, "Укажите ресурс и время начала и конца в пределах дня");
+      return false;
+    });
+    for (const a of valid) {
+      const hits = valid.filter(b => a.index !== b.index && a.name === b.name && a.from < b.to && b.from < a.to);
+      if (hits.length) issues.set(a.index, "Пересечение со строкой " + hits.map(b => b.index + 1).join(", "));
+    }
+  }
   function edit(index: number, key: string, value: string | number | boolean | null) {
     const row = all[index];
     if (isRecord(row)) props.setRows(all.map((item, i) => i === index ? { ...row, [key]: value } : item));
@@ -316,6 +335,8 @@ const EditableDataGrid = createComponentImplementation({
   }
   const canRemove = !!path && !!remove && typeof remove === "object" && "functionCall" in remove;
   return <section className="ui-panel ui-datagrid">
+    {resource && start && end && <div role="status">{issues.size ? Array.from(issues, ([i, message]) =>
+      <div key={i}>Строка {i + 1} · {message}</div>) : "Пересечений нет"}</div>}
     {props.addAction && <div className="ui-actions"><button className="ui-button" type="button" onClick={() => void props.addAction?.()}>Добавить строку</button></div>}
     <div className="table-scroll"><table className="generated-table" role="table"><thead role="rowgroup"><tr role="row">{cols.map(col => <th role="columnheader" scope="col" key={str(col.key)}>{str(col.label)}</th>)}{canRemove && <th role="columnheader" scope="col">Действия</th>}</tr></thead>
       <tbody role="rowgroup">{visible.map(({ record: entry, index: i }) => <tr role="row" key={str(entry.id) || i}>{cols.map(col => {
