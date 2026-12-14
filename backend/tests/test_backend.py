@@ -454,14 +454,15 @@ def test_team_backend_end_to_end(config, monkeypatch, tmp_path, query, surface):
     get_settings.cache_clear()
 
 
-def test_provisional_preview_is_not_replayed_as_final_a2ui(client, agent):
+@pytest.mark.parametrize("frames", [1, 32])
+def test_provisional_preview_is_not_replayed_as_final_a2ui(client, agent, frames):
     key = chat(client)
     agent.events = [
-        {"type": "preview", "provisional": True, "a2ui": initial()},
+        *[{"type": "preview", "provisional": True, "a2ui": initial()} for _ in range(frames)],
         {"type": "result", "answer": "Готово", "a2ui": initial()},
     ]
     feed = events(client, start(client, key))
-    assert [name for name, _ in feed].count("preview") == 1
+    assert [name for name, _ in feed].count("preview") == frames
     assert [name for name, _ in feed].count("a2ui") == len(initial())
     assert feed[-1][0] == "completed"
 

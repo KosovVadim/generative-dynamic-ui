@@ -37,6 +37,7 @@ class Run:
     task: asyncio.Task | None = None
     finished: float | None = None
     committing: bool = False
+    validation_rule: str | None = None
 
     def emit(self, name, **payload):
         if self.finished is not None:
@@ -146,13 +147,18 @@ class Runs:
         hits = None
         result = None
         count = 0
+        frames = 0
         preview = context["canvas"]
         partial = []
         async for event in self.agent.stream(context):
-            count += 1
-            if count > 32 or result is not None:
+            if isinstance(event, Preview) and event.provisional:
+                frames += 1
+            else:
+                count += 1
+            if count > 32 or frames > 32 or result is not None:
                 raise Problem("invalid_agent_response")
             if isinstance(event, Failure):
+                run.validation_rule = event.validation_rule
                 raise Problem(event.code, detail=event.validation_layer)
             if isinstance(event, Stage):
                 run.emit(event.name)
@@ -286,5 +292,7 @@ class Runs:
             log(trace_id=run.id, error_class=type(exc).__name__)
             code = "internal_error"
         diagnostics = {"validation_layer": validation_layer, "trace_id": run.id} if validation_layer else {}
+        if validation_layer and run.validation_rule:
+            diagnostics["validation_rule"] = run.validation_rule
         run.emit("error", code=code, **diagnostics)
         log(status="error", code=code, validation_layer=validation_layer, **self.metrics(run, budget, start))

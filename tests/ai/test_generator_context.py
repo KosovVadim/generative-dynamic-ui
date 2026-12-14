@@ -260,6 +260,8 @@ async def test_unused_node_gets_repaired_during_schema_validation():
     )]
     retry, = [e for e in events if e.payload.get("stage") == "validation_retry"]
     assert retry.payload["layer"] == "schema"
+    repair = client.complete_json.await_args.kwargs["user_prompt"]
+    assert 'source="rejected_messages"' in repair and '"text":"Итого"' in repair
     assert "unreachable orphan components from 'root': total" in client.complete_json.await_args.kwargs["user_prompt"]
     final, = [e for e in events if e.type == "a2ui_spec"]
     assert final.payload["messages"] == accepted["messages"]

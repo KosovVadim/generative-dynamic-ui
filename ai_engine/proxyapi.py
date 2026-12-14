@@ -63,10 +63,11 @@ class ProxyAPIClient:
         }
         if data.get("status") != "completed":
             raise LLMOutputParseError("Incomplete response. Return a shorter complete object.", usage)
-        raw = "".join(chunks) or "".join(
+        # The completed response is authoritative if a stream lost or repeated deltas.
+        raw = "".join(
             part["text"] for item in data.get("output", []) if item.get("type") == "message"
             for part in item.get("content", []) if part.get("type") == "output_text"
-        )
+        ) or "".join(chunks)
         try:
             obj = json.loads(raw)
         except json.JSONDecodeError as exc:

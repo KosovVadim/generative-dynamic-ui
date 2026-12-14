@@ -102,3 +102,37 @@ async def test_incomplete_stream_is_not_committed():
         with pytest.raises(LLMOutputParseError) as err:
             await client.complete_json("analyst", "system", "user")
         assert err.value.usage["output_tokens"] == 42
+
+
+def test_new_workspace_requires_one_initialized_surface():
+    schema = ui_schema(get_catalog(), creating=True)
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    assert validator.is_valid(payload())
+    for key in ("components", "dataModel"):
+        incomplete = payload()
+        del incomplete["messages"][0]["createSurface"][key]
+        assert not validator.is_valid(incomplete)
+    duplicate = payload()
+    duplicate["messages"] *= 2
+    assert not validator.is_valid(duplicate)
+
+
+async def test_completed_output_repairs_lost_stream_delta():
+    cfg = AISettings(_env_file=None, llm_provider="proxyapi", proxyapi_api_key="test-key")
+    client = create_llm_client(cfg)
+    await client.client.aclose()
+
+    def handler(request):
+        raw = json.dumps(payload())
+        events = [{"type": "response.output_text.delta", "delta": raw[:-10]},
+                  {"type": "response.completed", "response": {"status": "completed", "output": [
+                      {"type": "message", "content": [{"type": "output_text", "text": raw}]}]}}]
+        return httpx.Response(200, headers={"content-type": "text/event-stream"},
+                              text="".join("data: "+json.dumps(e)+"\n\n" for e in events))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as transport:
+        client.client = transport
+        result, _ = await client.complete_json("ui_generator", "system", "user",
+                                               response_schema={"type": "object"}, on_message=lambda _: None)
+        assert result == payload()

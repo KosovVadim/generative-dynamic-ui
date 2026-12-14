@@ -126,6 +126,20 @@ def check_candidate(current, messages):
     return []
 
 
+def validation_rule(errors):
+    """Expose only fixed categories, never model output or user data."""
+    patterns = (
+        ("Incomplete response", "incomplete"), ("Malformed JSON", "json"),
+        ("Trip fields", "trip"), ("Trip limits", "trip"),
+        ("unreachable orphan", "orphan"), ("unused components", "orphan"),
+        ("missing child", "reference"), ("Missing component reference", "reference"),
+        ("cycle", "cycle"), ("Bind ", "binding"), ("Initialize ", "binding"),
+        ("invalid component ID", "duplicate"), ("function", "call"),
+        ("schema error at", "wire"), ("Component '", "component"), ("surface", "surface"),
+    )
+    return next((rule for pattern, rule in patterns if any(pattern in e for e in errors)), None)
+
+
 class TeamAgent:
     supports_byok = True
     protocol_version = "1.0"
@@ -221,6 +235,7 @@ class TeamAgent:
         clarification = None
         continued = False
         validation_layer = None
+        rule = None
         refs = {}
         flight_params = None
         stages = {
@@ -276,6 +291,7 @@ class TeamAgent:
                         yield Preview(type="preview", a2ui=payload["messages"], provisional=True)
                     elif event.type == "status" and payload["stage"] == "validation_retry":
                         validation_layer = payload["layer"]
+                        rule = validation_rule(payload["errors"])
                         logging.getLogger("forma").info(
                             "A2UI validation rejected candidate trace_id=%s attempt=%s layer=%s issues=%d",
                             context.get("trace_id", event.trace_id), payload["attempt"], payload["layer"], len(payload["errors"]),
@@ -308,6 +324,7 @@ class TeamAgent:
             yield Failure(
                 type="error", code=failure or "model_error",
                 validation_layer=validation_layer if failure == "invalid_ui" else None,
+                validation_rule=rule if failure == "invalid_ui" else None,
             )
             return
         answer = spec["summary"] or "Интерфейс готов."

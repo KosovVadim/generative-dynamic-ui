@@ -146,6 +146,7 @@ async def run_agent_loop(
             yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "generating_ui"})
             final_validation = None
 
+            rejected_messages = None
             for attempt in range(2):
                 final_validation = None
                 stream_preview = (
@@ -163,6 +164,7 @@ async def run_agent_loop(
                         llm_client=client,
                         budget=budget,
                         validation_feedback=validation_feedback,
+                        rejected_messages=rejected_messages,
                         on_message=queue.put_nowait if stream_preview else None,
                     )
                     if stream_preview:
@@ -210,6 +212,7 @@ async def run_agent_loop(
                         break
                     layer = "canvas"
                     final_validation = ValidationResult(valid=False, errors=errors)
+                rejected_messages = messages
                 validation_feedback = final_validation.errors
                 yield AgentEvent(
                     trace_id=trace_id,

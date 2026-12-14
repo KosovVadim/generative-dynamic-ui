@@ -26,13 +26,13 @@ def projected_catalog(catalog, analysis, request):
     if names & {"TextField", "Switch"}:
         names.update({"TextField", "Switch"})
     if names & {"SlotEditor", "ItemGallery"}:
-        names.update(GROUPED)
+        names.update(GROUPED | {"Card", "MediaTile"})
     names &= catalog.components.keys()
     functions = set(catalog.functions)
     if not nodes:
         if not names & GROUPED:
             functions.discard("collectionLabel")
-        if "Button" not in names:
+        if not names & {"Button", "EditableDataGrid", "List"}:
             functions -= MUTATIONS
     # Keep the runtime catalog ID. A subset here affects generation only.
     return A2UICatalog({
@@ -51,7 +51,7 @@ def _object(**fields):
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
 
-def ui_schema(catalog):
+def ui_schema(catalog, *, creating=False):
     """Bundle reachable local $refs, including recursive expressions. No remote resolution."""
     namespaces = {
         "wire": _load("agent_to_renderer.json"),
@@ -89,6 +89,8 @@ def ui_schema(catalog):
         return result
 
     ops = ("CreateSurfaceMessage", "UpdateComponentsMessage", "UpdateDataModelMessage", "DeleteSurfaceMessage")
+    if creating:
+        ops = ("CreateSurfaceMessage",)
     text = {"type": "string"}
     schema = _object(
         messages={"type": "array", "minItems": 1, "maxItems": 64,
@@ -101,6 +103,10 @@ def ui_schema(catalog):
     props = surface["properties"]
     props["components"] = props.pop("components")
     surface["required"].append("catalogId")
+    if creating:
+        schema["properties"]["messages"].update(maxItems=1, items=ref("wire", ops[0]))
+        surface["required"].extend(["components", "dataModel"])
+        props["surfaceId"]["pattern"] = r"^[A-Za-z0-9_-]{1,64}$"
     defs["common_ComponentId"]["pattern"] = COMPONENT_ID
     schema["$defs"] = defs
     return schema
