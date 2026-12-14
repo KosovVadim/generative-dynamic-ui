@@ -13,6 +13,7 @@ ROUTING = """
 For a new workspace choose domain by required interaction, regardless of topic:
 - spatial: when the alternatives are actual places, destinations, venues or other objects with relevant locations. Always prefer spatial for "where to go", even without a map request. Full overnight itineraries still use overnight_itinerary.
 - curate: explore non-spatial alternatives or subjects with reasons, compare and select related options into an ordered shortlist or plan.
+- calculation: line items with editable quantities and unit prices, subtotal and total against an optional limit. For estimates, invoices, supplies or other quantity × value rollups. No arbitrary formulas.
 - matrix: editable repeatable records with side-by-side results, checklist columns, or allocating resources to time intervals with live overlap checks. Supports add/delete and local edits. Do not use when formulas, external execution or other specialized controls are essential.
 When asked to prepare examples or exercises, choose representative content yourself unless user input is indispensable. Otherwise keep the best existing domain. Do not override explicit MCP. Keep intent specific, including the useful result before interaction.
 """
@@ -167,11 +168,40 @@ class Matrix(Record):
         return result
 
 
-TYPES = {"spatial": Spatial, "curate": Curation, "matrix": Matrix}
+class Line(Record):
+    label: Text
+    quantity: float = Field(gt=0, le=1e9, allow_inf_nan=False)
+    unit: Text
+    value: float = Field(ge=0, le=1e9, allow_inf_nan=False)
+
+
+class Calculation(Record):
+    unit: str = Field(min_length=1, max_length=12)
+    limit: float | None = Field(ge=0, le=1e15, allow_inf_nan=False)
+    lines: list[Line] = Field(min_length=1, max_length=50)
+    guide: str = Field(max_length=72)
+
+    def compile(self, catalog_id):
+        labels = ["Позиция", "Количество", "Ед.", "За единицу"]
+        plan = Matrix(columns=[FieldSpec(label=label, kind="number" if i in (1, 3) else "text")
+                               for i, label in enumerate(labels)],
+                      rows=[[x.label, str(x.quantity), x.unit, str(x.value)] for x in self.lines],
+                      guide=self.guide)
+        result = plan.compile(catalog_id)
+        columns = result["messages"][0]["createSurface"]["dataModel"]["fixed"]["columns"]
+        columns[1]["factor"] = "quantity"
+        columns[3].update(factor="value", resultUnit=self.unit)
+        if self.limit is not None:
+            columns[3]["limit"] = self.limit
+        return result
+
+
+TYPES = {"calculation": Calculation, "spatial": Spatial, "curate": Curation, "matrix": Matrix}
 REQUIRED = {"curate": {"Layout", "Typography", "MediaTile", "Map", "SlotEditor", "ItemGallery"},
             "matrix": {"Layout", "EditableDataGrid"}}
 
 
+REQUIRED["calculation"] = REQUIRED["matrix"]
 REQUIRED["spatial"] = REQUIRED["curate"]
 
 
@@ -179,12 +209,17 @@ def select(request, analysis, catalog):
     name = analysis.domain
     if (enabled() and not request.current_ui_spec and not analysis.needs_flights_tool
             and name in TYPES and REQUIRED[name] <= catalog.components.keys()
-            and ({"collectionLabel"} if name != "matrix" else {"appendItem", "removeItem"}) <= catalog.functions.keys()):
+            and ({"collectionLabel"} if name in ("spatial", "curate") else {"appendItem", "removeItem"}) <= catalog.functions.keys()):
         return TYPES[name]
 
 
 def instructions(model):
     product = UI_GENERATOR_SYSTEM_PROMPT.removeprefix(A2UI_CONTRACT).split("- Return only JSON:")[0]
+    if model is Calculation:
+        return product + """
+Return only a compact line-item plan. Include all items. Quantity times per-unit value determines row totals.
+Use one result unit for the whole plan. Limit is the explicit cap or null. Keep estimates identified.
+A short localized guide describes changing quantity or price. Never output code or URLs."""
     return product + """
 Return ONLY the supplied compact plan JSON. The host builds all UI, links and actions. Localize even short labels.
 Guide is a short hint about one supported action or empty. No code or URLs.
@@ -210,7 +245,7 @@ Cells editable, add and remove available. Never claim execution or automated sco
 
 
 def preview(model, data, catalog_id):
-    field = "sections" if issubclass(model, Curation) else "rows"
+    field = "sections" if issubclass(model, Curation) else "lines" if model is Calculation else "rows"
     parts = list(data.get(field, []))
     while parts:
         try:

@@ -17,6 +17,8 @@ EXAMPLES = {
 }
 
 
+EXAMPLES["calculation"] = dict(unit="кг", limit=100, lines=[
+    dict(label="Пакеты", quantity=5, unit="шт", value=2)], guide="Измени количество")
 EXAMPLES["spatial"] = EXAMPLES["curate"]
 
 
@@ -39,13 +41,16 @@ async def test_compact_loop(domain):
     assert specs, events
     canvas = apply_messages({}, specs[0]["messages"])
     state = canvas["state"]
-    if domain == "matrix":
+    if domain == "calculation":
+        assert state["fixed"]["columns"][3]["limit"] == 100
+        assert state["user"]["records"][0]["c1"] == 5
+    elif domain == "matrix":
         assert state["user"]["records"][0]["c3"] is False
         assert state["fixed"]["columns"][0]["intervalRole"] == "resource"
     else:
         assert state["fixed"]["markers"][0]["id"] == state["user"]["selection"]
     data = dict(EXAMPLES[domain])
-    key = "rows" if domain == "matrix" else "sections"
+    key = {"matrix": "rows", "calculation": "lines"}.get(domain, "sections")
     data[key] = [data[key][0], {}]
     frame = workspace.preview(workspace.TYPES[domain], data, get_catalog().catalog_id)
     apply_messages({}, [frame])

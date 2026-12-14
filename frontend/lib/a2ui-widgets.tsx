@@ -305,6 +305,16 @@ const EditableDataGrid = createComponentImplementation({
   const { all, visible } = boundRecords(props.rows);
   const cols = records(props.columns).filter(column => field(column.key)).slice(0, 24);
   const remove = context.componentModel.properties.removeAction;
+  const quantity = cols.find(c => c.factor === "quantity" && c.format === "number");
+  const valueColumn = cols.find(c => c.factor === "value" && c.format === "number");
+  const calc = quantity && valueColumn;
+  const amounts = calc ? visible.map(({record}) => {
+    const product = finite(record[str(quantity?.key)]) * finite(record[str(valueColumn?.key)]);
+    return Math.round(Number(product.toPrecision(15)) * 100);
+  }) : [];
+  const total = amounts.reduce((a,b) => a + b, 0);
+  const format = (cents: number) => !Number.isSafeInteger(cents) ? "Вне диапазона" : (cents / 100).toLocaleString("ru-RU", {maximumFractionDigits: 2}) + " " + str(calc?.resultUnit);
+  const remaining = typeof calc?.limit === "number" ? Math.round(calc.limit * 100) - total : null;
   const intervalKey = (role: string) => str(cols.find(c => c.intervalRole === role)?.key);
   const resource = intervalKey("resource"), start = intervalKey("start"), end = intervalKey("end");
   const issues = new Map<number, string>();
@@ -335,11 +345,16 @@ const EditableDataGrid = createComponentImplementation({
   }
   const canRemove = !!path && !!remove && typeof remove === "object" && "functionCall" in remove;
   return <section className="ui-panel ui-datagrid">
+    {calc && <div className="ui-actions" role="status">
+      <strong>Итого {format(total)}</strong>
+      {remaining !== null && <span>Лимит {format(Math.round(finite(calc.limit) * 100))}</span>}
+      {remaining !== null && <span>{remaining < 0 ? "Превышение" : "Остаток"} {format(Math.abs(remaining))}</span>}
+    </div>}
     {resource && start && end && <div role="status">{issues.size ? Array.from(issues, ([i, message]) =>
       <div key={i}>Строка {i + 1} · {message}</div>) : "Пересечений нет"}</div>}
     {props.addAction && <div className="ui-actions"><button className="ui-button" type="button" onClick={() => void props.addAction?.()}>Добавить строку</button></div>}
-    <div className="table-scroll"><table className="generated-table" role="table"><thead role="rowgroup"><tr role="row">{cols.map(col => <th role="columnheader" scope="col" key={str(col.key)}>{str(col.label)}</th>)}{canRemove && <th role="columnheader" scope="col">Действия</th>}</tr></thead>
-      <tbody role="rowgroup">{visible.map(({ record: entry, index: i }) => <tr role="row" key={str(entry.id) || i}>{cols.map(col => {
+    <div className="table-scroll"><table className="generated-table" role="table"><thead role="rowgroup"><tr role="row">{cols.map(col => <th role="columnheader" scope="col" key={str(col.key)}>{str(col.label)}</th>)}{calc && <th role="columnheader" scope="col">Сумма</th>}{canRemove && <th role="columnheader" scope="col">Действия</th>}</tr></thead>
+      <tbody role="rowgroup">{visible.map(({ record: entry, index: i }, rowIndex) => <tr role="row" key={str(entry.id) || i}>{cols.map(col => {
         const key = str(col.key);
         const current = entry[key];
         const label = `${str(col.label)}, строка ${i + 1}`;
@@ -354,7 +369,7 @@ const EditableDataGrid = createComponentImplementation({
                   else if (Number.isFinite(input.valueAsNumber)) edit(i, key, input.valueAsNumber);
                 }} />
           : typeof current === "boolean" ? current ? "Да" : "Нет" : str(current)}</div></td>;
-      })}{canRemove && <td role="cell" className="mobile-cell-action"><button className="ui-button" type="button" onClick={() => removeRow(i)}>Удалить</button></td>}</tr>)}</tbody>
+      })}{calc && <td role="cell"><span className="mobile-cell-label" aria-hidden="true">Сумма</span>{format(amounts[rowIndex])}</td>}{canRemove && <td role="cell" className="mobile-cell-action"><button className="ui-button" type="button" onClick={() => removeRow(i)}>Удалить</button></td>}</tr>)}</tbody>
     </table>{!visible.length && <p className="table-empty">Нет данных</p>}</div>
   </section>;
 });
