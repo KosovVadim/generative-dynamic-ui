@@ -4,6 +4,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ai_engine.collection_plan import Choice, Group, Slot, bindings, compile_state
+
 Money = Annotated[float, Field(ge=0, le=999999, allow_inf_nan=False)]
 Title = Annotated[str, Field(min_length=1, max_length=160)]
 # Index the host's licensed assets by subject. The model never chooses a URL or
@@ -147,10 +149,10 @@ def check_limits(plan, nights, cap):
 
 
 def compile_plan(plan: Itinerary, catalog_id: str, nights=None, cap=None) -> dict:
-    groups, items, markers, components = [], [], [], []
+    groups, markers, components = [], [], []
     covers, controls = [], []
     selection = {"@path": "/user/selection"}
-    shared = {"collection": {"@path": "/user/plan"}, "items": {"@path": "/fixed/items"}}
+    shared = bindings()
     ru = any("А" <= ch <= "я" for ch in plan.galleryTitle + plan.scope + plan.departure)
     day, night = ("день|дня|дней", "ночь|ночи|ночей") if ru else ("day|days|days", "night|nights|nights")
 
@@ -168,21 +170,15 @@ def compile_plan(plan: Itinerary, catalog_id: str, nights=None, cap=None) -> dic
         markers.append({"id": gid, "label": stop.city, "position": {"lat": stop.lat, "lon": stop.lon}})
         cover = city_asset(stop.city) or photo_key(stop, stop.article)
         slots = []
-        for j, entry in enumerate(stop.days):
-            ids = []
+        for entry in stop.days:
+            choices = []
             for visit in entry.visits:
-                key = f"v{len(items)}"
-                items.append(dict(id=key, group=gid, title=visit.title, price=visit.price,
-                                  description=visit.description, category=visit.category))
-                if photo := visit_asset(cover, visit.title):
-                    items[-1]["mediaId"] = photo
-                elif visit.article.strip():
-                    items[-1]["mediaId"] = photo_key(stop, visit.article)
-                if visit.selected:
-                    ids.append(key)
-            slots.append(dict(id=f"{gid}d{j}", title=entry.title, itemIds=ids))
-        slots.append(dict(id=f"{gid}extra", title=stop.extraDay, itemIds=[]))
-        groups.append(dict(id=gid, label=stop.city, length=len(stop.days), slots=slots, rate=stop.nightly))
+                photo = visit_asset(cover, visit.title)
+                if not photo and visit.article.strip():
+                    photo = photo_key(stop, visit.article)
+                choices.append(Choice(**visit.model_dump(exclude={"article"}), mediaId=photo))
+            slots.append(Slot(title=entry.title, choices=choices))
+        groups.append(Group(label=stop.city, slots=slots, reserve=stop.extraDay, rate=stop.nightly))
         tile = add(f"cover{i}", "MediaTile", asset=cover, title=stop.city,
                    subtitle=stop.country, value=gid, selectedId=selection, jumpTo="ideas",
                    detail=label("group", night, group=gid))
@@ -192,8 +188,7 @@ def compile_plan(plan: Itinerary, catalog_id: str, nights=None, cap=None) -> dic
                             group=gid, unit=night, selectedId=selection))
         if stop.transferToNext and i + 1 < len(plan.stops):
             controls.append(add(f"leg{i}", "Typography", variant="caption", text=stop.transferToNext))
-    if len(items) > 200:
-        raise ValueError("Too many visits")
+    state = compile_state(groups)
     for i in range(0, len(covers), 2):
         pair = covers[i:i+2]
         sections.append(add(f"pair{i}", "Layout", mode="pair", children=pair) if len(pair) == 2 else pair[0])
@@ -217,10 +212,12 @@ def compile_plan(plan: Itinerary, catalog_id: str, nights=None, cap=None) -> dic
     sections.append(add("budget", "Layout", mode="stack", children=["cost", "estimate"]))
     fees = [dict(label="Еда и транспорт" if ru else "Meals and transit", rate=plan.daily, basis="unit"),
             dict(label="Переезды" if ru else "Transfers", rate=plan.transport, basis="fixed")]
-    fixed = dict(items=items, markers=markers, routes=[{"points": [m["position"] for m in markers]}])
+    fixed = state["fixed"]
+    fixed.update(markers=markers, routes=[{"points": [m["position"] for m in markers]}])
     if len(plan.guide) <= 72:
         fixed["guide"] = dict(target="gallery", text=plan.guide)
-    user = dict(selection="g0", plan=dict(groups=groups, tail=plan.departure, fees=fees))
+    user = state["user"]
+    user["plan"].update(tail=plan.departure, fees=fees)
     if cap is not None:
         user["plan"]["budgetEUR"] = cap
     if nights is not None:
