@@ -4,16 +4,23 @@ from ai_engine.schemas import AgentRequest, AnalysisResult, ClarificationState
 from ai_engine.security import sanitize_text
 from shared.clarification import Clarification
 
+FIELD_QUESTIONS = {
+    "period": "На какие даты или на какой период планируете?",
+    "interests": "Какие занятия или форматы отдыха вам интересны?",
+    "budget": "На какой примерный бюджет ориентироваться?",
+    "rental_date": "На какую дату нужна аренда?",
+}
+
 
 def continue_analysis(request: AgentRequest, analysis: AnalysisResult) -> AnalysisResult:
     previous = request.clarification_state if analysis.continues_task else None
+    web_query = analysis.web_query
+    if previous and "web_query" not in analysis.model_fields_set:
+        web_query = previous.web_query
     parameters = dict(previous.parameters) if previous else {}
     parameters.update(analysis.parameters)
     pending = previous.missing_fields if previous else []
     deferred = (previous.deferred_fields if previous else []) + analysis.deferred_fields
-    if analysis.web_query.strip() and not analysis.missing_fields and analysis.clarification is None:
-        # A usable search can leave earlier filters open after the Analyst reevaluates what's needed.
-        deferred += pending
 
     def unknown(key: str) -> bool:
         value = parameters.get(key)
@@ -29,6 +36,7 @@ def continue_analysis(request: AgentRequest, analysis: AnalysisResult) -> Analys
         else previous.constraints,
         "missing_fields": missing,
         "deferred_fields": deferred,
+        "web_query": web_query,
     })
 
 
@@ -43,6 +51,8 @@ def clarification_for(request: AgentRequest, analysis: AnalysisResult) -> tuple[
         # If the user made progress, an echoed question may still ask for the answered field.
         if previous and last_question and [field] != previous.missing_fields[:1] and question == last_question.question:
             question = ""
+        if not question or len(analysis.missing_fields) > 1:
+            question = FIELD_QUESTIONS.get(field, question)
         if not question:
             label = sanitize_text(field).strip().replace("_", " ")[:120]
             question = f"Уточните, пожалуйста: {label}?" if label else "Какое значение нужно использовать?"
@@ -58,4 +68,5 @@ def clarification_for(request: AgentRequest, analysis: AnalysisResult) -> tuple[
         constraints=analysis.constraints,
         missing_fields=analysis.missing_fields,
         deferred_fields=analysis.deferred_fields,
+        web_query=analysis.web_query,
     )

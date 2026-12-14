@@ -735,6 +735,8 @@ def test_venue_web_search_after_clarification_preserves_canvas(config, monkeypat
 
     async def web_search(query, settings):
         requested.append(query)
+        if search_status == "unreadable":
+            return WebSearch("unreadable", unverified_links=(url,))
         if search_status != "partial":
             return WebSearch(search_status)
         return WebSearch("partial", (WebPage("venue", "Зал Атриум", url, "Зал Атриум в Томске.\nДо 40 гостей."),))
@@ -744,9 +746,13 @@ def test_venue_web_search_after_clarification_preserves_canvas(config, monkeypat
             if role == "analyst":
                 analysis = {"domain": "custom", "intent": "Подобрать площадки для корпоратива"}
                 if "last_clarification" in user_prompt:
-                    return {**analysis, "continues_task": True, "parameters": {"guests": 30},
-                            "web_query": "площадки для корпоратива Томск 30 гостей",
-                            "rag_queries": ["это не должно вызвать RAG"]}, {}
+                    analysis.update(continues_task=True, parameters={"guests": 30},
+                                    rag_queries=["это не должно вызвать RAG"])
+                    if search_status != "partial" or "Дата свободна" in user_prompt:
+                        analysis["deferred_fields"] = ["rental_date"]
+                    if search_status != "empty":
+                        analysis["web_query"] = "площадки для корпоратива Томск 30 гостей"
+                    return analysis, {}
                 if "варианты площадок" in user_prompt:
                     return {**analysis, "web_query": "площадки Томск", "missing_fields": ["guests", "rental_date"],
                             "clarification": {"plan": "Найду площадки в Томске.", "question": "Сколько гостей?"}}, {}
@@ -777,11 +783,16 @@ def test_venue_web_search_after_clarification_preserves_canvas(config, monkeypat
         assert not requested
         saved = c.get(path).json()
         feed = events(c, start(c, key, 3, "guests", "30 гостей"))
+        if search_status == "partial":
+            assert feed[-1][1]["clarification"]["question"] == "На какую дату нужна аренда?"
+            assert not requested
+            feed = events(c, start(c, key, 4, "date", "Дата свободна"))
         assert [event for event, _ in feed][:3] == ["started", "analyzing", "searching"]
         assert feed[-1][0] == "completed"
         result = feed[-1][1]
         assert result["web_report"]["status"] == search_status
-        assert requested == ["площадки для корпоратива Томск 30 гостей"]
+        expected_query = "площадки Томск" if search_status == "empty" else "площадки для корпоратива Томск 30 гостей"
+        assert requested == [expected_query]
         restored = c.get(path).json()
         assert restored["canvas"] == saved["canvas"]
         assert restored["history"][-1]["web_report"] == result["web_report"]
@@ -798,3 +809,4 @@ def test_venue_web_search_after_clarification_preserves_canvas(config, monkeypat
             assert result["web_report"]["findings"] == []
             assert result["sources"] == []
             assert selections == []
+            assert result["web_report"]["unverified_links"] == ([url] if search_status == "unreadable" else [])

@@ -36,6 +36,7 @@ class WebPage:
 class WebSearch:
     status: SearchStatus
     pages: tuple[WebPage, ...] = ()
+    unverified_links: tuple[str, ...] = ()
 
 
 def public_page_url(value: str) -> httpx.URL:
@@ -46,6 +47,22 @@ def public_page_url(value: str) -> httpx.URL:
     ):
         raise ValueError("Expected a public web URL on a standard port.")
     return url.copy_with(fragment=None)
+
+
+def unverified_result_links(urls: list[str]) -> tuple[str, ...]:
+    links = []
+    for value in urls:
+        try:
+            url = public_page_url(value)
+        except (ValueError, httpx.InvalidURL):
+            continue
+        # Fallback links go to the browser only. Exclude literal IPs and local-style hostnames.
+        host = url.raw_host.decode("ascii").rstrip(".")
+        if re.fullmatch(r"(?:[a-z0-9-]+\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]+)", host) and not host.endswith(
+            (".localhost", ".local", ".internal", ".home", ".lan")
+        ):
+            links.append(str(url))
+    return tuple(dict.fromkeys(links))
 
 
 class PublicPageTransport(PublicModelTransport):
@@ -261,5 +278,5 @@ async def search_web(query: str, settings: AISettings) -> WebSearch:
         results = await asyncio.gather(*(read_candidate(reader, url, query) for url in urls))
     pages = tuple({page.id: page for page in results if page is not None}.values())
     if not pages:
-        return WebSearch("unreadable")
+        return WebSearch("unreadable", unverified_links=unverified_result_links(urls))
     return WebSearch("partial" if upstream_failed or None in results else "ok", pages)

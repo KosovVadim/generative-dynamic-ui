@@ -32,6 +32,7 @@ class ClarificationState(BaseModel):
     constraints: list[str]
     missing_fields: list[str]
     deferred_fields: list[str] = Field(default_factory=list)
+    web_query: str = Field(default="", max_length=400)
 
 
 class AgentRequest(BaseModel):

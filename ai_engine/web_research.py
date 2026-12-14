@@ -38,6 +38,7 @@ class WebReport(BaseModel):
     status: WebStatus
     venues: bool = False
     findings: list[WebFinding] = Field(default_factory=list, max_length=5)
+    unverified_links: list[str] = Field(default_factory=list, max_length=5)
 
 
 SYSTEM = """Select relevant findings for the task from the supplied web evidence. Return JSON only.
@@ -79,7 +80,7 @@ async def verify_findings(
     search: WebSearch, analysis: AnalysisResult, client: BaseLLMClient, budget: TokenBudgetManager,
 ) -> WebReport:
     if not search.pages:
-        return WebReport(status=search.status)
+        return WebReport(status=search.status, unverified_links=list(search.unverified_links))
 
     pages = {page.id: page for page in search.pages}
     schema = EvidenceSelection.model_json_schema()

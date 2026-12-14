@@ -14,27 +14,40 @@ import { AttachmentComposer, type Attachment } from "./attachments";
 const Surface = dynamic(() => import("../lib/surface"), { ssr: false });
 const demoSpec = demoCatalog(demoCatalogId);
 
-function sourceLink(source: Source) {
-  if (source.kind !== "web") return localRoute(source.url, "/sources/");
+function webLink(value: string) {
   try {
-    const url = new URL(source.url);
-    if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) return url.href;
+    const url = new URL(value);
+    if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) return url;
   } catch { /* Invalid URL in saved history. */ }
+}
+
+function sourceLink(source: Source) {
+  return source.kind === "web" ? webLink(source.url)?.href : localRoute(source.url, "/sources/");
 }
 
 const webStatusText: Record<WebReport["status"], string> = {
   ok: "Варианты по открытым источникам",
   partial: "Часть источников недоступна. Ниже — данные с прочитанных страниц.",
   empty: "Поиск не нашёл страниц по этому запросу. Попробуйте изменить условия.",
-  unreadable: "Не удалось прочитать найденные страницы. Попробуйте другой запрос или пришлите ссылку.",
+  unreadable: "Поиск нашёл страницы, но сервер не смог прочитать их содержимое.",
   unavailable: "Сервис веб-поиска недоступен. Попробуйте отправить запрос позже.",
   unconfigured: "Веб-поиск пока не настроен на сервере.",
   unconfirmed: "На прочитанных страницах не удалось подтвердить подходящие варианты. Попробуйте уточнить условия.",
 };
 
 function WebResults({ report, sources }: { report: WebReport; sources: Source[] }) {
+  const links = (report.unverified_links ?? []).flatMap(value => {
+    const url = webLink(value);
+    return url ? [url] : [];
+  });
   return <section className="clarification web-results" aria-label="Результаты веб-поиска">
     <p role="status">{webStatusText[report.status]}</p>
+    {links.length > 0 && <>
+      <p><strong>Ссылки из выдачи · не проверены</strong></p>
+      <ul>{links.map(url => <li key={url.href}>
+        <a href={url.href} target="_blank" rel="noreferrer">{url.hostname}{url.pathname === "/" ? "" : url.pathname}</a>
+      </li>)}</ul>
+    </>}
     {report.findings.length > 0 && <ul>{report.findings.map(row => {
       const source = sources.find(item => item.id === row.source_id);
       const href = source && sourceLink(source);

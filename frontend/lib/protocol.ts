@@ -19,6 +19,7 @@ export type Source = { id?: string; kind?: "web"; url: string; title: string; ex
 export type WebReport = {
   status: "ok" | "partial" | "empty" | "unreadable" | "unavailable" | "unconfigured" | "unconfirmed";
   venues: boolean;
+  unverified_links?: string[];
   findings: {
     source_id: string; title?: string | null; quote: string;
     capacity?: string | null; price?: string | null; availability?: string | null;

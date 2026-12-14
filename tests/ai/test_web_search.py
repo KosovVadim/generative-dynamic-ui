@@ -69,7 +69,10 @@ async def test_yandex_search_reports_distinct_failures(monkeypatch, response, st
         return xml_response(response) if str(request.url) == web_search.YANDEX_URL else httpx.Response(403)
 
     monkeypatch.setattr(web_search.httpx, "AsyncClient", lambda **_: original(transport=httpx.MockTransport(handle)))
-    assert await web_search.search_web("Томск", settings()) == web_search.WebSearch(status)
+    result = await web_search.search_web("Томск", settings())
+    assert result.status == status
+    expected_links = ("https://closed.example/venue",) if status == "unreadable" else ()
+    assert result.unverified_links == expected_links
 
 
 @pytest.mark.asyncio
@@ -157,3 +160,13 @@ def test_searxng_discards_yandex_generated_answer_placeholder():
         {"url": "https://venue.example/hall"},
     ]}).encode()
     assert web_search.searxng_results(body) == (["https://venue.example/hall"], False)
+
+
+def test_unverified_links_exclude_non_web_and_internal_addresses():
+    assert web_search.unverified_result_links([
+        "https://venue.example/hall#details",
+        "https://venue.example/hall",
+        "http://127.0.0.1/",
+        "http://service.local/",
+        "javascript:alert(1)",
+    ]) == ("https://venue.example/hall",)
