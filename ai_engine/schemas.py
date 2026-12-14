@@ -33,6 +33,7 @@ class ClarificationState(BaseModel):
     missing_fields: list[str]
     deferred_fields: list[str] = Field(default_factory=list)
     web_query: str = Field(default="", max_length=400)
+    generate_canvas: bool = False
 
 
 class AgentRequest(BaseModel):
@@ -64,6 +65,7 @@ class AnalysisResult(BaseModel):
     continues_task: bool = False
     rag_queries: list[str] = Field(default_factory=list)
     web_query: str = Field(default="", max_length=400)
+    generate_canvas: bool = False
     needs_flights_tool: bool = False
     flight_params: dict[str, Any] = Field(default_factory=dict)
     suggested_components: list[str] = Field(default_factory=list)

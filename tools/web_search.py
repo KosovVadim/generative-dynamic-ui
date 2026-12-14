@@ -2,11 +2,13 @@
 
 import asyncio
 import base64
+import ipaddress
 import json
 import re
 from dataclasses import dataclass
 from hashlib import sha256
 from html.parser import HTMLParser
+from itertools import zip_longest
 from typing import Literal
 from xml.etree import ElementTree
 
@@ -18,6 +20,7 @@ from ai_engine.config import AISettings
 YANDEX_URL = "https://searchapi.api.cloud.yandex.net/v2/web/search"
 TAVILY_URL = "https://api.tavily.com/search"
 PAGE_LIMIT = 5
+CANDIDATE_LIMIT = 10
 MAX_PAGE_BYTES = 1_000_000
 MAX_EXCERPT = 3_600
 REDIRECTS = {301, 302, 303, 307, 308}
@@ -37,6 +40,27 @@ class WebSearch:
     status: SearchStatus
     pages: tuple[WebPage, ...] = ()
     unverified_links: tuple[str, ...] = ()
+
+
+def merge_searches(first: WebSearch, second: WebSearch) -> WebSearch:
+    # Interleave the rankings so a useful second query doesn't get crowded out by the first.
+    pages = {}
+    for pair in zip_longest(first.pages, second.pages):
+        for page in pair:
+            if page is not None:
+                pages.setdefault(page.id, page)
+    if pages:
+        return WebSearch("ok", tuple(pages.values())[:PAGE_LIMIT])
+
+    links = tuple(dict.fromkeys(first.unverified_links + second.unverified_links))[:PAGE_LIMIT]
+    if links:
+        return WebSearch("unreadable", unverified_links=links)
+    for status in ("unreadable", "empty", "unavailable", "unconfigured"):
+        if first.status == status:
+            return first
+        if second.status == status:
+            return second
+    return first
 
 
 def public_page_url(value: str) -> httpx.URL:
@@ -67,6 +91,38 @@ def unverified_result_links(urls: list[str]) -> tuple[str, ...]:
 
 class PublicPageTransport(PublicModelTransport):
     validate_url = staticmethod(public_page_url)
+
+    def __init__(self, *, resolver: httpx.AsyncClient | None = None, limits: httpx.Limits = httpx.Limits()):
+        super().__init__(limits=limits)
+        self.resolver = resolver
+
+    async def resolve(self, url: httpx.URL) -> list[str]:
+        host = url.raw_host.decode("ascii").rstrip(".")
+        try:
+            return [str(ipaddress.ip_address(host))]
+        except ValueError:
+            pass
+        if self.resolver is None:
+            return await super().resolve(url)
+        if not unverified_result_links([str(url)]):
+            return []
+        answers = await asyncio.gather(*(self.resolve_type(host, kind) for kind in (1, 28)))
+        return [ip for record_set in answers for ip in record_set]
+
+    async def resolve_type(self, host: str, kind: int) -> list[str]:
+        # Connect to the resolver by its public IP and authenticate its DNS hostname with TLS.
+        response = await self.resolver.get(
+            "https://8.8.8.8/resolve",
+            params={"name": host, "type": kind, "edns_client_subnet": "0.0.0.0/0"},
+            headers={"Host": "dns.google", "Accept": "application/dns-json"},
+            extensions={"sni_hostname": "dns.google"},
+        )
+        response.raise_for_status()
+        data = response.json()
+        if data.get("Status") != 0:
+            return []
+        return [str(ipaddress.ip_address(item["data"])) for item in data.get("Answer", [])
+                if item["type"] == kind]
 
 
 class PageText(HTMLParser):
@@ -163,7 +219,14 @@ def searxng_results(body: bytes) -> tuple[list[str], bool]:
 def relevant_excerpt(lines: list[str], query: str) -> str:
     words = set(re.findall(r"[^\W\d_]{4,}", query.casefold()))
     chunks = [line[start:start + 800] for line in lines for start in range(0, len(line), 800)]
-    ranked = sorted(range(len(chunks)), key=lambda index: -sum(word in chunks[index].casefold() for word in words))
+    def score(line: str) -> int:
+        text = line.casefold()
+        return sum(word in text for word in words)
+
+    scores = [score(chunk) for chunk in chunks]
+    ranked = sorted(range(len(chunks)), key=lambda index: -(
+        scores[index] * 2 + max(scores[max(0, index - 1):index + 2])
+    ))
     selected = []
     available = MAX_EXCERPT
     for index in ranked:
@@ -204,13 +267,15 @@ async def read_candidate(client: httpx.AsyncClient, value: str, query: str) -> W
                 parser.close()
                 title = " ".join(" ".join(parser.title).split()) or title
                 data = "".join(parser.parts)
+            if title.casefold().strip(" ?!.") in {"вы не робот", "проверка браузера", "just a moment", "attention required"}:
+                return None
             lines = list(dict.fromkeys(" ".join(line.split()) for line in data.splitlines() if line.strip()))
             excerpt = relevant_excerpt(lines, query)
             if not excerpt:
                 return None
             address = str(url)
             return WebPage(sha256(address.encode()).hexdigest()[:32], title[:400], address, excerpt)
-    except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, OSError, LookupError, ValueError):
+    except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, OSError, LookupError, ValueError, TypeError):
         return None
 
 
@@ -235,7 +300,7 @@ async def search_web(query: str, settings: AISettings) -> WebSearch:
         body = {
             "query": query,
             "search_depth": "basic",
-            "max_results": PAGE_LIMIT,
+            "max_results": CANDIDATE_LIMIT,
             "auto_parameters": False,
             "include_answer": False,
             "include_raw_content": False,
@@ -247,15 +312,15 @@ async def search_web(query: str, settings: AISettings) -> WebSearch:
         endpoint = YANDEX_URL
         body = {
             "query": {"queryText": query, "searchType": "SEARCH_TYPE_RU", "page": "0"},
-            "groupSpec": {"groupMode": "GROUP_MODE_FLAT", "groupsOnPage": str(PAGE_LIMIT)},
+            "groupSpec": {"groupMode": "GROUP_MODE_FLAT", "groupsOnPage": str(CANDIDATE_LIMIT)},
             "responseFormat": "FORMAT_XML",
             "folderId": settings.yandex_search_folder_id,
         }
         request = {"headers": {"Authorization": f"Api-Key {settings.yandex_search_api_key}"}, "json": body}
     try:
         async with (
-            asyncio.timeout(5),
-            httpx.AsyncClient(trust_env=False) as api,
+            asyncio.timeout(9 if provider == "searxng" else 5),
+            httpx.AsyncClient(trust_env=False, timeout=9 if provider == "searxng" else 5) as api,
             api.stream("POST", endpoint, **request) as response,
         ):
             response.raise_for_status()
@@ -266,17 +331,21 @@ async def search_web(query: str, settings: AISettings) -> WebSearch:
                 candidates = tavily_urls(payload)
             else:
                 candidates = yandex_urls(payload)
-            urls = list(dict.fromkeys(candidates))[:PAGE_LIMIT]
+            urls = list(dict.fromkeys(candidates))[:CANDIDATE_LIMIT]
     except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ElementTree.ParseError):
         return WebSearch("unavailable")
 
     if not urls:
         return WebSearch("empty")
     # Numeric destinations can be shared across hostnames. Each connection needs its own TLS identity.
-    transport = PublicPageTransport(limits=httpx.Limits(max_keepalive_connections=0))
-    async with httpx.AsyncClient(transport=transport, trust_env=False) as reader:
-        results = await asyncio.gather(*(read_candidate(reader, url, query) for url in urls))
-    pages = tuple({page.id: page for page in results if page is not None}.values())
+    async with httpx.AsyncClient(trust_env=False, timeout=3) as dns_client:
+        transport = PublicPageTransport(
+            resolver=dns_client if settings.web_page_dns == "google" else None,
+            limits=httpx.Limits(max_keepalive_connections=0),
+        )
+        async with httpx.AsyncClient(transport=transport, trust_env=False) as reader:
+            results = await asyncio.gather(*(read_candidate(reader, url, query) for url in urls))
+    pages = tuple({page.id: page for page in results if page is not None}.values())[:PAGE_LIMIT]
     if not pages:
-        return WebSearch("unreadable", unverified_links=unverified_result_links(urls))
+        return WebSearch("unreadable", unverified_links=unverified_result_links(urls)[:PAGE_LIMIT])
     return WebSearch("partial" if upstream_failed or None in results else "ok", pages)

@@ -16,3 +16,4 @@ server:
 engines:
   - name: yandex
     disabled: false
+    timeout: 7.0

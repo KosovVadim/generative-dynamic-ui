@@ -227,6 +227,24 @@ const functions = [
     return (a.order === "asc" ? 1 : -1) * (typeof x === "number" && typeof y === "number" ? x - y : str(x).localeCompare(str(y), "ru", { numeric: true }));
   })),
   local("chooseText", "string", { condition: z.boolean(), whenTrue: z.string(), whenFalse: z.string() }, a => a.condition ? a.whenTrue : a.whenFalse),
+  local("equals", "boolean", { left: z.unknown(), right: z.unknown() }, a => a.left === a.right),
+  local("arithmetic", "number", { op: z.enum(["add", "subtract", "multiply", "divide", "min", "max"]), left: z.number(), right: z.number() }, a => {
+    const l = displayNumber(a.left), r = displayNumber(a.right);
+    if (a.op === "add") return l + r;
+    if (a.op === "subtract") return l - r;
+    if (a.op === "multiply") return l * r;
+    if (a.op === "divide") return r === 0 ? 0 : l / r;
+    if (a.op === "min") return Math.min(l, r);
+    return Math.max(l, r);
+  }),
+  local("openUrl", "void", { url: z.string().max(2048) }, a => {
+    try {
+      const target = new URL(a.url);
+      if (["https:", "http:"].includes(target.protocol) && !target.username && !target.password) {
+        window.open(target.href, "_blank", "noopener,noreferrer");
+      }
+    } catch { /* Ignore invalid URL. */ }
+  }),
   local("greaterThan", "boolean", { left: z.number(), right: z.number() }, a => a.left > a.right),
   local("makeItem", "object", { title: z.string().trim().min(1).max(200) }, a => ({ title: a.title })),
   local("numberMatches", "boolean", { answer: z.string(), expected: z.number(), tolerance: z.number().nonnegative() }, a => /^[-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(a.answer.trim()) && Math.abs(Number(a.answer.replace(",", ".")) - a.expected) <= a.tolerance),

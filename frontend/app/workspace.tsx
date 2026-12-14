@@ -27,20 +27,21 @@ function sourceLink(source: Source) {
 
 const webStatusText: Record<WebReport["status"], string> = {
   ok: "Варианты по открытым источникам",
-  partial: "Часть источников недоступна. Ниже — данные с прочитанных страниц.",
+  partial: "Варианты по прочитанным источникам",
   empty: "Поиск не нашёл страниц по этому запросу. Попробуйте изменить условия.",
   unreadable: "Поиск нашёл страницы, но сервер не смог прочитать их содержимое.",
   unavailable: "Сервис веб-поиска недоступен. Попробуйте отправить запрос позже.",
   unconfigured: "Веб-поиск пока не настроен на сервере.",
-  unconfirmed: "На прочитанных страницах не удалось подтвердить подходящие варианты. Попробуйте уточнить условия.",
+  unconfirmed: "Не удалось подтвердить варианты, которые подходят под ваши условия.",
 };
 
-function WebResults({ report, sources }: { report: WebReport; sources: Source[] }) {
+function WebResults({ report, sources, collapsible = false }: { report: WebReport; sources: Source[]; collapsible?: boolean }) {
   const links = (report.unverified_links ?? []).flatMap(value => {
     const url = webLink(value);
     return url ? [url] : [];
   });
-  return <section className="clarification web-results" aria-label="Результаты веб-поиска">
+  const count = report.findings.length || links.length;
+  const body = <>
     <p role="status">{webStatusText[report.status]}</p>
     {links.length > 0 && <>
       <p><strong>Ссылки из выдачи · не проверены</strong></p>
@@ -56,6 +57,7 @@ function WebResults({ report, sources }: { report: WebReport; sources: Source[] 
       return <li key={row.source_id}>
         <h3>{href ? <a href={href} target="_blank" rel="noreferrer">{title}</a> : title}</h3>
         {(!report.venues || !fields.includes(row.quote)) && <blockquote>{row.quote}</blockquote>}
+        {!report.venues && row.price && row.price !== row.quote && <p>{row.price}</p>}
         {report.venues && <dl>
           <div><dt>Вместимость</dt><dd>{row.capacity || "Уточнить у площадки"}</dd></div>
           <div><dt>Цена</dt><dd>{row.price || "Уточнить у площадки"}</dd></div>
@@ -63,7 +65,14 @@ function WebResults({ report, sources }: { report: WebReport; sources: Source[] 
         </dl>}
       </li>;
     })}</ul>}
-  </section>;
+  </>;
+  if (collapsible) {
+    return <details className="clarification web-results web-results-collapsible" aria-label="Результаты веб-поиска">
+      <summary>{report.findings.length > 0 ? `Проверенные источники (${count})` : `Источники и ссылки (${count})`}</summary>
+      {body}
+    </details>;
+  }
+  return <section className="clarification web-results" aria-label="Результаты веб-поиска">{body}</section>;
 }
 
 function Icon({ name }: { name: string }) {
@@ -554,7 +563,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
               <p>{item.clarification.plan}</p>
               <p><strong>{item.clarification.question}</strong></p>
             </div>}
-            {!item.busy && item.web_report && <WebResults report={item.web_report} sources={item.sources ?? []} />}
+            {!item.busy && item.web_report && !item.canvas && <WebResults report={item.web_report} sources={item.sources ?? []} />}
             {!item.busy && !item.canvas && !item.clarification && !item.web_report && item.answer && <p className="clarification">{item.answer}</p>}
             {(item.canvas || item.preview) && spec && <div className="canvas-content" data-loading={!!item.canvas && !!item.busy}>
               {item.canvas ?
@@ -562,6 +571,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
                 onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} />
                 : item.preview && <Surface key={item.preview.surfaceId} canvas={item.preview} spec={spec} streaming inert />}
             </div>}
+            {!item.busy && item.web_report && item.canvas && <WebResults report={item.web_report} sources={item.sources ?? []} collapsible />}
           </div>}
           {item.id === active && item.busy && !item.preview && !item.searching && (
               <div className="loader" role="status" aria-label="Собираем интерфейс">

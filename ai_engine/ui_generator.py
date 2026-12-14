@@ -17,6 +17,7 @@ from ai_engine.response_schema import projected_catalog, ui_schema
 from ai_engine.schemas import AgentRequest, AnalysisResult, SourceRef
 from ai_engine.security import wrap_untrusted
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
+from ai_engine.web_research import flight_planner_canvas, generate_web_plan
 from shared.generation_limits import UI_RESPONSE_TOKENS
 
 
@@ -45,6 +46,34 @@ async def run_ui_generator(
     rejected_messages=None,
 ) -> dict[str, Any]:
     """Run UI Generator within remaining token budget and return raw JSON payload."""
+    if "web_search" in tool_results and not request.current_ui_spec:
+        if analysis.needs_flights_tool:
+            fp = analysis.flight_params or {}
+            origin = str(fp.get("origin") or analysis.parameters.get("origin") or "Город вылета")
+            destination = str(fp.get("destination") or analysis.parameters.get("destination") or "Направление")
+            depart_date = str(fp.get("depart_date") or "2026-03-01")
+            try:
+                passengers = int(fp.get("passengers") or analysis.parameters.get("passengers") or 1)
+            except (TypeError, ValueError):
+                passengers = 1
+            web_info = tool_results["web_search"]
+            links = list(web_info.get("unverified_links") or []) + list((web_info.get("source_urls") or {}).values())
+            steps = [
+                f"{row.get('title')}: {row.get('quote')}" if row.get("title") else str(row.get("quote") or "")
+                for row in (web_info.get("verified_findings") or [])
+                if row.get("quote")
+            ]
+            return flight_planner_canvas(
+                f"Перелёт: {origin} — {destination}",
+                origin=origin,
+                destination=destination,
+                depart_date=depart_date,
+                passengers=passengers,
+                catalog_id=catalog.catalog_id,
+                steps=steps or None,
+                links=list(dict.fromkeys(links)),
+            )
+        return await generate_web_plan(request, analysis, tool_results["web_search"], catalog.catalog_id, llm_client, budget)
     # Give edits and repairs the space otherwise used by a design example.
     domain = "" if request.current_ui_spec is not None or validation_feedback else analysis.domain
     if (domain == "record_app" and mcp_candidate(request) and analysis.parameters.get("mcp") is True
@@ -60,6 +89,15 @@ async def run_ui_generator(
                                                               if k not in ("mcp", "fields")}})
         domain = ""
     system_prompt = build_ui_system_prompt(domain)
+    if "web_search" in tool_results:
+        system_prompt += (
+            "\nUse the verified web findings to build the requested plan. Use only these findings for claims "
+            "about real places or events. Keep unknown prices, dates and availability explicitly unknown. "
+            "Distinguish planning suggestions from verified facts. Sources are displayed beside the canvas. "
+            "Keep the canvas compact: use Column, Text, List or CheckBox. Show fixed dates in text. "
+            "If no findings are verified, give a useful provisional plan with general ideas, "
+            "without naming specific events or claiming that venues, times or prices were confirmed."
+        )
     options = {}
     available = budget.remaining_input_tokens()
     if getattr(llm_client, "supports_schema", False) is True:

@@ -676,3 +676,6 @@ button img { pointer-events: none; }
 .provider-settings :is(input, select) { width: 100%; padding: 8px; border: 1px solid var(--a2ui-line); border-radius: 9px; background: var(--paper); color: var(--ink); }
 .provider-settings button { padding: 8px; border-radius: 9px; background: var(--canvas); }
 .provider-settings button:disabled { opacity: .5; cursor: default; }
+.web-results-collapsible { margin-top: 18px; }
+.web-results-collapsible summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
+.web-results-collapsible[open] summary { margin-bottom: 10px; }

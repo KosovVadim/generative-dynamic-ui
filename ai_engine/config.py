@@ -31,6 +31,7 @@ class AISettings(BaseSettings):
     ai_star_model: str = "deepseek-v4.1-flash-1017"
     web_search_provider: Literal["searxng", "yandex", "tavily"] = "yandex"
     searxng_base_url: str = ""
+    web_page_dns: Literal["system", "google"] = "system"
     tavily_api_key: str = Field(default="", repr=False)
     yandex_search_api_key: str = Field(default="", repr=False)
     yandex_search_folder_id: str = ""

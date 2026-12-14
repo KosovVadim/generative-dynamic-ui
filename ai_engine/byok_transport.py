@@ -44,14 +44,17 @@ class PublicModelTransport(httpx.AsyncHTTPTransport):
     def __init__(self, *, limits: httpx.Limits = httpx.Limits()) -> None:
         super().__init__(trust_env=False, limits=limits)
 
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        url = request.url
-        self.validate_url(str(url))
+    async def resolve(self, url: httpx.URL) -> list[str]:
         records = await asyncio.get_running_loop().getaddrinfo(
             url.raw_host.decode("ascii"), url.port or (443 if url.scheme == "https" else 80),
             family=socket.AF_UNSPEC, type=socket.SOCK_STREAM,
         )
-        addresses = list(dict.fromkeys(record[4][0] for record in records))
+        return list(dict.fromkeys(record[4][0] for record in records))
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        url = request.url
+        self.validate_url(str(url))
+        addresses = await self.resolve(url)
         if not addresses or not all(is_public_address(ip) for ip in addresses):
             raise UnsafeModelEndpoint("Endpoint resolves to a non-public address.", request=request)
 

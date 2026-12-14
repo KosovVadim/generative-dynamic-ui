@@ -24,10 +24,10 @@ from ai_engine.schemas import AgentEvent, AgentRequest, SourceRef, ValidationRes
 from ai_engine.security import scan_prompt_injection
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
 from ai_engine.ui_generator import run_ui_generator
-from ai_engine.web_research import report_payload, verify_findings
+from ai_engine.web_research import plan_search_queries, report_payload, verify_findings, zero_budget
 from rag.retriever import LocalVectorRetriever, VectorRetriever
 from tools.registry import run_flight_search
-from tools.web_search import search_web
+from tools.web_search import merge_searches, search_web
 
 
 def _default_retriever(settings: AISettings) -> LocalVectorRetriever:
@@ -101,29 +101,49 @@ async def run_agent_loop(
                 yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})
                 return
 
+            tool_results: dict[str, Any] = {}
             web_query = analysis.web_query.strip()
+            active_goal = (
+                request.clarification_state.goal
+                if request.clarification_state and analysis.continues_task
+                else request.query
+            )
             if web_query and cfg.max_agent_steps > 0:
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "searching_web"})
                 started = time.monotonic()
-                search = await search_web(web_query, cfg)
+                if analysis.generate_canvas and cfg.max_agent_steps > 1:
+                    primary, alternate = plan_search_queries(web_query, analysis, active_goal)
+                    first, second = await asyncio.gather(search_web(primary, cfg), search_web(alternate, cfg))
+                    search = merge_searches(first, second)
+                    if search.status == "unavailable" and not _is_cancelled():
+                        search = await search_web(alternate, cfg)
+                else:
+                    search = await search_web(web_query, cfg)
                 elapsed = round((time.monotonic() - started) * 1000)
                 if _is_cancelled():
                     yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled"})
                     return
-                report = await verify_findings(search, analysis, client, budget)
+                report = await verify_findings(search, analysis, client, budget, active_goal)
                 yield AgentEvent(trace_id=trace_id, type="web_result", payload={
                     **report_payload(report, search), "ms": elapsed,
                 })
-                yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
-                yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})
-                return
+                if not analysis.generate_canvas or (not report.findings and zero_budget(analysis)):
+                    yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
+                    yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})
+                    return
+                tool_results["web_search"] = {
+                    "status": report.status,
+                    "verified_findings": [row.model_dump(exclude_none=True) for row in report.findings],
+                    "unverified_links": list(report.unverified_links),
+                    "source_urls": {page.id: page.url for page in search.pages},
+                }
 
             # Step 2: Bounded tool calls (RAG via MCP/retriever + optional flights)
             sources: list[SourceRef] = []
-            tool_results: dict[str, Any] = {}
+            used_web = "web_search" in tool_results
             steps_used = 0
 
-            if analysis.rag_queries and steps_used < cfg.max_agent_steps:
+            if not used_web and analysis.rag_queries and steps_used < cfg.max_agent_steps:
                 steps_used += 1
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "retrieving_docs"})
                 query_text = analysis.rag_queries[0]
@@ -161,10 +181,10 @@ async def run_agent_loop(
             final_validation = None
 
             rejected_messages = None
-            for attempt in range(2):
+            for attempt in range(1 if used_web else 2):
                 final_validation = None
                 stream_preview = (
-                    attempt == 0 and not request.current_ui_spec
+                    attempt == 0 and not request.current_ui_spec and not used_web
                     and not analysis.needs_flights_tool and getattr(client, "supports_preview", False) is True
                 )
                 queue: asyncio.Queue = asyncio.Queue()

@@ -676,7 +676,7 @@ def test_partial_clarification_survives_reload_and_json_repair(config, monkeypat
             else:
                 assert original in user_prompt and '"start_date":"20 декабря"' in user_prompt
                 if query == "Бюджет не знаю":
-                    assert '"deferred_fields":["бюджет"]' in user_prompt
+                    assert '"deferred_fields":["budget"]' in user_prompt
                 if len(attempts) == 1 or query == "Сбой":
                     raise LLMOutputParseError("Malformed JSON", {"input_tokens": 500, "output_tokens": attempts[-1]})
                 assert "compact JSON" in user_prompt
@@ -810,3 +810,206 @@ def test_venue_web_search_after_clarification_preserves_canvas(config, monkeypat
             assert result["sources"] == []
             assert selections == []
             assert result["web_report"]["unverified_links"] == ([url] if search_status == "unreadable" else [])
+
+
+@pytest.mark.parametrize("scenario", ["verified", "recovered", "blocked", "unconfirmed", "invalid_canvas"])
+def test_zero_budget_continues_web_plan(config, monkeypatch, scenario):
+    from tools.web_search import WebPage, WebSearch
+
+    url = "https://activities.example/free"
+    quote = "Вход свободный."
+    general_quote = "В центре есть скалодром."
+    another_venue = "Также доступен скалодром."
+    source_quote = f"{quote} {another_venue}"
+    queries = []
+    generated = []
+
+    async def web_search(query, settings):
+        queries.append(query)
+        if scenario == "recovered" and len(queries) <= 2:
+            return WebSearch("unavailable")
+        if scenario == "blocked" or query.endswith(" бесплатно"):
+            return WebSearch("unreadable", unverified_links=(url,))
+        text = general_quote if scenario == "unconfirmed" else source_quote
+        return WebSearch("ok", (WebPage("free", "Выставка", url, text),))
+
+    class Model:
+        async def complete_json(self, *, role, user_prompt, **kwargs):
+            if role == "analyst":
+                analysis = {"domain": "custom", "intent": "Спланировать отдых в Томске"}
+                if "last_clarification" in user_prompt:
+                    return {**analysis, "missing_fields": ["rough_budget"], "web_query": ""}, {}
+                return {**analysis, "missing_fields": [] if scenario == "invalid_canvas" else ["rough budget"],
+                        "web_query": "" if scenario == "verified" else "занятия Томск 20–30 декабря",
+                        "parameters": {"city": "Томск"},
+                        "clarification": {"plan": "Подберу занятия.", "question": "Уточните, пожалуйста: rough budget?"}}, {}
+            if "web_pages" in user_prompt:
+                assert '"budget": 0' in user_prompt
+                return {"venues": False, "findings": [{"source_id": "free", "title": "Выставка",
+                        "quote": general_quote if scenario == "unconfirmed" else source_quote,
+                        "capacity": None, "price": None, "availability": None}]}, {}
+            generated.append(user_prompt)
+            assert '"verified_findings"' in user_prompt and quote in user_prompt
+            assert another_venue not in user_prompt
+            if scenario == "invalid_canvas":
+                raise ValueError("Invalid web plan")
+            return {"title": "План отдыха", "steps": ["Посетить выставку"]}, {}
+
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setattr("backend.team_agent.create_llm_client", lambda settings: Model())
+    monkeypatch.setattr("ai_engine.agent_loop.search_web", web_search)
+    config.agent_mode = "team"
+    with TestClient(create_app(config)) as c:
+        login(c)
+        key = chat(c)
+        first = events(c, start(c, key, message="Спланируй активный отдых в Томске 20–30 декабря 2026 года. Найди актуальные варианты."))[-1][1]
+        assert first["clarification"]["question"].startswith("На какой примерный бюджет ориентироваться?")
+        assert "0 ₽" in first["clarification"]["question"]
+        feed = events(c, start(c, key, 1, "budget", "0"))
+        assert feed[-1][0] == "completed"
+        result = feed[-1][1]
+        if scenario == "verified":
+            assert set(queries) == {"Томск афиша активный отдых декабря 2026 бесплатно",
+                                    "Томск бесплатные катки лыжные трассы декабря 2026 расписание"}
+        else:
+            assert set(queries) == {"занятия Томск 20–30 декабря бесплатно",
+                                    "занятия Томск 20–30 декабря свободный вход расписание"}
+        assert len(queries) == (3 if scenario == "recovered" else 2)
+        assert "clarification" not in result
+        canvas = c.get("/api/chats/" + key).json()["canvas"]
+        if scenario in {"blocked", "unconfirmed"}:
+            assert not generated and not canvas
+            assert result["web_report"]["unverified_links"] == [url]
+            assert result["web_report"]["findings"] == []
+        else:
+            assert len(generated) == 1
+            assert result["web_report"]["findings"][0]["price"] == quote
+            step = canvas["components"]["step_0"]["text"]
+            assert step == ("Выставка — " + quote if scenario == "invalid_canvas" else "Посетить выставку")
+
+
+def test_unlimited_budget_tomsk_plan_avoids_repeated_question_and_moscow_results(config, monkeypatch):
+    from tools.web_search import WebPage, WebSearch
+
+    moscow_url = "https://www.afisha.ru/msk/rinks/"
+    tomsk_url = "https://rink.tomsk.example/schedule"
+    queries: list[str] = []
+
+    async def web_search(query, settings):
+        queries.append(query)
+        return WebSearch("ok", (
+            WebPage("msk", "Катки Москвы — афиша", moscow_url, "Главный каток Москвы открыт с 10:00."),
+            WebPage("tsk", "Каток на Новособорной в Томске", tomsk_url,
+                    "Каток на площади Новособорной в Томске открыт ежедневно. Прокат коньков 250 ₽."),
+        ))
+
+    class Model:
+        async def complete_json(self, *, role, user_prompt, **kwargs):
+            if role == "analyst":
+                if "last_clarification" not in user_prompt:
+                    return {
+                        "domain": "travel",
+                        "intent": "Отдых зимой",
+                        "parameters": {"period": "20–30 декабря", "destination": "Томск"},
+                        "missing_fields": ["interests", "rough_budget"],
+                        "web_query": "зимний отдых декабрь",
+                        "generate_canvas": True,
+                        "clarification": {"plan": "Сохраню даты.", "question": "Какие занятия вам интересны?"},
+                    }, {}
+                # Simulate DeepSeek failing to extract 'Активные' and dropping 'Томск' from web_query
+                return {
+                    "domain": "travel",
+                    "intent": "Отдых зимой",
+                    "continues_task": False,
+                    "missing_fields": ["interests", "rough_budget"],
+                    "web_query": "зимний отдых катки декабрь",
+                    "clarification": {"plan": "Уточню.", "question": "Какие занятия вам интересны?"},
+                }, {}
+            if "web_pages" in user_prompt:
+                assert moscow_url not in user_prompt
+                return {"findings": [{"source_id": "s1", "title": "Каток на Новособорной в Томске",
+                                      "quote": "p1", "price": "p2"}]}, {}
+            return {
+                "title": "Активный отдых в Томске (20–30 декабря)",
+                "steps": [{"day": "21 декабря (предложение)", "activity": "Каток на площади Новособорной, прокат 250 ₽"}],
+            }, {}
+
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setattr("backend.team_agent.create_llm_client", lambda settings: Model())
+    monkeypatch.setattr("ai_engine.agent_loop.search_web", web_search)
+    config.agent_mode = "team"
+
+    with TestClient(create_app(config)) as c:
+        login(c)
+        key = chat(c)
+        first = events(c, start(c, key, message="Привет, помоги спланировать отдых в Томске с 20 по 30 декабря"))[-1][1]
+        assert "интерес" in first["clarification"]["question"].casefold()
+
+        second = events(c, start(c, key, 1, "interests", "Активные"))[-1][1]
+        assert "бюджет" in second["clarification"]["question"].casefold()
+        assert not queries
+
+        third = events(c, start(c, key, 2, "budget", "Неограниченный"))
+        assert third[-1][0] == "completed"
+        result = third[-1][1]
+        assert "clarification" not in result
+        assert all("томск" in q.casefold() for q in queries)
+        assert len(result["web_report"]["findings"]) == 1
+        assert result["web_report"]["findings"][0]["source_id"] == "tsk"
+        canvas = c.get("/api/chats/" + key).json()["canvas"]
+        assert "Новособорной" in canvas["components"]["step_0"]["text"]
+        kinds = {node["component"] for node in canvas["components"].values()}
+        assert {"Slider", "ChoicePicker", "CheckBox", "Button", "Tabs", "Metric"} <= kinds
+
+
+def test_flight_request_with_unconfirmed_web_search_still_builds_interactive_flight_ui(config, monkeypatch):
+    from tools.web_search import WebPage, WebSearch
+
+    agg_url = "https://www.aviasales.ru/countries/maldivy"
+
+    async def web_search(query, settings):
+        return WebSearch("ok", (WebPage("agg1", "Авиабилеты на Мальдивы", agg_url, "Поиск дешёвых авиабилетов онлайн."),))
+
+    class Model:
+        async def complete_json(self, *, role, user_prompt, **kwargs):
+            if role == "analyst":
+                if "last_clarification" not in user_prompt:
+                    return {
+                        "domain": "travel",
+                        "intent": "plan flight",
+                        "parameters": {"origin": "Томск", "destination": "Мальдивы", "travel_dates": "1-20 марта 2026"},
+                        "missing_fields": ["passengers"],
+                        "web_query": "перелёт из Томска на Мальдивы 1-20 марта 2026",
+                        "generate_canvas": True,
+                        "clarification": {"plan": "Уточню пассажиров.", "question": "Сколько пассажиров летит?"},
+                    }, {}
+                return {
+                    "domain": "travel",
+                    "intent": "plan flight",
+                    "continues_task": True,
+                    "parameters": {"passengers": 1},
+                    "resolved_fields": ["passengers"],
+                    "web_query": "перелёт из Томска на Мальдивы 1-20 марта 2026",
+                    "generate_canvas": True,
+                }, {}
+            # Simulate JS-only aggregator returning 0 confirmed dated flight quotes
+            return {"venues": False, "findings": []}, {}
+
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setattr("backend.team_agent.create_llm_client", lambda settings: Model())
+    monkeypatch.setattr("ai_engine.agent_loop.search_web", web_search)
+    config.agent_mode = "team"
+
+    with TestClient(create_app(config)) as c:
+        login(c)
+        key = chat(c)
+        first = events(c, start(c, key, message="Помоги спланировать полёт из Томска на Мальдивы 1-20 марта 2026"))[-1][1]
+        assert "пассажир" in first["clarification"]["question"].casefold()
+
+        second = events(c, start(c, key, 1, "pax", "1"))
+        assert second[-1][0] == "completed"
+        canvas = c.get("/api/chats/" + key).json()["canvas"]
+        assert canvas["surfaceId"] == "flights"
+        kinds = {node["component"] for node in canvas["components"].values()}
+        assert {"DateTimeInput", "Slider", "NumberInput", "ChoicePicker", "Switch", "Button", "Tabs"} <= kinds
+        assert len(canvas["state"]["server"]["offers"]) > 0
