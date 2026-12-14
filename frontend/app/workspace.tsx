@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Check, Pencil, StopCircle, X } from "lucide-react";
+import { ArrowUp, Check, StopCircle, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
@@ -297,7 +297,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
           // Focus in the tap handler so iOS can open the keyboard.
           flushSync(() => setExpanded(true));
           input.current?.focus({ preventScroll: true });
-        }}>{tab.busy ? <StopCircle /> : <Pencil />}</button>}
+        }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
       <form className="composer-form" inert={!shown} onSubmit={submit}>
         <AttachmentComposer open={attachmentsOpen} touch={mobile} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <div className="composer-viewport">

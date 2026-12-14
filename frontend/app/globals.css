@@ -456,6 +456,7 @@ button img { pointer-events: none; }
     transition: opacity 180ms, transform var(--duration) var(--morph);
   }
   .mobile-edit svg { width: 25px; height: 25px; }
+  .mobile-edit img { width: 30px; height: 30px; }
   .composer-anchor[data-open=true] .mobile-edit,
   .workbench[data-focus=true] .composer-anchor[data-generating=false] .mobile-edit { opacity: 0; pointer-events: none; visibility: hidden; }
   .composer-form { transform: translateY(14px) scale(.92); transform-origin: right bottom; }
