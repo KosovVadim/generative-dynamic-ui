@@ -18,9 +18,9 @@ async def create_register(db, owner, title, fields):
     class AnalystFixture:
         async def complete_json(self, *, role, system_prompt, **kwargs):
             assert role == "analyst" and "record_app" in system_prompt
-            return AnalysisResult(domain="record_app", intent=title, parameters={"fields": fields}).model_dump(), {}
+            return AnalysisResult(domain="record_app", intent=title, parameters={"fields": fields, "mcp": True}).model_dump(), {}
 
-    request = AgentRequest(session_id=owner, query=title)
+    request = AgentRequest(session_id=owner, query=title + " с доступом через MCP")
     events = [e async for e in run_agent_loop(request, llm_client=AnalystFixture())]
     spec, = [e.payload for e in events if e.type == "a2ui_spec"]
     canvas = apply_messages({}, spec["messages"])
@@ -68,3 +68,40 @@ async def test_roundtrip(tmp_path, title, record):
         assert row.pop("id") and row == record
     finally:
         await db.engine.dispose()
+
+
+@pytest.mark.parametrize("query", [
+    "Веди мою домашнюю библиотеку, добавь Дюну",
+    "Создай доску подкастов с четырьмя примерами",
+    "Список для похода с подсчётом веса",
+    "Сделай CRM без MCP", "MCP не нужен, хочу доску", "Build a register without MCP",
+])
+async def test_normal_tasks_ignore_wrong_record_classification(query):
+    class Client:
+        async def complete_json(self, role, system_prompt, **kwargs):
+            if role == "analyst":
+                assert "record_app" not in system_prompt
+                return dict(domain="record_app", intent=query, suggested_components=["EditableDataGrid"],
+                            parameters=dict(mcp=True, fields=[dict(key="name", label="Имя", format="text")])), {}
+            from ai_engine.catalog import get_catalog
+            return dict(messages=[dict(version="1.0", createSurface=dict(
+                surfaceId="normal", catalogId=get_catalog().catalog_id,
+                components=[dict(id="root", component="Text", text="OK")]))]), {}
+
+    events = [e async for e in run_agent_loop(AgentRequest(session_id="test", query=query), llm_client=Client())]
+    spec, = [e.payload for e in events if e.type == "a2ui_spec"]
+    assert apply_messages({}, spec["messages"])["surfaceId"] == "normal"
+
+
+def test_mcp_seed_rows_are_typed():
+    from ai_engine.records import RecordSchema, mcp_candidate
+    from ai_engine.catalog import get_catalog
+
+    assert mcp_candidate(AgentRequest(session_id="test", query="Реестр с доступом через MCP"))
+    assert not mcp_candidate(AgentRequest(session_id="test", query="Обнови MCP", current_ui_spec={}))
+    fields = [dict(key="name", label="Название", format="text"), dict(key="count", label="Остаток", format="number")]
+    schema = RecordSchema(fields=fields, rows=[dict(name="B", count=3)])
+    canvas = apply_messages({}, schema.compile(get_catalog().catalog_id)["messages"])
+    assert canvas["state"]["user"]["records"] == [dict(name="B", count=3, id="seed0")]
+    with pytest.raises(ValueError):
+        RecordSchema(fields=fields, rows=[dict(name="B", count="три")])

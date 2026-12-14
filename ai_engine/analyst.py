@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from ai_engine.catalog import get_catalog
+from ai_engine.records import mcp_candidate
 from ai_engine.context_builder import build_analyst_user_message
 from ai_engine.llm_client import BaseLLMClient, LLMOutputParseError
 from ai_engine.prompts.analyst import ANALYST_SYSTEM_PROMPT
@@ -21,11 +22,19 @@ async def run_analyst(
     user_msg = build_analyst_user_message(request)
     system = ANALYST_SYSTEM_PROMPT
     system += (
-        "\nFor a new persistent editable register, journal or MCP records app without external data, "
-        "use domain record_app, suggested_components [\"EditableDataGrid\"], no rag_queries. "
-        "Infer parameters.fields as 1-10 objects {key, label, format}. Use unique lowercase English "
-        "snake_case keys excluding id, labels in user language, format text or number. Do not invent rows."
+        "\nPersistence is automatic. Choose controls for the requested workflow. Preserve supplied "
+        "records, requested examples and calculations. Prefer Kanban for stage boards, "
+        "List with CheckBox for checklists. Avoid empty grids for populated tasks."
     )
+    if mcp_candidate(request):
+        system += (
+            "\nOnly when explicitly asked to expose a new register to agents through MCP, "
+            "use domain record_app and parameters.mcp=true. Mere mentions, explanations and "
+            "negations do not qualify. Infer parameters.fields as 1-10 objects {key,label,format}, "
+            "unique lowercase English snake_case keys excluding id, localized labels, format text "
+            "or number. Put supplied records or explicitly requested samples in parameters.rows "
+            "as objects matching all fields, without id. Otherwise use an empty array."
+        )
     schema_tokens = 0
     if getattr(llm_client, "supports_schema", False) is True:
         system = system.replace("Set suggested_components to [].",
