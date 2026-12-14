@@ -748,7 +748,7 @@ def test_venue_web_search_after_clarification_preserves_canvas(config, monkeypat
                             "web_query": "площадки для корпоратива Томск 30 гостей",
                             "rag_queries": ["это не должно вызвать RAG"]}, {}
                 if "варианты площадок" in user_prompt:
-                    return {**analysis, "web_query": "площадки Томск", "missing_fields": ["guests"],
+                    return {**analysis, "web_query": "площадки Томск", "missing_fields": ["guests", "rental_date"],
                             "clarification": {"plan": "Найду площадки в Томске.", "question": "Сколько гостей?"}}, {}
                 return {"domain": "custom", "intent": "Список подготовки"}, {}
             if "web_pages" not in user_prompt:

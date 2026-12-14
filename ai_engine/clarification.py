@@ -9,14 +9,17 @@ def continue_analysis(request: AgentRequest, analysis: AnalysisResult) -> Analys
     previous = request.clarification_state if analysis.continues_task else None
     parameters = dict(previous.parameters) if previous else {}
     parameters.update(analysis.parameters)
-    required = (previous.missing_fields if previous else []) + analysis.missing_fields
+    pending = previous.missing_fields if previous else []
     deferred = (previous.deferred_fields if previous else []) + analysis.deferred_fields
+    if analysis.web_query.strip() and not analysis.missing_fields and analysis.clarification is None:
+        # A usable search can leave earlier filters open after the Analyst reevaluates what's needed.
+        deferred += pending
 
     def unknown(key: str) -> bool:
         value = parameters.get(key)
         return value is None or value in ([], {}) or (isinstance(value, str) and not value.strip())
 
-    unresolved = [key for key in dict.fromkeys(required) if key.strip() and unknown(key)]
+    unresolved = [key for key in dict.fromkeys(pending + analysis.missing_fields) if key.strip() and unknown(key)]
     resolved = set(analysis.resolved_fields) - set(analysis.missing_fields)
     deferred = [key for key in dict.fromkeys(deferred) if key.strip() and unknown(key) and key not in resolved]
     missing = [key for key in unresolved if key not in resolved and key not in deferred]
