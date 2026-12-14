@@ -36,7 +36,8 @@ function jump(event: MouseEvent, id?: string) {
     const motion =
       !scroll.closest("[data-motion=false]") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     scroll.scrollTo({
-      top: scroll.scrollTop + block.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 24,
+      top: scroll.scrollTop + block.getBoundingClientRect().top - scroll.getBoundingClientRect().top -
+        Math.max(24, parseFloat(getComputedStyle(scroll).scrollPaddingTop) || 0),
       behavior: motion ? "smooth" : "instant",
     });
     block.focus({ preventScroll: true });
