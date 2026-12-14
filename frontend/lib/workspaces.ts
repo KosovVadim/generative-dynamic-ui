@@ -8,6 +8,7 @@ import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type W
 
 export type Tab = Workspace & {
   draft: string; busy?: boolean; preview?: Canvas | null; error?: string;
+  generationStage?: "analyzing" | "searching" | "generating";
   epoch: number; generationReady?: number; showGuide?: boolean; proposal?: Proposal;
 };
 
@@ -228,7 +229,7 @@ export function useWorkspaces(demo: boolean) {
     if (!prompt || jobs.has(id)) return;
     const job: Job = { controller: new AbortController() };
     jobs.set(id, job);
-    patch(id, { busy: true, draft: "", error: "", proposal: undefined });
+    patch(id, { busy: true, generationStage: "analyzing", draft: "", error: "", proposal: undefined });
     try {
       if (demo) {
         await new Promise(resolve => setTimeout(resolve, 1350));
@@ -256,7 +257,9 @@ export function useWorkspaces(demo: boolean) {
       let sources = ref.current.tabs[id].sources;
       let changed = false;
       await api.stream(run.events, event => {
-        if (event.stage === "preview" && event.a2ui) {
+        if (event.stage === "analyzing" || event.stage === "searching" || event.stage === "generating") {
+          patch(id, { generationStage: event.stage });
+        } else if (event.stage === "preview" && event.a2ui) {
           preview = event.a2ui.reduce(apply, preview);
           if (preview?.components.root) patch(id, { preview });
         } else if (event.stage === "a2ui" && event.message) {

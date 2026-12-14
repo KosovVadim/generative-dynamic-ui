@@ -322,7 +322,14 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
   </>;
 }
 
-function GenerationFeedback({ busy, ready, motion, canvas }: {
+const stageLabels = {
+  analyzing: "Разбираю задачу",
+  searching: "Ищу материалы",
+  generating: "Собираю интерфейс",
+};
+
+function GenerationFeedback({ busy, ready, motion, canvas, stage, streaming }: {
+  stage: Tab["generationStage"]; streaming: boolean;
   busy: boolean; ready: number; motion: boolean; canvas: { current: HTMLDivElement | null };
 }) {
   const seen = useRef(ready);
@@ -338,16 +345,24 @@ function GenerationFeedback({ busy, ready, motion, canvas }: {
         { opacity: 1, offset: .32, easing: "ease-in-out" },
         { opacity: 0 },
       ],
-      { duration: 760 },
+      { duration: 1450 },
     );
     const pulse = canvas.current?.animate(
       [{ transform: "scale(1)" }, { transform: "scale(1.004)", offset: .32 }, { transform: "scale(1)" }],
-      { duration: 480, easing: "ease-in-out" },
+      { duration: 640, easing: "ease-in-out" },
     );
     return () => { glow?.cancel(); pulse?.cancel(); };
   }, [busy, ready, motion, canvas]);
 
-  return <div className="generation-glow" ref={edge} aria-hidden="true" />;
+  return <>
+    <div className="generation-glow working" data-busy={busy} data-streaming={streaming} aria-hidden="true" />
+    <div className="generation-glow" ref={edge} aria-hidden="true" />
+    <div className="generation-status" role="status" aria-atomic="true">
+      {Object.entries(stageLabels).map(([key, text]) =>
+        <span key={key} aria-hidden={!busy || streaming || key !== stage}>{text}</span>
+      )}
+    </div>
+  </>;
 }
 
 function ProviderSettings({ active, apply }: { active?: BYOK; apply: (settings?: BYOK) => void }) {
@@ -506,11 +521,6 @@ export default function Workspace({ demo }: { demo: boolean }) {
                 : item.preview && <Surface key={item.preview.surfaceId} canvas={item.preview} spec={spec} streaming inert />}
             </div>}
           </div>}
-          {item.id === active && item.busy && !item.preview && (
-              <div className="loader" role="status" aria-label="Собираем интерфейс">
-                <i /><i /><i /><i /><i />
-              </div>
-          )}
         </section>
       ))}
     </div>
@@ -519,7 +529,8 @@ export default function Workspace({ demo }: { demo: boolean }) {
     <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
       onClick={() => setFocused(value => !value)} />
 
-    <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} ready={tab.generationReady ?? 0} motion={motion} canvas={canvas} />
+    <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} stage={tab.generationStage}
+      streaming={!!tab.preview && !tab.canvas && !!spec} ready={tab.generationReady ?? 0} motion={motion} canvas={canvas} />
     {tab.busy && !mobile && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
     <Composer key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
         files={attachmentDrafts[active] ?? []} addFiles={addFiles} removeFile={removeFile}
