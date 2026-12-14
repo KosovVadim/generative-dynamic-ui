@@ -108,36 +108,45 @@ async def run_agent_loop(
             # Step 2: Bounded tool calls (RAG via MCP/retriever + optional flights)
             sources: list[SourceRef] = []
             tool_results: dict[str, Any] = {}
-            steps_used = 0
-
-            if analysis.rag_queries and steps_used < cfg.max_agent_steps:
-                steps_used += 1
+            docs = bool(analysis.rag_queries) and cfg.max_agent_steps > 0
+            flights = analysis.needs_flights_tool and cfg.max_agent_steps > int(docs)
+            if docs:
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "retrieving_docs"})
-                query_text = analysis.rag_queries[0]
-                if search_docs is None:
-                    rag_retriever = retriever or _default_retriever(cfg)
-                    sources = rag_retriever.search(query_text, top_k=cfg.rag_top_k)
-                else:
-                    try:
-                        async with asyncio.timeout(cfg.mcp_call_timeout_seconds):
-                            sources = await search_docs(query_text, cfg.rag_top_k)
-                    except Exception:
-                        yield AgentEvent(trace_id=trace_id, type="error", payload={"code":"search_unavailable"})
-                        return
-                yield AgentEvent(
-                    trace_id=trace_id,
-                    type="sources",
-                    payload={"sources": [s.model_dump() for s in sources]},
-                )
-
-            if analysis.needs_flights_tool and steps_used < cfg.max_agent_steps:
-                steps_used += 1
+            if flights:
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "calling_flights_tool"})
-                flight_args = dict(analysis.flight_params)
-                flight_args["params_version"] = request.params_version
-                flight_res = await run_flight_search(flight_args, timeout_seconds=cfg.mcp_call_timeout_seconds)
-                tool_results["search_flights"] = flight_res
-                yield AgentEvent(trace_id=trace_id, type="tool_result", payload={"tool": "search_flights", "result": flight_res})
+
+            # These are independent read operations. Keep emission order stable and
+            # own the task until completion even if the consumer closes the stream.
+            flight_task = None
+            if flights:
+                flight_args = dict(analysis.flight_params, params_version=request.params_version)
+                flight_task = asyncio.create_task(run_flight_search(
+                    flight_args, timeout_seconds=cfg.mcp_call_timeout_seconds))
+            try:
+                if docs:
+                    query_text = analysis.rag_queries[0]
+                    if search_docs is None:
+                        rag_retriever = retriever or _default_retriever(cfg)
+                        sources = await asyncio.to_thread(rag_retriever.search, query_text, top_k=cfg.rag_top_k)
+                    else:
+                        try:
+                            async with asyncio.timeout(cfg.mcp_call_timeout_seconds):
+                                sources = await search_docs(query_text, cfg.rag_top_k)
+                        except Exception:
+                            yield AgentEvent(trace_id=trace_id, type="error", payload={"code":"search_unavailable"})
+                            return
+                    yield AgentEvent(trace_id=trace_id, type="sources",
+                                     payload={"sources": [s.model_dump() for s in sources]})
+                if flight_task:
+                    flight_res = await flight_task
+                    tool_results["search_flights"] = flight_res
+                    yield AgentEvent(trace_id=trace_id, type="tool_result",
+                                     payload={"tool": "search_flights", "result": flight_res})
+            finally:
+                if flight_task and not flight_task.done():
+                    flight_task.cancel()
+                if flight_task:
+                    await asyncio.gather(flight_task, return_exceptions=True)
 
             if _is_cancelled():
                 yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled", "message": "Cancelled"})
@@ -174,7 +183,7 @@ async def run_agent_loop(
                         try:
                             while (message := await queue.get()) is not None:
                                 if "createSurface" in message:
-                                    preview = validator.validate({"messages": [message]}, grounded_sources=sources)
+                                    preview = await asyncio.to_thread(validator.validate, {"messages": [message]}, grounded_sources=sources)
                                     if preview.valid and preview.sanitized_spec is not None:
                                         yield AgentEvent(trace_id=trace_id, type="a2ui_preview", payload=preview.sanitized_spec)
                             raw_ui = await task

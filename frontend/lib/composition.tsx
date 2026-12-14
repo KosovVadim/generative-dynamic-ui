@@ -3,6 +3,7 @@
 import { createComponentImplementation } from "@a2ui/react";
 import { CommonSchemas as C } from "@a2ui/web_core/v1_0";
 import type { ComponentContext } from "@a2ui/web_core";
+import { ArrowUpRight } from "lucide-react";
 import { wikiPhoto } from "./wiki-photo";
 import { useEffect, useState, type MouseEvent } from "react";
 import { z } from "zod";
@@ -160,7 +161,7 @@ const MediaTile = createComponentImplementation(
           <strong>{props.title}</strong>
           {props.subtitle}
           {props.detail && <> · {props.detail}</>}
-          {props.jumpTo && " ↗"}
+          {props.jumpTo && <ArrowUpRight size={16} aria-hidden="true" />}
         </span>
       </Tag>
     );

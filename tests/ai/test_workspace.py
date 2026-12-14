@@ -9,8 +9,9 @@ from backend.canvas import apply_messages
 EXAMPLES = {
     "matrix": dict(columns=[dict(label=k, kind=k) for k in ("resource", "start", "end", "boolean")],
                    rows=[["A", "18:00", "19:00", "false"], ["B", "18:30", "20:00", "true"]], guide="Edit"),
-    "curate": dict(title="Выставки", unit="Зал", currency="₽", views=["covers", "map", "gallery", "editor"],
-                   sections=[dict(label=name, reason="Коллекция", location=dict(lat=48., lon=16., article=name),
+    "curate": dict(title="Выставки", unit="Зал", currency="₽", views=[dict(mode="split", surface="paper", gap="small", blocks=["map", "gallery"]),
+                  dict(mode="stack", surface="plain", gap="normal", blocks=["covers", "editor"])],
+                   sections=[dict(label=name, reason="Коллекция", article=None, location=dict(lat=48., lon=16., article=name),
                                   options=[dict(title="Зал", description="Скульптура", category="Классика",
                                                 selected=True, price=None, article=None)]) for name in ("Vienna", "Linz")],
                    guide="Выберите зал")
@@ -64,3 +65,62 @@ def test_locations_required():
     with pytest.raises(ValueError):
         workspace.Spatial.model_validate(dict(EXAMPLES["curate"], sections=[
             dict(EXAMPLES["curate"]["sections"][0], location=None)]))
+
+
+def test_layout_preserves_order_and_omits_unrequested_editor():
+    from backend.team_canvas import apply_team
+
+    raw = dict(EXAMPLES["curate"])
+    raw["views"] = raw["views"][:1]
+    canvas = apply_team({}, workspace.Curation.model_validate(raw).compile(get_catalog().catalog_id)["messages"])
+    nodes = canvas["components"]
+    assert nodes["root"]["children"] == ["band0", "covers"]
+    assert nodes["band0"]["children"] == ["map", "details"]
+    assert nodes["band0"]["mode"] == "split"
+    assert "editor" not in nodes
+
+
+def test_subject_without_coordinates():
+    from backend.team_canvas import apply_team
+
+    raw = dict(EXAMPLES["curate"])
+    raw["sections"] = [dict(raw["sections"][0], location=None, label="Фотоаппарат", article="Nikon D850")]
+    canvas = apply_team({}, workspace.Curation.model_validate(raw).compile(get_catalog().catalog_id)["messages"])
+    nodes = canvas["components"]
+    assert "map" not in nodes
+    assert nodes["tile0"]["asset"] == "wiki|subject||Nikon D850"
+
+
+async def test_parallel_tools(monkeypatch):
+    import asyncio
+    from ai_engine import agent_loop
+    from ai_engine.schemas import AnalysisResult
+
+    started = asyncio.Event()
+    docs_started = asyncio.Event()
+
+    async def analyst(**kwargs):
+        return AnalysisResult(domain="custom", intent="test", needs_flights_tool=True, rag_queries=["test"])
+
+    async def flights(*args, **kwargs):
+        started.set()
+        await docs_started.wait()
+        return {"offers": []}
+
+    async def docs(*args):
+        docs_started.set()
+        await asyncio.wait_for(started.wait(), 1)
+        return []
+
+    monkeypatch.setattr(agent_loop, "run_analyst", analyst)
+    monkeypatch.setattr(agent_loop, "run_flight_search", flights)
+    stream = run_agent_loop(AgentRequest(session_id="test", query="test"), llm_client=object(), search_docs=docs)
+    try:
+        events = []
+        async for e in stream:
+            events.append(e.type)
+            if e.type == "tool_result":
+                break
+        assert events[-2:] == ["sources", "tool_result"]
+    finally:
+        await stream.aclose()

@@ -654,3 +654,19 @@
   .generated-map .leaflet-container { height: clamp(210px, 72cqw, 300px); }
   .co-cost input { min-height: 44px; font-size: 16px; }
 }
+
+/* A gallery can live in a narrow pane even on a wide screen. */
+.co-gallery { container-type: inline-size; min-width: 0; }
+@container (max-width: 620px) {
+  .co-gallery > .co-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .co-gallery > .co-line { align-items: flex-start; flex-direction: column; }
+  .co-gallery .co-tabs { max-width: 100%; border-radius: 20px; }
+  .co-gallery .co-tabs button { overflow-wrap: anywhere; min-width: 0; }
+}
+@container (max-width: 300px) {
+  .co-gallery > .co-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.co-tile > span svg { vertical-align: middle; }
+.co-tile:not(:has(img)) {
+  background: linear-gradient(125deg, #566963, #344044);
+}

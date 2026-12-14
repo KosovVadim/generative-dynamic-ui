@@ -44,18 +44,31 @@ class Section(Record):
     label: Text
     reason: Text
     location: Place | None
+    article: str | None = Field(max_length=80, pattern=r"^[^|/:?#]+$")
     options: list[Option] = Field(min_length=1, max_length=10)
 
 
 def asset(place, article):
+    if not place:
+        return f"wiki|subject||{article.strip()}"
     return f"wiki|{place.lat:.3f}|{place.lon:.3f}|{article.strip()}"
+
+
+View = Literal["covers", "map", "gallery", "editor", "total"]
+
+
+class Band(Record):
+    mode: Literal["stack", "split", "grid"]
+    surface: Literal["plain", "paper", "tint"]
+    gap: Literal["small", "normal", "large"]
+    blocks: list[View] = Field(min_length=1, max_length=5)
 
 
 class Curation(Record):
     title: Text
     unit: Text
     currency: str = Field(min_length=1, max_length=6)
-    views: list[Literal["covers", "map", "gallery", "editor", "total"]] = Field(min_length=1, max_length=5)
+    views: list[Band] = Field(min_length=1, max_length=5)
     sections: list[Section] = Field(min_length=1, max_length=8)
     guide: str = Field(max_length=72)
 
@@ -66,14 +79,28 @@ class Curation(Record):
             if place:
                 markers.append(dict(id=f"g{i}", label=section.label, position=dict(lat=place.lat, lon=place.lon)))
             choices = [Choice(**o.model_dump(exclude={"article"}),
-                              mediaId=asset(place, o.article) if place and o.article else None)
+                              mediaId=asset(place, o.article) if o.article else None)
                        for o in section.options]
             groups.append(Group(label=section.label, slots=[Slot(title=section.label, choices=choices)]))
-        views = list(dict.fromkeys(["covers", *self.views, "gallery", "editor"]))
-        if not markers and "map" in views:
-            views.remove("map")
-        if markers and "map" not in views:
-            views.insert(1, "map")
+        # Preserve first placement, including when an incomplete preview lacks a later marker.
+        available = {"covers", "gallery", "editor"}
+        if markers:
+            available.add("map")
+        if any(o.price is not None for section in self.sections for o in section.options):
+            available.add("total")
+        bands, views = [], []
+        for band in self.views:
+            blocks = []
+            for block in band.blocks:
+                if block in available and block not in views:
+                    views.append(block)
+                    blocks.append(block)
+            if blocks:
+                bands.append((band, blocks))
+        for required in ("covers", "map", "gallery"):
+            if required in available and required not in views:
+                views.append(required)
+                bands.append((None, [required]))
         plan = CollectionPlan(groups=groups, title=self.title, unit=self.unit, currency=self.currency,
                               views=[v for v in views if v not in ("covers", "map")])
         result = plan.compile(catalog_id)
@@ -81,7 +108,7 @@ class Curation(Record):
         surface["dataModel"]["user"]["plan"]["reorderGroups"] = True
         nodes = surface["components"]
         fixed = surface["dataModel"]["fixed"]
-        nodes[0]["children"] = views
+        root = nodes[0]["children"] = []
         selection = {"@path": "/user/selection"}
 
         def add(key, kind, **props):
@@ -97,14 +124,25 @@ class Curation(Record):
                 pairs.append(add(f"row{i}", "Layout", mode=mode, children=row))
             children = []
             row.append(add(f"entry{i}", "Layout", mode="stack", gap="small", children=children))
-            if place := section.location:
+            place = section.location
+            if place or section.article:
                 children.append(add(f"tile{i}", "MediaTile", title=section.label,
-                                    asset=asset(place, place.article), value=f"g{i}",
+                                    asset=asset(place, place.article if place else section.article), value=f"g{i}",
                                     selectedId=selection, jumpTo="details"))
             else:
                 children.append(add(f"name{i}", "Typography", variant="heading", text=section.label))
             children.append(add(f"reason{i}", "Typography", variant="body", text=section.reason))
-        views[views.index("gallery")] = add("details", "Layout", mode="stack", children=["gallery"])
+        add("details", "Layout", mode="stack", children=["gallery"])
+        for index, (band, blocks) in enumerate(bands):
+            children = ["details" if key == "gallery" else key for key in blocks]
+            if band is None or (len(children) == 1 and band.surface == "plain"):
+                root.extend(children)
+                continue
+            mode = band.mode if len(children) > 1 else "stack"
+            if mode == "split" and len(children) > 2:
+                mode = "stack"
+            root.append(add(f"band{index}", "Layout", mode=mode, children=children,
+                            surface=band.surface, gap=band.gap))
         if markers:
             fixed["markers"] = markers
             add("map", "Map", markers={"@path": "/fixed/markers"}, selectedId=selection)
@@ -233,9 +271,15 @@ Options are individual nearby experiences within that place, not alternative des
 For a recommendation lead with your strongest pick. Give concrete details and disadvantages. Avoid slogans.
 Guide can mention picking an option to add it to the list. No automatic comparison or filtering claims.
 For geographic subjects include real coordinates and exact English Wikipedia article titles for photos,
-including landmarks in options. Otherwise location and articles null. Include 2-4 useful options per section.
+including landmarks in options. For places use location.article, section.article null.
+For a public physical subject without coordinates, set location null and section.article to the exact
+English Wikipedia title of the object for its photo. Use option.article only for specific pictured objects.
+Never send private names, addresses, user text or unknown article titles. Use null for those. Include 2-4 useful options per section.
 Select a thoughtful starting subset. The user can add/remove options within each section and reorder.
-Choose views in useful order. Covers and gallery and editor always appear, map for locations.
+Compose views as ordered bands of blocks. Use covers and gallery once, map for locations.
+Use split for related panes such as map and gallery on desktop, stack for a reading sequence,
+grid for peers. Keep covers full width. Paper or tint groups a decision. Avoid nested decoration.
+Include editor only for a user-managed ordered plan or list. Without editor, choices toggle in gallery only.
 Use total only for meaningful prices. Unknown prices null. Unit labels the ordered sections. Title labels gallery.
 """ if issubclass(model, Curation) else """
 All rows are ordered arrays of strings, one cell per column. For repeat runs use adjacent boolean columns per version
