@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from ai_engine.a2ui_validator import A2UIValidator
 from ai_engine.analyst import run_analyst
+from ai_engine.surface_repair import prepare_new_surface, remove_unused_labels
 from ai_engine.byok_transport import UnsafeModelEndpoint
 from ai_engine.catalog import A2UICatalog, get_catalog
 from ai_engine.config import AISettings, get_settings
@@ -197,6 +198,8 @@ async def run_agent_loop(
 
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "validating_ui", "attempt": attempt + 1})
                 current = request.current_ui_spec or {}
+                if not current:
+                    raw_ui = prepare_new_surface(raw_ui, ui_catalog.catalog_id)
                 messages = raw_ui.get("messages") if isinstance(raw_ui, dict) else None
                 starts_with_create = isinstance(messages, list) and any(
                     isinstance(message, dict) and "createSurface" in message for message in messages
@@ -205,6 +208,12 @@ async def run_agent_loop(
                 final_validation = validator.validate(
                     raw_ui, grounded_sources=sources, existing_surfaces=existing, trace_id=trace_id,
                 )
+                if not current and not final_validation.valid:
+                    repaired = remove_unused_labels(raw_ui, final_validation.errors)
+                    if repaired is not None:
+                        final_validation = validator.validate(repaired, grounded_sources=sources, trace_id=trace_id)
+                        if final_validation.valid:
+                            final_validation.warnings.append("Removed unused static labels.")
                 layer = "schema"
                 if final_validation.valid and final_validation.sanitized_spec is not None:
                     errors = check_canvas(final_validation.sanitized_spec["messages"]) if check_canvas else []
