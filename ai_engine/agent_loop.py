@@ -3,27 +3,31 @@
 from __future__ import annotations
 
 import asyncio
-import httpx
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-
-from openai import APIConnectionError, APIStatusError, APITimeoutError
-from collections.abc import Awaitable, Callable
-from typing import Any, AsyncIterator
+from typing import Any
 from uuid import uuid4
+
+import httpx
+from openai import APIConnectionError, APIStatusError, APITimeoutError
 
 from ai_engine.a2ui_validator import A2UIValidator
 from ai_engine.analyst import run_analyst
 from ai_engine.surface_repair import prepare_new_surface, remove_unused_labels
 from ai_engine.byok_transport import UnsafeModelEndpoint
 from ai_engine.catalog import A2UICatalog, get_catalog
+from ai_engine.clarification import clarification_for, continue_analysis
 from ai_engine.config import AISettings, get_settings
 from ai_engine.llm_client import BaseLLMClient, create_llm_client
 from ai_engine.schemas import AgentEvent, AgentRequest, SourceRef, ValidationResult
-from ai_engine.security import sanitize_text, scan_prompt_injection
+from ai_engine.security import scan_prompt_injection
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
 from ai_engine.ui_generator import run_ui_generator
+from ai_engine.web_research import plan_search_queries, report_payload, verify_findings, zero_budget
 from rag.retriever import LocalVectorRetriever, VectorRetriever
 from tools.registry import run_flight_search
+from tools.web_search import merge_searches, search_web
 
 
 def _default_retriever(settings: AISettings) -> LocalVectorRetriever:
@@ -80,35 +84,64 @@ async def run_agent_loop(
 
             # Step 1: Analyst
             yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "analyzing"})
-            analysis = await run_analyst(request=request, llm_client=client, budget=budget)
+            analysis = continue_analysis(request, await run_analyst(request=request, llm_client=client, budget=budget))
             yield AgentEvent(trace_id=trace_id, type="analysis", payload=analysis.model_dump())
 
             if _is_cancelled():
                 yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled", "message": "Cancelled"})
                 return
 
-            clarification = analysis.clarification
-            previous = request.previous_clarification
-            if clarification and analysis.missing_fields:
-                plan = sanitize_text(clarification.plan).strip()
-                question = sanitize_text(clarification.question).strip()
-                same_question = (
-                    analysis.continues_task
-                    and previous is not None
-                    and question.casefold().rstrip("?") == previous.question.casefold().rstrip("?")
+            if analysis.missing_fields or (analysis.clarification and not analysis.continues_task):
+                clarification, state = clarification_for(request, analysis)
+                yield AgentEvent(
+                    trace_id=trace_id, type="clarification",
+                    payload={**clarification.model_dump(), "state": state.model_dump()},
                 )
-                if plan and question and not same_question:
-                    yield AgentEvent(
-                        trace_id=trace_id, type="clarification", payload={"plan": plan, "question": question}
-                    )
+                yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
+                yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})
+                return
+
+            tool_results: dict[str, Any] = {}
+            web_query = analysis.web_query.strip()
+            active_goal = (
+                request.clarification_state.goal
+                if request.clarification_state and analysis.continues_task
+                else request.query
+            )
+            if web_query and cfg.max_agent_steps > 0:
+                yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "searching_web"})
+                started = time.monotonic()
+                if analysis.generate_canvas and cfg.max_agent_steps > 1:
+                    primary, alternate = plan_search_queries(web_query, analysis, active_goal)
+                    first, second = await asyncio.gather(search_web(primary, cfg), search_web(alternate, cfg))
+                    search = merge_searches(first, second)
+                    if search.status == "unavailable" and not _is_cancelled():
+                        search = await search_web(alternate, cfg)
+                else:
+                    search = await search_web(web_query, cfg)
+                elapsed = round((time.monotonic() - started) * 1000)
+                if _is_cancelled():
+                    yield AgentEvent(trace_id=trace_id, type="error", payload={"code": "cancelled"})
+                    return
+                report = await verify_findings(search, analysis, client, budget, active_goal)
+                yield AgentEvent(trace_id=trace_id, type="web_result", payload={
+                    **report_payload(report, search), "ms": elapsed,
+                })
+                if not analysis.generate_canvas or (not report.findings and zero_budget(analysis)):
                     yield AgentEvent(trace_id=trace_id, type="usage", payload=budget.usage.model_dump())
                     yield AgentEvent(trace_id=trace_id, type="done", payload={"trace_id": trace_id})
                     return
+                tool_results["web_search"] = {
+                    "status": report.status,
+                    "verified_findings": [row.model_dump(exclude_none=True) for row in report.findings],
+                    "unverified_links": list(report.unverified_links),
+                    "source_urls": {page.id: page.url for page in search.pages},
+                }
 
             # Step 2: Bounded tool calls (RAG via MCP/retriever + optional flights)
             sources: list[SourceRef] = []
-            tool_results: dict[str, Any] = {}
-            docs = bool(analysis.rag_queries) and cfg.max_agent_steps > 0
+            used_web = "web_search" in tool_results
+            docs = not used_web and bool(analysis.rag_queries) and cfg.max_agent_steps > 0
             flights = analysis.needs_flights_tool and cfg.max_agent_steps > int(docs)
             if docs:
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "retrieving_docs"})
@@ -157,10 +190,10 @@ async def run_agent_loop(
             final_validation = None
 
             rejected_messages = None
-            for attempt in range(2):
+            for attempt in range(1 if used_web else 2):
                 final_validation = None
                 stream_preview = (
-                    attempt == 0 and not request.current_ui_spec
+                    attempt == 0 and not request.current_ui_spec and not used_web
                     and not analysis.needs_flights_tool and getattr(client, "supports_preview", False) is True
                 )
                 queue: asyncio.Queue = asyncio.Queue()
@@ -193,8 +226,14 @@ async def run_agent_loop(
                             await asyncio.gather(task, return_exceptions=True)
                     else:
                         raw_ui = await generation
+                except BudgetExceededError:
+                    if not attempt or not validation_feedback:
+                        raise
+                    break
                 except ValueError as exc:
-                    validation_feedback = [str(exc)]
+                    validation_feedback = [
+                        str(exc) + " Return one complete compact JSON object with the main result and essential bindings."
+                    ]
                     yield AgentEvent(
                         trace_id=trace_id, type="status",
                         payload={"stage": "validation_retry", "layer": "model_json",

@@ -88,7 +88,7 @@ class Budget:
     input_limit: int = INPUT_TOKENS
 
     def add(self, stage, inputs, outputs):
-        if stage == "search_docs":
+        if stage in ("search_docs", "search_web"):
             self.searches += 1
         else:
             self.calls += 1

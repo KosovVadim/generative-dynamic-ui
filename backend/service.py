@@ -2,7 +2,7 @@ import secrets
 import time
 
 from .canvas import apply_messages, check_state
-from .contracts import Proposal, Turn
+from .contracts import Proposal, TeamResult, Turn
 from .domain import Problem, bounded, check_revision, needs_consent
 from .ports import Repository, Storage
 
@@ -57,7 +57,10 @@ class Workbench:
     async def read(self, owner, key):
         async with self.storage.transaction(owner) as repo:
             chat = await repo.get("chats", key)
-            chat["history"] = await repo.history(key)
+            chat["history"] = [
+                {name: value for name, value in entry.items() if name != "clarification_state"}
+                for entry in await repo.history(key)
+            ]
             return chat
 
     async def edit(self, owner, key, edit):
@@ -187,7 +190,10 @@ class Workbench:
                 "canvas": chat["canvas"],
             }
             if history and history[-1].get("clarification"):
-                context["previous_clarification"] = history[-1]["clarification"]
+                latest = history[-1]
+                context["previous_clarification"] = latest["clarification"]
+                if "clarification_state" in latest:
+                    context["clarification_state"] = latest["clarification_state"]
             return context
 
     async def finish(self, owner, turn, result, sources, metrics, *, after_clarification=False):
@@ -205,6 +211,10 @@ class Workbench:
             }
             if result.clarification:
                 entry["clarification"] = result.clarification.model_dump()
+                if isinstance(result, TeamResult) and result.clarification_state:
+                    entry["clarification_state"] = bounded(result.clarification_state.model_dump(mode="json"))
+            if isinstance(result, TeamResult) and result.web_report is not None:
+                entry["web_report"] = result.web_report.model_dump()
             if needs_consent(chat["canvas"], canvas, after_clarification=after_clarification):
                 if result.memory:
                     raise Problem("multiple_actions")
@@ -225,6 +235,8 @@ class Workbench:
             }
             if result.clarification:
                 response["clarification"] = entry["clarification"]
+            if "web_report" in entry:
+                response["web_report"] = entry["web_report"]
             if result.memory:
                 response["action"] = await pending(
                     repo, "save_memory", uid(), 0, {"value": result.memory, "category": "general"}

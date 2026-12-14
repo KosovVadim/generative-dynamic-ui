@@ -217,7 +217,7 @@ def create_app(settings=None, agent=None):
         for turn in chat["history"]:
             if turn["request_id"] == request_id:
                 for hit in turn["sources"]:
-                    if hit["id"] == source_id:
+                    if hit["id"] == source_id and hit.get("kind") != "web":
                         body, mime = await asyncio.to_thread(
                             documents.read, hit["version"], hit["page"], hit["section"]
                         )

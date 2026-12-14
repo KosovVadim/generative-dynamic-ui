@@ -1,0 +1,19 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - yandex
+
+search:
+  default_lang: ru-RU
+  formats:
+    - json
+
+server:
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+engines:
+  - name: yandex
+    disabled: false
+    timeout: 7.0

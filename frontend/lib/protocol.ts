@@ -15,7 +15,16 @@ export type Message = { version: string } & (
   | { deleteSurface: { surfaceId: string } }
 );
 
-export type Source = { url: string; title: string; excerpt?: string };
+export type Source = { id?: string; kind?: "web"; url: string; title: string; excerpt?: string };
+export type WebReport = {
+  status: "ok" | "partial" | "empty" | "unreadable" | "unavailable" | "unconfigured" | "unconfirmed";
+  venues: boolean;
+  unverified_links?: string[];
+  findings: {
+    source_id: string; title?: string | null; quote: string;
+    capacity?: string | null; price?: string | null; availability?: string | null;
+  }[];
+};
 export type Proposal = { id: string; kind: string; target: string; payload?: Model };
 export type Clarification = { plan: string; question: string };
 export type Workspace = {
@@ -26,6 +35,7 @@ export type Workspace = {
   sources?: Source[];
   answer?: string;
   clarification?: Clarification;
+  web_report?: WebReport;
   submitted?: boolean;
 };
 export type CatalogSpec = { catalogId: string; components: Model; functions: Model };

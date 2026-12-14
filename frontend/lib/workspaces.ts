@@ -274,10 +274,11 @@ export function useWorkspaces(demo: boolean) {
             canvas: complete,
             showGuide: !tab.canvas && changed && !job.cancelled,
             revision: event.revision ?? tab.revision,
-            sources,
+            sources: event.clarification ? sources : event.sources ?? sources,
             submitted: true,
             answer: event.answer ?? tab.answer,
             clarification: event.answer ? event.clarification : tab.clarification,
+            web_report: event.answer ? event.web_report : tab.web_report,
             epoch: tab.epoch + Number(changed),
             generationReady: changed && complete && !job.cancelled ? (tab.generationReady ?? 0) + 1 : tab.generationReady,
           }));

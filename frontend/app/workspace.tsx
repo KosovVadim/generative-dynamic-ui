@@ -7,11 +7,73 @@ import { flushSync } from "react-dom";
 import { localRoute, type BYOK } from "../lib/api";
 import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
+import type { Source, WebReport } from "../lib/protocol";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
 import { AttachmentComposer, type Attachment } from "./attachments";
 
 const Surface = dynamic(() => import("../lib/surface"), { ssr: false });
 const demoSpec = demoCatalog(demoCatalogId);
+
+function webLink(value: string) {
+  try {
+    const url = new URL(value);
+    if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) return url;
+  } catch { /* Invalid URL in saved history. */ }
+}
+
+function sourceLink(source: Source) {
+  return source.kind === "web" ? webLink(source.url)?.href : localRoute(source.url, "/sources/");
+}
+
+const webStatusText: Record<WebReport["status"], string> = {
+  ok: "Варианты по открытым источникам",
+  partial: "Варианты по прочитанным источникам",
+  empty: "Поиск не нашёл страниц по этому запросу. Попробуйте изменить условия.",
+  unreadable: "Поиск нашёл страницы, но сервер не смог прочитать их содержимое.",
+  unavailable: "Сервис веб-поиска недоступен. Попробуйте отправить запрос позже.",
+  unconfigured: "Веб-поиск пока не настроен на сервере.",
+  unconfirmed: "Не удалось подтвердить варианты, которые подходят под ваши условия.",
+};
+
+function WebResults({ report, sources, collapsible = false }: { report: WebReport; sources: Source[]; collapsible?: boolean }) {
+  const links = (report.unverified_links ?? []).flatMap(value => {
+    const url = webLink(value);
+    return url ? [url] : [];
+  });
+  const count = report.findings.length || links.length;
+  const body = <>
+    <p role="status">{webStatusText[report.status]}</p>
+    {links.length > 0 && <>
+      <p><strong>Ссылки из выдачи · не проверены</strong></p>
+      <ul>{links.map(url => <li key={url.href}>
+        <a href={url.href} target="_blank" rel="noreferrer">{url.hostname}{url.pathname === "/" ? "" : url.pathname}</a>
+      </li>)}</ul>
+    </>}
+    {report.findings.length > 0 && <ul>{report.findings.map(row => {
+      const source = sources.find(item => item.id === row.source_id);
+      const href = source && sourceLink(source);
+      const title = row.title || source?.title || "Источник";
+      const fields = [row.capacity, row.price, row.availability];
+      return <li key={row.source_id}>
+        <h3>{href ? <a href={href} target="_blank" rel="noreferrer">{title}</a> : title}</h3>
+        {(!report.venues || !fields.includes(row.quote)) && <blockquote>{row.quote}</blockquote>}
+        {!report.venues && row.price && row.price !== row.quote && <p>{row.price}</p>}
+        {report.venues && <dl>
+          <div><dt>Вместимость</dt><dd>{row.capacity || "Уточнить у площадки"}</dd></div>
+          <div><dt>Цена</dt><dd>{row.price || "Уточнить у площадки"}</dd></div>
+          <div><dt>Доступность</dt><dd>{row.availability || "Уточнить у площадки"}</dd></div>
+        </dl>}
+      </li>;
+    })}</ul>}
+  </>;
+  if (collapsible) {
+    return <details className="clarification web-results web-results-collapsible" aria-label="Результаты веб-поиска">
+      <summary>{report.findings.length > 0 ? `Проверенные источники (${count})` : `Источники и ссылки (${count})`}</summary>
+      {body}
+    </details>;
+  }
+  return <section className="clarification web-results" aria-label="Результаты веб-поиска">{body}</section>;
+}
 
 function Icon({ name }: { name: string }) {
   // Individual vector icons are extracted from the supplied Figma export.
@@ -168,7 +230,8 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
   const shown = !tab.busy && (first || expanded || attachmentsOpen || !!tab.clarification);
-  const promptLabel = tab.clarification ? "Ответьте на вопрос" : first ? "Опишите задачу" : "Что добавим?";
+  const promptLabel = tab.clarification ? "Ответьте на вопрос"
+    : tab.web_report ? "Уточните запрос" : first ? "Опишите задачу" : "Что добавим?";
   useEffect(() => {
     if (!mobile || first || !shown || attachmentsOpen) return;
     function dismiss(event: PointerEvent) {
@@ -288,7 +351,8 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
       <span className="composer-base" ref={base} aria-hidden="true" />
       <div className="composer-measure" ref={measure} aria-hidden="true" />
       <div className="composer-morph" />
-      <button className="composer-trigger" type="button" aria-label="Изменить интерфейс" hidden={first || shown || tab.busy} onClick={() => open(true)} />
+      <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
+        hidden={first || shown || tab.busy} onClick={() => open(true)} />
       {mobile && !first && <button ref={editButton} type="button" className="circle mobile-edit"
         aria-label={tab.busy ? "Остановить генерацию" : "Дополнительные правки"}
         aria-expanded={tab.busy ? undefined : shown} inert={shown}
@@ -498,8 +562,8 @@ export default function Workspace({ demo }: { demo: boolean }) {
       <h2>Настройки</h2>
       <label className="setting">Анимация<input type="checkbox" checked={motion} onChange={event => setMotion(event.currentTarget.checked)} /></label>
       {!demo && <ProviderSettings active={byok} apply={setByok} />}
-      {tab.sources?.some(source => localRoute(source.url, "/sources/")) && <><h2>Источники</h2><ul>{tab.sources.map(source => {
-        const path = localRoute(source.url, "/sources/");
+      {tab.sources?.some(sourceLink) && <><h2>Источники</h2><ul>{tab.sources.map(source => {
+        const path = sourceLink(source);
         return path ? <li key={path}><a href={path} target="_blank" rel="noreferrer">{source.title}</a></li> : null;
       })}</ul></>}
     </aside>
@@ -513,13 +577,15 @@ export default function Workspace({ demo }: { demo: boolean }) {
               <p>{item.clarification.plan}</p>
               <p><strong>{item.clarification.question}</strong></p>
             </div>}
-            {!item.busy && !item.canvas && !item.clarification && item.answer && <p className="clarification">{item.answer}</p>}
+            {!item.busy && item.web_report && !item.canvas && <WebResults report={item.web_report} sources={item.sources ?? []} />}
+            {!item.busy && !item.canvas && !item.clarification && !item.web_report && item.answer && <p className="clarification">{item.answer}</p>}
             {(item.canvas || item.preview) && spec && <div className="canvas-content" data-loading={!!item.canvas && !!item.busy}>
               {item.canvas ?
               <Surface key={item.epoch} canvas={item.canvas} guide={item.showGuide} spec={spec} inert={!!item.busy}
                 onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} />
                 : item.preview && <Surface key={item.preview.surfaceId} canvas={item.preview} spec={spec} streaming inert />}
             </div>}
+            {!item.busy && item.web_report && item.canvas && <WebResults report={item.web_report} sources={item.sources ?? []} collapsible />}
           </div>}
         </section>
       ))}

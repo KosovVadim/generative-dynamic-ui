@@ -99,13 +99,12 @@ class MockLLMClient:
     def _mock_analyst(domain: str, query: str) -> dict[str, Any]:
         if domain == "travel":
             has_date = bool(re.search(r"(\d{1,2}\s+[а-яё]+|\d{4}-\d{2}-\d{2}|\d{2}\.\d{2})", query.lower()))
-            missing = [] if has_date else ["depart_date"]
             return {
                 "domain": "travel",
                 "intent": "Подбор и сравнение вариантов перелёта",
                 "parameters": {"origin": "Москва", "destination": "Стамбул", "depart_date": "2027-01-15" if has_date else None},
                 "constraints": ["сравнение по цене и длительности"],
-                "missing_fields": missing,
+                "missing_fields": [],
                 "rag_queries": ["правила тарифов багаж и минимальное время пересадки"],
                 "needs_flights_tool": True,
                 "flight_params": {

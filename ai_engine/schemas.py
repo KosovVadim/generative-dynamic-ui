@@ -6,6 +6,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
+
 from shared.clarification import Clarification
 
 
@@ -22,6 +23,19 @@ class SourceRef(BaseModel):
     relevance: float = 0.0
 
 
+class ClarificationState(BaseModel):
+    """Task context stored alongside the last unanswered question."""
+
+    goal: str
+    intent: str
+    parameters: dict[str, Any]
+    constraints: list[str]
+    missing_fields: list[str]
+    deferred_fields: list[str] = Field(default_factory=list)
+    web_query: str = Field(default="", max_length=400)
+    generate_canvas: bool = False
+
+
 class AgentRequest(BaseModel):
     """Input request from Backend/CLI to the Agent Loop."""
 
@@ -31,6 +45,7 @@ class AgentRequest(BaseModel):
     preferences: dict[str, Any] = Field(default_factory=dict)
     history: list[dict[str,str]] = Field(default_factory=list)
     previous_clarification: Clarification | None = None
+    clarification_state: ClarificationState | None = None
     current_ui_spec: dict[str, Any] | None = None
     current_data_model: dict[str, Any] | None = None
     params_version: int = 1
@@ -46,9 +61,13 @@ class AnalysisResult(BaseModel):
     parameters: dict[str, Any] = Field(default_factory=dict)
     constraints: list[str] = Field(default_factory=list)
     missing_fields: list[str] = Field(default_factory=list)
+    resolved_fields: list[str] = Field(default_factory=list)
+    deferred_fields: list[str] = Field(default_factory=list)
     clarification: Clarification | None = None
     continues_task: bool = False
     rag_queries: list[str] = Field(default_factory=list)
+    web_query: str = Field(default="", max_length=400)
+    generate_canvas: bool = False
     needs_flights_tool: bool = False
     flight_params: dict[str, Any] = Field(default_factory=dict)
     suggested_components: list[str] = Field(default_factory=list)
@@ -86,6 +105,7 @@ class AgentEvent(BaseModel):
         "a2ui_spec",
         "a2ui_preview",
         "sources",
+        "web_result",
         "usage",
         "error",
         "done",
