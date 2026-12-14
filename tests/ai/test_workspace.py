@@ -20,7 +20,7 @@ EXAMPLES = {
 
 EXAMPLES["calculation"] = dict(unit="кг", limit=100, lines=[
     dict(label="Пакеты", quantity=5, unit="шт", value=2)], guide="Измени количество")
-EXAMPLES["spatial"] = EXAMPLES["curate"]
+EXAMPLES["spatial"] = dict(EXAMPLES["curate"], area=None)
 
 
 @pytest.mark.parametrize("domain", EXAMPLES)
@@ -63,7 +63,7 @@ def test_disable_compact(monkeypatch):
 
 def test_locations_required():
     with pytest.raises(ValueError):
-        workspace.Spatial.model_validate(dict(EXAMPLES["curate"], sections=[
+        workspace.Spatial.model_validate(dict(EXAMPLES["spatial"], sections=[
             dict(EXAMPLES["curate"]["sections"][0], location=None)]))
 
 
@@ -124,3 +124,15 @@ async def test_parallel_tools(monkeypatch):
         assert events[-2:] == ["sources", "tool_result"]
     finally:
         await stream.aclose()
+
+def test_area_filter_rebuilds_all_links():
+    from backend.team_canvas import apply_team
+
+    raw = dict(EXAMPLES["spatial"], area=dict(lat=48., lon=16., radius_km=15))
+    raw["sections"] = [dict(raw["sections"][0], location=dict(lat=49., lon=16., article="Distant")),
+                       raw["sections"][1]]
+    canvas = apply_team({}, workspace.Spatial.model_validate(raw).compile(get_catalog().catalog_id)["messages"])
+    fixed = canvas["state"]["fixed"]
+    assert len(fixed["markers"]) == len(fixed["items"]) == 1
+    assert fixed["markers"][0]["id"] == fixed["items"][0]["group"] == "g0"
+    assert fixed["markers"][0]["label"] == "Linz"

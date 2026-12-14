@@ -670,3 +670,20 @@
 .co-tile:not(:has(img)) {
   background: linear-gradient(125deg, #566963, #344044);
 }
+
+/* Keep the map beside long lists and let the related cards use the pane width. */
+@container (min-width:761px) {
+  .compose[data-mode="split"]:has(.co-gallery) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: start;
+  }
+  .compose[data-mode="split"]:has(.co-gallery) .generated-map {
+    position: sticky;
+    top: 86px;
+  }
+  .compose[data-mode="split"]:has(.co-gallery) .generated-map .leaflet-container {
+    height: clamp(280px, 50vh, 540px);
+  }
+}
+.compose[data-mode="grid"] .co-tile strong { font-size: clamp(22px, 3cqw, 32px); }
+.co-tile > span { right: 18px; }

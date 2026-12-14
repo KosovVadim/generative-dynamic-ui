@@ -117,10 +117,14 @@ class Curation(Record):
 
         pairs = []
         add("covers", "Layout", mode="stack", children=pairs)
+        end = 0
         for i, section in enumerate(self.sections):
-            if i % 2 == 0:
+            if i == end:
                 row = []
-                mode = "split" if i + 1 < len(groups) else "stack"
+                remaining = len(groups) - i
+                size = 3 if remaining == 3 else min(2, remaining)
+                end += size
+                mode = "grid" if size > 1 else "stack"
                 pairs.append(add(f"row{i}", "Layout", mode=mode, children=row))
             children = []
             row.append(add(f"entry{i}", "Layout", mode="stack", gap="small", children=children))
@@ -155,8 +159,32 @@ class LocatedSection(Section):
     location: Place
 
 
-class Spatial(Curation):
+class Area(Record):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    radius_km: float = Field(gt=0, le=500)
+
+    def includes(self, place):
+        lat1, lat2 = map(math.radians, (self.lat, place.lat))
+        dlon = math.radians(place.lon - self.lon)
+        hav = math.sin((lat2 - lat1) / 2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2)**2
+        return 12742 * math.asin(math.sqrt(min(1, hav))) <= self.radius_km
+
+
+class Scope(Record):
+    area: Area | None = Field(description="Single-city requests only: city centre and realistic city radius in km. Null for multiple cities or regional exploration.")
+
+
+class Spatial(Curation, Scope):
     sections: list[LocatedSection] = Field(min_length=1, max_length=8)
+
+    def compile(self, catalog_id):
+        if self.area is None:
+            return super().compile(catalog_id)
+        local = [s for s in self.sections if self.area.includes(s.location)]
+        if not local:
+            raise ValueError("No candidates in the requested area")
+        return Curation.compile(self.model_copy(update={"sections": local}), catalog_id)
 
 
 class FieldSpec(Record):
@@ -267,6 +295,8 @@ Guide is a short hint about one supported action or empty. No code or URLs.
 Each section is ONE named candidate the person can choose, with a concrete reason and trade-off specific to their request.
 Never group candidates by theme, mood, criterion or duration. Never add an advice section.
 When comparing locations, each section label names one specific place, location is that exact place.
+Respect hard geographic constraints. For a single city include only places INSIDE its boundaries.
+No nearby towns, even if thematically ideal. Set area for a single city, never for a country or multiple cities.
 Options are individual nearby experiences within that place, not alternative destinations.
 For a recommendation lead with your strongest pick. Give concrete details and disadvantages. Avoid slogans.
 Guide can mention picking an option to add it to the list. No automatic comparison or filtering claims.
