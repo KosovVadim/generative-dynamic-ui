@@ -123,10 +123,42 @@ button img { pointer-events: none; }
 .canvas-scroll {
   position: absolute; inset: 0;
   display: flex; flex-direction: column; overflow: auto;
-  padding-block: clamp(40px, 7dvh, 64px) var(--canvas-trail);
+  /* Scroll beneath the floating controls, retaining the original resting offsets. */
+  --scroll-lead: clamp(40px, 7dvh, 64px);
+  inset-block: calc(-1 * var(--canvas-top)) calc(-1 * var(--canvas-bottom));
+  padding-block: calc(var(--canvas-top) + var(--scroll-lead)) calc(var(--canvas-bottom) + var(--canvas-trail));
+  scroll-padding-block: calc(var(--canvas-top) + 20px) calc(var(--canvas-bottom) + var(--canvas-trail));
   scrollbar-color: #dbdce0 transparent; scrollbar-width: thin;
 }
-.workbench[data-focus=true] .canvas-scroll { padding-block-start: var(--canvas-lead); }
+.workbench[data-focus=true] .canvas-scroll { --scroll-lead: var(--canvas-lead); }
+/* Mindex AIChat's 40px fade, tinted with Forma's canvas colour. */
+.canvas-task:has(.canvas-scroll)::before,
+.canvas-task:has(.canvas-scroll)::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  inset-inline: 0;
+  background: var(--canvas);
+  mask-image: linear-gradient(var(--direction), #000 calc(100% - 40px),
+    rgb(0 0 0 / .962) calc(100% - 35px), rgb(0 0 0 / .854) calc(100% - 30px),
+    rgb(0 0 0 / .691) calc(100% - 25px), rgb(0 0 0 / .5) calc(100% - 20px),
+    rgb(0 0 0 / .309) calc(100% - 15px), rgb(0 0 0 / .146) calc(100% - 10px),
+    rgb(0 0 0 / .038) calc(100% - 5px), transparent);
+}
+.canvas-task::before {
+  --direction: to bottom;
+  top: calc(-1 * var(--canvas-top));
+  height: calc(var(--canvas-top) + 20px);
+  transition: opacity var(--duration) var(--morph);
+}
+.workbench[data-focus=true] .canvas-task::before { opacity: 0; }
+.canvas-task::after {
+  --direction: to top;
+  bottom: calc(-1 * var(--canvas-bottom));
+  height: calc(var(--canvas-bottom) + 8px);
+}
+
 .canvas-content { flex: 0 0 auto; width: min(100%, 1000px); margin: 0 auto; padding: 4px; animation: emerge var(--duration) var(--morph) both; }
 .canvas-content[data-loading=true] { opacity: .24; filter: blur(1px); }
 .clarification {
@@ -395,42 +427,10 @@ button img { pointer-events: none; }
   .mobile-add { align-items: center; justify-content: center; }
   .mobile-add img { width: 23px; }
   .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 12px; right: 12px; }
-  /* Keep the scrollport full-height under the floating controls. */
-  .workbench .canvas-scroll {
-    inset-block: calc(-1 * var(--canvas-top)) calc(-1 * var(--canvas-bottom));
-    padding-block: calc(var(--canvas-top) + 20px) calc(var(--canvas-bottom) + var(--canvas-trail));
-    scroll-padding-block: calc(var(--canvas-top) + 20px) calc(var(--canvas-bottom) + var(--canvas-trail));
-  }
+  .canvas-scroll { --scroll-lead: 20px; }
   .workbench[data-focus=true] .canvas-scroll {
-    padding-block-start: calc(var(--canvas-top) + var(--canvas-lead) + env(safe-area-inset-top));
+    --scroll-lead: calc(var(--canvas-lead) + env(safe-area-inset-top));
     scroll-padding-block-start: calc(var(--canvas-top) + env(safe-area-inset-top));
-  }
-  /* Mindex AIChat's 40px fade, tinted with Forma's canvas colour. */
-  .canvas-task:has(.canvas-scroll)::before,
-  .canvas-task:has(.canvas-scroll)::after {
-    content: "";
-    position: absolute;
-    z-index: 2;
-    pointer-events: none;
-    inset-inline: 0;
-    background: var(--canvas);
-    mask-image: linear-gradient(var(--direction), #000 calc(100% - 40px),
-      rgb(0 0 0 / .962) calc(100% - 35px), rgb(0 0 0 / .854) calc(100% - 30px),
-      rgb(0 0 0 / .691) calc(100% - 25px), rgb(0 0 0 / .5) calc(100% - 20px),
-      rgb(0 0 0 / .309) calc(100% - 15px), rgb(0 0 0 / .146) calc(100% - 10px),
-      rgb(0 0 0 / .038) calc(100% - 5px), transparent);
-  }
-  .canvas-task::before {
-    --direction: to bottom;
-    top: calc(-1 * var(--canvas-top));
-    height: calc(var(--canvas-top) + 20px);
-    transition: opacity var(--duration) var(--morph);
-  }
-  .workbench[data-focus=true] .canvas-task::before { opacity: 0; }
-  .canvas-task::after {
-    --direction: to top;
-    bottom: calc(-1 * var(--canvas-bottom));
-    height: calc(var(--canvas-bottom) + 8px);
   }
   .canvas-scroll .canvas-content:has(.compose) { padding-bottom: 4px; }
   .loader { top: 18px; }
