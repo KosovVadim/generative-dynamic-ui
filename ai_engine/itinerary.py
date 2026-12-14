@@ -101,11 +101,21 @@ intercity fare. Give prices in EUR unless requested otherwise. Convert local tic
 guide is one concrete tip up to 72 characters about selecting a visit to add it to the plan and cost."""
 
 
+def explicit_plan(query):
+    """Recognize a dated trip plan even if the analyst used a generic travel domain."""
+    nights, _ = limits(query)
+    return bool(nights and 1 <= nights <= 30
+                and re.search(r"\b(?:спланируй|составь|подбери|plan|build)\b", query, re.I)
+                and re.search(r"\b(?:путешеств\w*|поездк\w*|маршрут\w*|trip|itinerary)\b", query, re.I)
+                and re.search(r"\b(?:дни|дням|ежеднев\w*|day.by.day|daily)\b", query, re.I)
+                and not re.search(r"\b(?:брони\w*|рейс\w*|перел[её]т\w*|авиабилет\w*|flights?|book)\b", query, re.I))
+
+
 def supported(request, analysis, catalog):
     required = {"MediaTile", "Map", "Layout", "Typography", "GroupSize",
                 "SlotEditor", "ItemGallery", "CostBreakdown"}
     return (not request.current_ui_spec and not analysis.needs_flights_tool
-            and analysis.domain == "overnight_itinerary"
+            and (analysis.domain == "overnight_itinerary" or explicit_plan(request.query))
             and required <= catalog.components.keys() and "collectionLabel" in catalog.functions)
 
 

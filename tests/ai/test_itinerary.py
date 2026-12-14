@@ -55,3 +55,38 @@ def test_streamed_destinations_are_independently_renderable():
         result = A2UIValidator(catalog).validate(dict(messages=[frame]), grounded_sources=[])
         assert result.valid, result.errors
         apply_messages({}, result.sanitized_spec["messages"])
+
+
+async def test_trip_retry_keeps_compact_contract():
+    from ai_engine.agent_loop import run_agent_loop
+    from ai_engine.schemas import AgentRequest
+
+    class Client:
+        supports_schema = True
+        supports_preview = True
+        calls = 0
+
+        async def complete_json(self, role, **kwargs):
+            if role == "analyst":
+                return dict(domain="travel", intent="plan"), {}
+            self.calls += 1
+            assert "stops" in kwargs["response_schema"]["properties"]
+            if self.calls == 1:
+                return {"stops": []}, {}
+            assert "stops: too_short" in kwargs["system_prompt"]
+            stops = [dict(article=city, reason="Прогулка", city=city, country="EU",
+                          lat=48., lon=16., nightly=99, days=[
+                              dict(title="День", visits=[dict(article="", title="Парк",
+                                   description="Прогулка", category="Парк", price=0, selected=True)])
+                              for _ in range(3)], extraDay="Озеро", transferToNext="")
+                     for city in ("Прага", "Вена")]
+            return dict(stops=stops, departure="Домой", daily=20, transport=40, currency="EUR",
+                        scope="На двоих", assumptions="Оценка", galleryTitle="Места", guide="Выбери место"), {}
+
+    client = Client()
+    request = AgentRequest(session_id="test", query="Спланируй путешествие Прага и Вена на 6 ночей на двоих, карта, фотографии, дни и расходы в евро, без уточнений")
+    events = [e async for e in run_agent_loop(request, llm_client=client)]
+    assert client.calls == 2, events
+    spec, = [e.payload for e in events if e.type == "a2ui_spec"]
+    canvas = apply_messages({}, spec["messages"])
+    assert canvas["state"]["user"]["plan"]["requestedNights"] == 6

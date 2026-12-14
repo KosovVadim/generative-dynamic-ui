@@ -56,7 +56,7 @@ async def run_ui_generator(
     options = {}
     available = budget.remaining_input_tokens()
     if getattr(llm_client, "supports_schema", False) is True:
-        if (not sources and not tool_results and (not validation_feedback or validation_feedback[0].startswith("Trip limits"))
+        if (not sources and not tool_results
                 and itinerary.supported(request, analysis, catalog)):
             return await _generate_itinerary(request, analysis, catalog, llm_client, budget, validation_feedback, on_message)
         catalog = projected_catalog(catalog, analysis, request)
@@ -139,7 +139,9 @@ async def _generate_itinerary(request, analysis, catalog, client, budget, feedba
     if cap is not None:
         system += f" Whole party total must fit {cap} EUR. Prefer free visits and economical lodging."
     if feedback:
-        system += " " + feedback[0]
+        system += " Return a complete corrected itinerary record in the SAME schema. Keep descriptions short."
+        if feedback[0].startswith(("Trip limits:", "Trip fields:")):
+            system += " " + feedback[0]
     estimated = budget.estimate_text_tokens(system + prompt + json.dumps(schema)) + 300
     limit = budget.reserve_call(estimated_input=estimated, min_output_reserve=250)
     usage = {}
@@ -165,5 +167,12 @@ async def _generate_itinerary(request, analysis, catalog, client, budget, feedba
         return itinerary.compile_plan(plan, catalog.catalog_id, nights, cap)
     except LLMOutputParseError:
         raise
+    except ValidationError as exc:
+        # Only known schema paths and validation codes, never raw values or unknown keys.
+        issues = []
+        for err in exc.errors(include_input=False, include_context=False)[:5]:
+            path = ".".join(map(str, err["loc"])) if err["type"] != "extra_forbidden" else "unexpected field"
+            issues.append(f"{path}: {err['type']}")
+        raise LLMOutputParseError("Trip fields: " + ", ".join(issues), usage) from exc
     except ValueError as exc:
-        raise LLMOutputParseError("Invalid itinerary. Produce a complete A2UI surface.", usage) from exc
+        raise LLMOutputParseError("Trip fields: reduce visits to at most 200.", usage) from exc
