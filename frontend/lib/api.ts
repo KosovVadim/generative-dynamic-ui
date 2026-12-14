@@ -119,7 +119,33 @@ export class Api {
       const route = localRoute(path, "/api/runs/");
       if (!route || signal.aborted) return reject(new Error("cancelled"));
       const feed = new EventSource(route, { withCredentials: true });
+      let lastPreview = 0;
+      let fallback: ReturnType<typeof setTimeout>;
+      const pending = new AbortController();
+      // A stalled EventSource may still deliver its entire backlog at the end.
+      // Compare server event IDs so a late frame cannot rewind the canvas.
+      const pollPreview = async () => {
+        try {
+          const endpoint = route.replace(/\/events$/, "/preview");
+          const result = await fetch(endpoint + "?after=" + lastPreview, {
+            signal: pending.signal, cache: "no-store",
+          });
+          if (result.status === 200) {
+            const frame = await result.json();
+            if (!pending.signal.aborted && frame.index > lastPreview) {
+              lastPreview = frame.index;
+              onEvent({ stage: "preview", a2ui: frame.a2ui });
+            }
+          }
+        } catch {
+          // EventSource retains ownership of final results and error handling.
+        }
+        if (!pending.signal.aborted) fallback = setTimeout(pollPreview, 700);
+      };
+      fallback = setTimeout(pollPreview, 2500);
       const cleanup = () => {
+        clearTimeout(fallback);
+        pending.abort();
         clearTimeout(timeout);
         signal.removeEventListener("abort", abort);
         feed.close();
@@ -138,6 +164,13 @@ export class Api {
             return;
           }
           try {
+            if (stage === "preview") {
+              clearTimeout(fallback);
+              fallback = setTimeout(pollPreview, 2500);
+              const index = Number(event.lastEventId);
+              if (index && index <= lastPreview) return;
+              lastPreview = index;
+            }
             const data = JSON.parse(event.data);
             onEvent({ ...data, stage });
             if (stage === "error") {

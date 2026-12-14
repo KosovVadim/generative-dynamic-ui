@@ -75,7 +75,7 @@ def create_app(settings=None, agent=None):
             if not size.isdecimal() or len(size) > 7 or int(size) > 1_000_000:
                 return JSONResponse({"error": "size_limit"}, 413)
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        response.headers["Cache-Control"] = "no-store, no-transform" if request.url.path.endswith("/events") else "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
@@ -192,8 +192,19 @@ def create_app(settings=None, agent=None):
         return StreamingResponse(
             job.stream(last_event_id),
             media_type="text/event-stream",
-            headers={"X-Accel-Buffering": "no"},
+            headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store, no-transform", "Content-Encoding": "identity"},
         )
+
+    @api.get("/api/runs/{run_id}/preview")
+    async def latest_preview(owner: User, run_id: Key, after: int = 0):
+        # Some gateways buffer SSE until completion. Only standalone previews
+        # can skip intermediate events. Final commits still travel through SSE.
+        job = runs.get(owner, run_id)
+        for index in range(len(job.events), max(0, after), -1):
+            stage, payload = job.events[index - 1]
+            if stage == "preview" and payload["a2ui"] and "createSurface" in payload["a2ui"][0]:
+                return {"index": index, "a2ui": payload["a2ui"]}
+        return Response(status_code=204)
 
     @api.post("/api/cancel")
     async def cancel(owner: User, body: Cancel):
