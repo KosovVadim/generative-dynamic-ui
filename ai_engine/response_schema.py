@@ -97,6 +97,9 @@ def ui_schema(catalog):
     )
     surface = defs["wire_CreateSurfaceMessage"]["properties"]["createSurface"]
     surface["properties"]["catalogId"] = {"const": catalog.catalog_id}
+    # Structured providers emit fields in schema order. Resolve bindings before the first branch.
+    props = surface["properties"]
+    props["components"] = props.pop("components")
     surface["required"].append("catalogId")
     defs["common_ComponentId"]["pattern"] = COMPONENT_ID
     schema["$defs"] = defs

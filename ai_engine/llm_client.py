@@ -7,6 +7,7 @@ import re
 from typing import Any, Protocol
 
 import httpx
+from ai_engine.streaming import PreviewStream
 from openai import AsyncOpenAI
 
 from ai_engine.byok_transport import PublicModelTransport
@@ -408,7 +409,7 @@ class OpenAICompatibleClient:
         )
         if streaming:
             content, finish, usage_obj = "", None, None
-            first_message_sent = False
+            preview = PreviewStream(on_message)
             async with response:
                 async for chunk in response:
                     if chunk.usage is not None:
@@ -418,11 +419,7 @@ class OpenAICompatibleClient:
                     choice = chunk.choices[0]
                     finish = choice.finish_reason or finish
                     content += choice.delta.content or ""
-                    if not first_message_sent:
-                        message = first_stream_message(content)
-                        if message is not None:
-                            on_message(message)
-                            first_message_sent = True
+                    preview.feed(content, choice.delta.content or "")
         else:
             choice = response.choices[0]
             content = choice.message.content or "{}"

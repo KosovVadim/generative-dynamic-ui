@@ -263,3 +263,19 @@ async def test_unused_node_gets_repaired_during_schema_validation():
     assert "unreachable orphan components from 'root': total" in client.complete_json.await_args.kwargs["user_prompt"]
     final, = [e for e in events if e.type == "a2ui_spec"]
     assert final.payload["messages"] == accepted["messages"]
+
+
+def test_stream_grows_a_single_surface_before_the_response_ends():
+    import json
+    from ai_engine.streaming import PreviewStream
+    frames = []
+    stream = PreviewStream(frames.append)
+    raw = json.dumps({"messages": [{"version": "1.0", "createSurface": {
+        "surfaceId": "main", "catalogId": get_catalog().catalog_id, "components": [
+            {"id": "root", "component": "Column", "children": ["one", "two"]},
+            {"id": "one", "component": "Text", "text": "first"},
+            {"id": "two", "component": "Text", "text": "second"},
+        ]}}]})
+    for i, char in enumerate(raw):
+        stream.feed(raw[:i+1], char)
+    assert [frame["createSurface"]["components"][0]["children"] for frame in frames] == [["one"], ["one", "two"]]

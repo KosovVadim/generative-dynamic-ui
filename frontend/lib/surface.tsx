@@ -23,10 +23,11 @@ function rendererNode(node: Node): Node {
   return { ...properties, templates: path && typeof componentId === "string" ? { componentId, path } : [] };
 }
 
-export default function Surface({ canvas, spec, onEdit, onAction, inert = false, guide = false }: {
-  canvas: Canvas; spec: CatalogSpec; onEdit?: (user: Model) => void; onAction?: (action: ActionPayload) => void; inert?: boolean; guide?: boolean;
+export default function Surface({ canvas, spec, onEdit, onAction, streaming = false, inert = false, guide = false }: {
+  canvas: Canvas; spec: CatalogSpec; onEdit?: (user: Model) => void; onAction?: (action: ActionPayload) => void; streaming?: boolean; inert?: boolean; guide?: boolean;
 }) {
   const snapshot = useRef(canvas);
+  const append = useRef<((next: Canvas) => void) | null>(null);
   const callbacks = useRef({ onEdit, onAction });
   callbacks.current = { onEdit, onAction };
   const [surface, setSurface] = useState<ReturnType<MessageProcessor<ReturnType<typeof createCatalog>["components"] extends ReadonlyMap<string, infer T> ? T : never>["model"]["surfacesMap"]["get"]>>();
@@ -46,6 +47,28 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false,
       const model = processor.model.surfacesMap.get(current.surfaceId);
       if (!model) throw new Error("Missing surface");
       rememberInitial(model.dataModel, current.state);
+      if (streaming) {
+        setSurface(model);
+        append.current = next => {
+          const previous = snapshot.current;
+          const changed = Object.values(next.components).filter(node =>
+            JSON.stringify(previous.components[node.id]) !== JSON.stringify(node));
+          const surfaceId = next.surfaceId;
+          const updates: ProcessableMessage[] = [];
+          if (JSON.stringify(previous.state) !== JSON.stringify(next.state)) {
+            updates.push({ version: "1.0", updateDataModel: { surfaceId, value: structuredClone(next.state) } });
+          }
+          if (changed.length) updates.push({ version: "1.0", updateComponents: {
+            surfaceId, components: changed.map(rendererNode),
+          } });
+          if (updates.length) processor.processMessages(updates);
+          snapshot.current = next;
+        };
+        return () => {
+          append.current = null;
+          processor.dispose();
+        };
+      }
       const data = model.dataModel;
       const nativeSet = data.set.bind(data);
       data.set = (path, value, preserveNull) => {
@@ -71,7 +94,16 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false,
       unsubscribe?.();
       processor.dispose();
     };
-  }, [spec, compatible]);
+  }, [spec, compatible, streaming]);
+
+  useEffect(() => {
+    if (!streaming || snapshot.current === canvas) return;
+    try {
+      append.current?.(canvas);
+    } catch (error) {
+      console.warn("A2UI preview update skipped", error);
+    }
+  }, [canvas, streaming]);
 
   if (canvas.version !== "1.0" || !compatible || failed) {
     return <p className="workspace-note" role="status">Этот холст использует недоступные компоненты или версию каталога.</p>;

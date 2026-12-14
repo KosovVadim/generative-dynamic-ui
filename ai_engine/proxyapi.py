@@ -3,7 +3,8 @@ import json
 
 import httpx
 
-from ai_engine.llm_client import LLMOutputParseError, first_stream_message
+from ai_engine.llm_client import LLMOutputParseError
+from ai_engine.streaming import PreviewStream
 from ai_engine.schemas import AnalysisResult
 
 
@@ -21,7 +22,7 @@ class ProxyAPIClient:
         )
 
     async def complete_json(self, role, system_prompt, user_prompt, max_tokens=1500,
-                            on_message=None, response_schema=None):
+                            on_message=None, response_schema=None, preview_builder=None):
         if role == "analyst":
             response_schema = AnalysisResult.model_json_schema()
         if not response_schema:
@@ -33,7 +34,8 @@ class ProxyAPIClient:
                                 "name": role, "schema": response_schema}},
             "stream": on_message is not None,
         }
-        chunks, data, preview = [], {}, False
+        chunks, data = [], {}
+        preview = PreviewStream(on_message, preview_builder)
         async with self.client.stream("POST", "https://api.proxyapi.ru/v1/responses", json=body) as response:
             response.raise_for_status()
             if "text/event-stream" in response.headers.get("content-type", ""):
@@ -44,11 +46,8 @@ class ProxyAPIClient:
                     kind = event.get("type")
                     if kind == "response.output_text.delta":
                         chunks.append(event["delta"])
-                        if on_message and not preview:
-                            item = first_stream_message("".join(chunks))
-                            if item:
-                                on_message(item)
-                                preview = True
+                        if on_message:
+                            preview.feed("".join(chunks), event["delta"])
                     elif kind in {"response.completed", "response.incomplete", "response.failed"}:
                         data = event["response"]
                     elif kind == "error":

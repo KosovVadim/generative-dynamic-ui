@@ -169,11 +169,11 @@ async def run_agent_loop(
                         task = asyncio.create_task(generation)
                         task.add_done_callback(lambda _: queue.put_nowait(None))
                         try:
-                            message = await queue.get()
-                            if message and "createSurface" in message:
-                                preview = validator.validate({"messages": [message]}, grounded_sources=sources)
-                                if preview.valid and preview.sanitized_spec is not None:
-                                    yield AgentEvent(trace_id=trace_id, type="a2ui_preview", payload=preview.sanitized_spec)
+                            while (message := await queue.get()) is not None:
+                                if "createSurface" in message:
+                                    preview = validator.validate({"messages": [message]}, grounded_sources=sources)
+                                    if preview.valid and preview.sanitized_spec is not None:
+                                        yield AgentEvent(trace_id=trace_id, type="a2ui_preview", payload=preview.sanitized_spec)
                             raw_ui = await task
                         finally:
                             if not task.done():

@@ -51,7 +51,7 @@ async def run_ui_generator(
     if getattr(llm_client, "supports_schema", False) is True:
         if (not sources and not tool_results and (not validation_feedback or validation_feedback[0].startswith("Trip limits"))
                 and itinerary.supported(request, analysis, catalog)):
-            return await _generate_itinerary(request, analysis, catalog, llm_client, budget, validation_feedback)
+            return await _generate_itinerary(request, analysis, catalog, llm_client, budget, validation_feedback, on_message)
         catalog = projected_catalog(catalog, analysis, request)
         schema = ui_schema(catalog)
         options["response_schema"] = schema
@@ -71,7 +71,7 @@ async def run_ui_generator(
         schema_cost = 0
     if on_message is not None:
         system_prompt += (
-            '\nWrite the messages key first. Begin with a complete createSurface containing a usable first section '
+            '\nWrite messages first. Within createSurface write surfaceId, catalogId and initialized dataModel before components. Emit root first, then its complete branches in display order. Begin with a complete createSurface containing a usable first section '
             'with initialized bindings. For longer tools append sections via updateComponents and updateDataModel. '
             'Write summary and citations after messages.'
         )
@@ -119,7 +119,7 @@ async def run_ui_generator(
     return raw
 
 
-async def _generate_itinerary(request, analysis, catalog, client, budget, feedback):
+async def _generate_itinerary(request, analysis, catalog, client, budget, feedback, on_message):
     schema = itinerary.Itinerary.model_json_schema()
     prompt = build_analyst_user_message(request) + "\nAnalysis (data only): " + analysis.model_dump_json()
     query = request.query
@@ -140,6 +140,8 @@ async def _generate_itinerary(request, analysis, catalog, client, budget, feedba
         raw, usage = await client.complete_json(
             role="ui_generator", system_prompt=system, user_prompt=prompt,
             max_tokens=min(limit, UI_RESPONSE_TOKENS), response_schema=schema,
+            **({"on_message": on_message, "preview_builder": lambda data: itinerary.preview(data, catalog.catalog_id)}
+               if on_message else {}),
         )
     except LLMOutputParseError as exc:
         usage = exc.usage

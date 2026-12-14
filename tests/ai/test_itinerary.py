@@ -36,3 +36,22 @@ def test_exact_trip_limits():
     from ai_engine.itinerary import limits
     assert limits("на 4 дня и 3 ночи на двоих до 600 евро") == (3, 600)
     assert limits("5 дней и 4 ночи") == (4, None)
+
+
+def test_streamed_destinations_are_independently_renderable():
+    import json
+    from ai_engine.itinerary import preview
+    from ai_engine.streaming import PreviewStream
+    catalog = get_catalog()
+    frames = []
+    stream = PreviewStream(frames.append, lambda data: preview(data, catalog.catalog_id))
+    stop = dict(article="Vienna", reason="Вечер в опере", city="Вена", country="Австрия",
+                lat=48.2, lon=16.37, nightly=80, days=[dict(title="Ринг", visits=[])])
+    raw = json.dumps(dict(stops=[stop, dict(stop, city="Прага", article="Prague")]))
+    for i, char in enumerate(raw):
+        stream.feed(raw[:i+1], char)
+    assert len(frames) >= 3
+    for frame in frames:
+        result = A2UIValidator(catalog).validate(dict(messages=[frame]), grounded_sources=[])
+        assert result.valid, result.errors
+        apply_messages({}, result.sanitized_spec["messages"])

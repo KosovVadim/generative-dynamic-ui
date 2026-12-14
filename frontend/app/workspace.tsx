@@ -493,23 +493,21 @@ export default function Workspace({ demo }: { demo: boolean }) {
       {Object.values(tabs).filter(item => item.canvas || item.id === active).map(item => (
         <section key={item.id} id={`panel-${item.id}`} aria-label={item.title} role="tabpanel" hidden={item.id !== active}
           className="canvas-task" aria-busy={!!item.busy}>
-          {(item.canvas || item.clarification || item.answer) && <div className="canvas-scroll">
+          {(item.canvas || item.preview || item.clarification || item.answer) && <div className="canvas-scroll">
             {!item.busy && item.clarification && <div className="clarification" role="status" id={`clarification-${item.id}`}>
               <p>{item.clarification.plan}</p>
               <p><strong>{item.clarification.question}</strong></p>
             </div>}
             {!item.busy && !item.canvas && !item.clarification && item.answer && <p className="clarification">{item.answer}</p>}
-            {item.canvas && spec && <div className="canvas-content" data-loading={!!item.busy}>
+            {(item.canvas || item.preview) && spec && <div className="canvas-content" data-loading={!!item.canvas && !!item.busy}>
+              {item.canvas ?
               <Surface key={item.epoch} canvas={item.canvas} guide={item.showGuide} spec={spec} inert={!!item.busy}
                 onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} />
+                : item.preview && <Surface key={item.preview.surfaceId} canvas={item.preview} spec={spec} streaming inert />}
             </div>}
           </div>}
-          {item.id === active && item.busy && (
-            item.preview && spec
-              ? <div className="canvas-scroll canvas-preview" aria-label="Предварительный вид">
-                <div className="canvas-content"><Surface key={JSON.stringify(item.preview)} canvas={item.preview} spec={spec} inert /></div>
-              </div>
-              : <div className="loader" role="status" aria-label="Собираем интерфейс">
+          {item.id === active && item.busy && !item.preview && (
+              <div className="loader" role="status" aria-label="Собираем интерфейс">
                 <i /><i /><i /><i /><i />
               </div>
           )}

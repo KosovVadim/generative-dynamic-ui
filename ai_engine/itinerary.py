@@ -54,13 +54,16 @@ class Day(Record):
     visits: list[Visit] = Field(min_length=1, max_length=2)
 
 
-class Stop(Record):
+class Destination(Record):
     article: Title
     reason: str = Field(min_length=1, max_length=100)
     city: Title
     country: Title
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
+
+
+class Stop(Destination):
     nightly: Money
     days: list[Day] = Field(min_length=1, max_length=30)
     extraDay: Title
@@ -214,3 +217,39 @@ def compile_plan(plan: Itinerary, catalog_id: str, nights=None, cap=None) -> dic
         user["plan"]["requestedNights"] = nights
     surface = dict(surfaceId="plan", catalogId=catalog_id, components=components, dataModel=dict(fixed=fixed, user=user))
     return dict(messages=[{"version": "1.0", "createSurface": surface}], summary="", citations=[])
+
+
+def preview(data, catalog_id):
+    """Only materialize received destinations and days. Costs require the final record."""
+    nodes, covers, markers, entries = [], [], [], []
+    for index, raw in enumerate(data.get("stops", [])[:6]):
+        if not isinstance(raw, dict) or "days" not in raw:
+            break
+        city = Destination.model_validate({key: raw[key] for key in Destination.model_fields})
+        cover = city_asset(city.city) or photo_key(city, city.article)
+        covers.append(f"city{index}")
+        nodes.extend([
+            dict(id=f"city{index}", component="Layout", mode="stack", gap="small",
+                 children=[f"cover{index}", f"why{index}"]),
+            dict(id=f"cover{index}", component="MediaTile", asset=cover, title=city.city, subtitle=city.country),
+            dict(id=f"why{index}", component="Typography", variant="body", text=city.reason),
+        ])
+        markers.append(dict(id=f"g{index}", label=city.city, position=dict(lat=city.lat, lon=city.lon)))
+        for day in raw["days"]:
+            if isinstance(day, dict) and isinstance(day.get("title"), str):
+                entries.append(day["title"])
+    if not covers:
+        return None
+    sections = []
+    for index in range(0, len(covers), 2):
+        sections.append(f"pair{index}")
+        nodes.append(dict(id=sections[-1], component="Layout", mode="pair", children=covers[index:index+2]))
+    if entries:
+        sections.append("map")
+        nodes.append(dict(id="map", component="Map", markers={"@path": "/fixed/markers"}))
+        for index, title in enumerate(entries[:30]):
+            sections.append(f"day{index}")
+            nodes.append(dict(id=sections[-1], component="Text", text=title))
+    nodes.insert(0, dict(id="root", component="Layout", mode="stack", gap="section", children=sections))
+    return dict(version="1.0", createSurface=dict(surfaceId="plan", catalogId=catalog_id,
+                components=nodes, dataModel=dict(fixed=dict(markers=markers), user={})))
