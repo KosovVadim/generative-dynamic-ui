@@ -26,6 +26,7 @@ export const collection = z
   .object({
     groups: z.array(group).min(1).max(30),
     tail: z.string().optional(),
+    reorderGroups: z.boolean().optional(),
     fees: z.array(fee).max(20).optional(),
   })
   .passthrough()

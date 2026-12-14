@@ -363,6 +363,7 @@ const SlotEditor = createComponentImplementation(
     if (!c.success || !list.success) return invalid;
     if (c.data.groups.some(g => !g.slots.length)) return invalid;
     const rows = activeRows(c.data);
+    const reorderGroups = c.data.reorderGroups && c.data.groups.every(g => g.length === 1);
     return (
       <div className="co-sheet">
         {rows.map(({ slot, group, index }, i) => {
@@ -407,10 +408,17 @@ const SlotEditor = createComponentImplementation(
                   <button
                     key={delta}
                     className="co-round"
-                    disabled={index + delta < 0 || index + delta >= group.length}
+                    disabled={reorderGroups ? i + delta < 0 || i + delta >= rows.length : index + delta < 0 || index + delta >= group.length}
                     aria-label={label + (delta < 0 ? " раньше" : " позже")}
                     onClick={() =>
                       edit(context, (draft) => {
+                        if (reorderGroups) {
+                          const pos = draft.groups.findIndex(x => x.id === group.id);
+                          const next = pos + delta;
+                          if (pos >= 0 && next >= 0 && next < draft.groups.length)
+                            [draft.groups[pos], draft.groups[next]] = [draft.groups[next], draft.groups[pos]];
+                          return;
+                        }
                         const g = draft.groups.find((x) => x.id === group.id);
                         if (!g) return;
                         const pos = g.slots.findIndex((s) => s.id === slot.id),

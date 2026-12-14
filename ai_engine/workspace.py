@@ -11,9 +11,10 @@ from ai_engine.records import Column, RecordSchema
 
 ROUTING = """
 For a new workspace choose domain by required interaction, regardless of topic:
-- curate: explore or recommend alternatives, places or subjects with reasons, compare and select related options into an ordered shortlist or plan. Prefer for open-ended "where to go" and visual guides. Full overnight itineraries still use overnight_itinerary.
+- spatial: when the alternatives are actual places, destinations, venues or other objects with relevant locations. Always prefer spatial for "where to go", even without a map request. Full overnight itineraries still use overnight_itinerary.
+- curate: explore non-spatial alternatives or subjects with reasons, compare and select related options into an ordered shortlist or plan.
 - matrix: editable repeatable records with side-by-side results, checklist columns, or allocating resources to time intervals with live overlap checks. Supports add/delete and local edits. Do not use when formulas, external execution or other specialized controls are essential.
-Otherwise keep the best existing domain. Do not override explicit MCP. Keep intent specific, including the useful result before interaction.
+When asked to prepare examples or exercises, choose representative content yourself unless user input is indispensable. Otherwise keep the best existing domain. Do not override explicit MCP. Keep intent specific, including the useful result before interaction.
 """
 
 
@@ -74,6 +75,7 @@ class Curation(Record):
                               views=[v for v in views if v not in ("covers", "map")])
         result = plan.compile(catalog_id)
         surface = result["messages"][0]["createSurface"]
+        surface["dataModel"]["user"]["plan"]["reorderGroups"] = True
         nodes = surface["components"]
         fixed = surface["dataModel"]["fixed"]
         nodes[0]["children"] = views
@@ -106,6 +108,14 @@ class Curation(Record):
         if self.guide:
             fixed["guide"] = dict(target="gallery", text=self.guide)
         return result
+
+
+class LocatedSection(Section):
+    location: Place
+
+
+class Spatial(Curation):
+    sections: list[LocatedSection] = Field(min_length=1, max_length=8)
 
 
 class FieldSpec(Record):
@@ -157,16 +167,19 @@ class Matrix(Record):
         return result
 
 
-TYPES = {"curate": Curation, "matrix": Matrix}
+TYPES = {"spatial": Spatial, "curate": Curation, "matrix": Matrix}
 REQUIRED = {"curate": {"Layout", "Typography", "MediaTile", "Map", "SlotEditor", "ItemGallery"},
             "matrix": {"Layout", "EditableDataGrid"}}
+
+
+REQUIRED["spatial"] = REQUIRED["curate"]
 
 
 def select(request, analysis, catalog):
     name = analysis.domain
     if (enabled() and not request.current_ui_spec and not analysis.needs_flights_tool
             and name in TYPES and REQUIRED[name] <= catalog.components.keys()
-            and ({"collectionLabel"} if name == "curate" else {"appendItem", "removeItem"}) <= catalog.functions.keys()):
+            and ({"collectionLabel"} if name != "matrix" else {"appendItem", "removeItem"}) <= catalog.functions.keys()):
         return TYPES[name]
 
 
@@ -176,13 +189,18 @@ def instructions(model):
 Return ONLY the supplied compact plan JSON. The host builds all UI, links and actions. Localize even short labels.
 Guide is a short hint about one supported action or empty. No code or URLs.
 """ + ("""
-Each section is a distinct alternative with a concrete reason and trade-off specific to the request.
+Each section is ONE named candidate the person can choose, with a concrete reason and trade-off specific to their request.
+Never group candidates by theme, mood, criterion or duration. Never add an advice section.
+When comparing locations, each section label names one specific place, location is that exact place.
+Options are individual nearby experiences within that place, not alternative destinations.
+For a recommendation lead with your strongest pick. Give concrete details and disadvantages. Avoid slogans.
+Guide can mention picking an option to add it to the list. No automatic comparison or filtering claims.
 For geographic subjects include real coordinates and exact English Wikipedia article titles for photos,
 including landmarks in options. Otherwise location and articles null. Include 2-4 useful options per section.
 Select a thoughtful starting subset. The user can add/remove options within each section and reorder.
 Choose views in useful order. Covers and gallery and editor always appear, map for locations.
 Use total only for meaningful prices. Unknown prices null. Unit labels the ordered sections. Title labels gallery.
-""" if model is Curation else """
+""" if issubclass(model, Curation) else """
 All rows are ordered arrays of strings, one cell per column. For repeat runs use adjacent boolean columns per version
 and notes or results as needed. Boolean strings true/false only. Numeric strings must be finite decimals.
 For scheduling use exactly one resource, start and end column each, HH:MM same day, plus descriptive columns.
@@ -192,7 +210,7 @@ Cells editable, add and remove available. Never claim execution or automated sco
 
 
 def preview(model, data, catalog_id):
-    field = "sections" if model is Curation else "rows"
+    field = "sections" if issubclass(model, Curation) else "rows"
     parts = list(data.get(field, []))
     while parts:
         try:

@@ -17,6 +17,9 @@ EXAMPLES = {
 }
 
 
+EXAMPLES["spatial"] = EXAMPLES["curate"]
+
+
 @pytest.mark.parametrize("domain", EXAMPLES)
 async def test_compact_loop(domain):
     class Client:
@@ -51,3 +54,8 @@ async def test_compact_loop(domain):
 def test_disable_compact(monkeypatch):
     monkeypatch.setenv("FORMA_COMPACT_PLANS", "0")
     assert not workspace.enabled()
+
+def test_locations_required():
+    with pytest.raises(ValueError):
+        workspace.Spatial.model_validate(dict(EXAMPLES["curate"], sections=[
+            dict(EXAMPLES["curate"]["sections"][0], location=None)]))
