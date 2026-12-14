@@ -6,10 +6,10 @@ from backend.canvas import apply_messages
 
 def test_generated_itinerary():
     stops = []
-    for city, photo in [('Прага', 'prague'), ('Вена', 'vienna')]:
-        stops.append(dict(city=city, country='EU', lat=48., lon=16., cover=photo, nightly=99,
+    for city in ['Прага', 'Вена']:
+        stops.append(dict(city=city, country='EU', lat=48., lon=16., nightly=99,
                           days=[dict(title='Walk', visits=[dict(title='Park', description='Walk', category='Park',
-                                                                price=10, selected=True, photo='')])],
+                                                                price=10, selected=True)])],
                           extraDay='Lake', transferToNext='Train'))
     plan = Itinerary(stops=stops, departure='Домой', daily=20, transport=40, currency='€',
                      scope='На двоих', assumptions='Оценка', galleryTitle='Места', guide='Выбери место')
@@ -23,3 +23,10 @@ def test_generated_itinerary():
         assert group['id'] == item['group']
         assert group['slots'][0]['itemIds'] == [item['id']]
         assert group['slots'][1]['itemIds'] == []
+
+def test_photos_match_the_subject():
+    from ai_engine.itinerary import city_asset, visit_asset
+    assert city_asset("Лиссабон") == ""
+    assert visit_asset("", "Собор") is None
+    assert visit_asset("prague", "Шёнбрунн") is None
+    assert visit_asset(city_asset("Вена"), "Дворец Шёнбрунн") == "schonbrunn"

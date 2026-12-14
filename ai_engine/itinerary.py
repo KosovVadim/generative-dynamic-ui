@@ -1,12 +1,38 @@
 """Compile a generated overnight itinerary into the normal validated A2UI wire format."""
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
 Money = Annotated[float, Field(ge=0, le=999999, allow_inf_nan=False)]
 Title = Annotated[str, Field(min_length=1, max_length=160)]
-Photo = Literal["prague", "vienna", "bridge", "castle", "letna", "square",
-                "belvedere", "schonbrunn", "prater", "opera", ""]
+# Index the host's licensed assets by subject. The model never chooses a URL or
+# an asset key. A missing match leaves a fully usable text card.
+MEDIA = {
+    "prague": ({"прага", "prague", "praha"}, {
+        "bridge": ("карлов мост", "charles bridge", "karlův most"),
+        "castle": ("пражский град", "prague castle", "pražský hrad"),
+        "square": ("староместская площадь", "old town square", "staroměstské náměstí"),
+        "letna": ("летна", "летенские сады", "летенский парк", "letná", "letna park"),
+    }),
+    "vienna": ({"вена", "vienna", "wien"}, {
+        "opera": ("венская опера", "венская государственная опера", "staatsoper", "vienna state opera"),
+        "belvedere": ("бельведер", "belvedere"),
+        "schonbrunn": ("шенбрунн", "schönbrunn", "schonbrunn"),
+        "prater": ("пратер", "prater"),
+    }),
+}
+
+
+def city_asset(city):
+    return next((key for key, (aliases, _) in MEDIA.items() if city.strip().casefold() in aliases), "")
+
+
+def visit_asset(cover, title):
+    normalized = title.casefold().replace("ё", "е")
+    for key, aliases in MEDIA.get(cover, (None, {}))[1].items():
+        if any(name in normalized for name in aliases):
+            return key
+    return None
 
 
 class Record(BaseModel):
@@ -17,14 +43,13 @@ class Visit(Record):
     title: Title
     description: Title
     category: Title
-    photo: Photo
     price: Money
     selected: bool
 
 
 class Day(Record):
     title: Title
-    visits: list[Visit] = Field(min_length=1, max_length=5)
+    visits: list[Visit] = Field(min_length=1, max_length=2)
 
 
 class Stop(Record):
@@ -32,7 +57,6 @@ class Stop(Record):
     country: Title
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
-    cover: Photo
     nightly: Money
     days: list[Day] = Field(min_length=1, max_length=30)
     extraDay: Title
@@ -59,12 +83,12 @@ Write specific, varied plans, geographically coherent and easy to explore. Give 
 editable theme and concrete visits. Preselect a realistic core, leave alternatives unselected.
 Include 3-5 distinct places per city where practical. extraDay is a reserve theme if extended.
 transferToNext describes transport and approximate duration, empty at the last stop.
-Use known coordinates. Use only matching photos, otherwise empty string. Keys: prague and vienna
-are city covers, bridge=Charles Bridge, castle=Prague Castle, square=Old Town Square, letna=Letná,
-belvedere=Belvedere Vienna, schonbrunn=Schönbrunn, prater=Prater, opera=Vienna State Opera.
+Use known coordinates. Give places their conventional names for photo matching.
+Use only 2-3 shared filter categories. Aim for four distinct highlights per city, with one optional.
+galleryTitle is a short section label, never repeat the city names or duration.
 Use one currency symbol and one scope for ALL estimates including tickets (whole party unless
 requested otherwise). nightly=room per night, daily=food and local transit per day, transport=total
-intercity fare. Give short assumptions and exclusions. No live quotes. Avoid slogans and summaries.
+intercity fare. Give prices in EUR unless requested otherwise. Convert local ticket prices into the SAME currency, never put local amounts in the euro column. Give short assumptions and exclusions. No live quotes. Avoid slogans and summaries.
 guide is one concrete tip up to 72 characters about selecting a visit to add it to the plan and cost."""
 
 
@@ -96,6 +120,7 @@ def compile_plan(plan: Itinerary, catalog_id: str) -> dict:
     for i, stop in enumerate(plan.stops):
         gid = f"g{i}"
         markers.append({"id": gid, "label": stop.city, "position": {"lat": stop.lat, "lon": stop.lon}})
+        cover = city_asset(stop.city)
         slots = []
         for j, entry in enumerate(stop.days):
             ids = []
@@ -103,15 +128,15 @@ def compile_plan(plan: Itinerary, catalog_id: str) -> dict:
                 key = f"v{len(items)}"
                 items.append(dict(id=key, group=gid, title=visit.title, price=visit.price,
                                   description=visit.description, category=visit.category))
-                if visit.photo:
-                    items[-1]["mediaId"] = visit.photo
+                if photo := visit_asset(cover, visit.title):
+                    items[-1]["mediaId"] = photo
                 if visit.selected:
                     ids.append(key)
             slots.append(dict(id=f"{gid}d{j}", title=entry.title, itemIds=ids))
         slots.append(dict(id=f"{gid}extra", title=stop.extraDay, itemIds=[]))
         groups.append(dict(id=gid, label=stop.city, length=len(stop.days), slots=slots, rate=stop.nightly))
-        if stop.cover:
-            covers.append(add(f"cover{i}", "MediaTile", asset=stop.cover, title=stop.city,
+        if cover:
+            covers.append(add(f"cover{i}", "MediaTile", asset=cover, title=stop.city,
                               subtitle=stop.country, value=gid, selectedId=selection, jumpTo="ideas",
                               detail=label("group", night, group=gid)))
         controls.append(add(f"size{i}", "GroupSize", collection=shared["collection"],
