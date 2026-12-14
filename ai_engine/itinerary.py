@@ -1,4 +1,5 @@
 """Compile a generated overnight itinerary into the normal validated A2UI wire format."""
+import re
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +41,7 @@ class Record(BaseModel):
 
 
 class Visit(Record):
+    article: str = Field(max_length=80)
     title: Title
     description: Title
     category: Title
@@ -53,6 +55,8 @@ class Day(Record):
 
 
 class Stop(Record):
+    article: Title
+    reason: str = Field(min_length=1, max_length=100)
     city: Title
     country: Title
     lat: float = Field(ge=-90, le=90)
@@ -83,6 +87,8 @@ Write specific, varied plans, geographically coherent and easy to explore. Give 
 editable theme and concrete visits. Preselect a realistic core, leave alternatives unselected.
 Include 3-5 distinct places per city where practical. extraDay is a reserve theme if extended.
 transferToNext describes transport and approximate duration, empty at the last stop.
+For article give the exact English Wikipedia page title of each city and attraction, empty for an unknown attraction. No URLs.
+For reason give a specific experience connecting that city to the user's interests in one short sentence. No slogans.
 Use known coordinates. Give places their conventional names for photo matching.
 Use only 2-3 shared filter categories. Aim for four distinct highlights per city, with one optional.
 galleryTitle is a short section label, never repeat the city names or duration.
@@ -100,7 +106,34 @@ def supported(request, analysis, catalog):
             and required <= catalog.components.keys() and "collectionLabel" in catalog.functions)
 
 
-def compile_plan(plan: Itinerary, catalog_id: str) -> dict:
+def photo_key(stop, article):
+    return f"wiki|{stop.lat:.3f}|{stop.lon:.3f}|{article.strip()}"
+
+
+def limits(query):
+    nights = re.findall(r"(?<![+\d])(\d+)\s*(?:ночь|ночи|ночей|nights?)\b", query, re.I)
+    days = re.search(r"(\d+)\s*(?:день|дня|дней|days?)\b", query, re.I)
+    cap = re.search(r"(?:до|максимум|не более|бюджет(?:ом)?|under|up to)\s*[:—-]?\s*([0-9]+(?:[ \u00a0]\d{3})*)\s*(?:евро|eur|€)", query, re.I)
+    count = int(days[1]) - 1 if days else sum(map(int, nights)) if nights else None
+    return count, int("".join(cap[1].split())) if cap else None
+
+
+def check_limits(plan, nights, cap):
+    count = sum(len(stop.days) for stop in plan.stops)
+    issues = []
+    if nights is not None and count != nights:
+        issues.append(f"Expected {nights} nights, got {count}.")
+    if cap is not None:
+        total = plan.transport + plan.daily * (count + 1)
+        for stop in plan.stops:
+            total += stop.nightly * len(stop.days)
+            total += sum(v.price for d in stop.days for v in d.visits if v.selected)
+        if plan.currency.upper() not in ("EUR", "€", "ЕВРО") or round(total, 2) > cap:
+            issues.append(f"Limit {cap} EUR, got {total:.2f}. Use EUR and affordable options.")
+    return issues
+
+
+def compile_plan(plan: Itinerary, catalog_id: str, nights=None, cap=None) -> dict:
     groups, items, markers, components = [], [], [], []
     covers, controls = [], []
     selection = {"@path": "/user/selection"}
@@ -120,7 +153,7 @@ def compile_plan(plan: Itinerary, catalog_id: str) -> dict:
     for i, stop in enumerate(plan.stops):
         gid = f"g{i}"
         markers.append({"id": gid, "label": stop.city, "position": {"lat": stop.lat, "lon": stop.lon}})
-        cover = city_asset(stop.city)
+        cover = city_asset(stop.city) or photo_key(stop, stop.article)
         slots = []
         for j, entry in enumerate(stop.days):
             ids = []
@@ -130,27 +163,27 @@ def compile_plan(plan: Itinerary, catalog_id: str) -> dict:
                                   description=visit.description, category=visit.category))
                 if photo := visit_asset(cover, visit.title):
                     items[-1]["mediaId"] = photo
+                elif visit.article.strip():
+                    items[-1]["mediaId"] = photo_key(stop, visit.article)
                 if visit.selected:
                     ids.append(key)
             slots.append(dict(id=f"{gid}d{j}", title=entry.title, itemIds=ids))
         slots.append(dict(id=f"{gid}extra", title=stop.extraDay, itemIds=[]))
         groups.append(dict(id=gid, label=stop.city, length=len(stop.days), slots=slots, rate=stop.nightly))
-        if cover:
-            covers.append(add(f"cover{i}", "MediaTile", asset=cover, title=stop.city,
-                              subtitle=stop.country, value=gid, selectedId=selection, jumpTo="ideas",
-                              detail=label("group", night, group=gid)))
+        tile = add(f"cover{i}", "MediaTile", asset=cover, title=stop.city,
+                   subtitle=stop.country, value=gid, selectedId=selection, jumpTo="ideas",
+                   detail=label("group", night, group=gid))
+        reason = add(f"why{i}", "Typography", variant="body", text=stop.reason)
+        covers.append(add(f"city{i}", "Layout", mode="stack", gap="small", children=[tile, reason]))
         controls.append(add(f"size{i}", "GroupSize", collection=shared["collection"],
                             group=gid, unit=night, selectedId=selection))
         if stop.transferToNext and i + 1 < len(plan.stops):
             controls.append(add(f"leg{i}", "Typography", variant="caption", text=stop.transferToNext))
     if len(items) > 200:
         raise ValueError("Too many visits")
-    if len(covers) == len(groups):
-        for i in range(0, len(covers), 2):
-            pair = covers[i:i+2]
-            sections.append(add(f"pair{i}", "Layout", mode="pair", children=pair) if len(pair) == 2 else pair[0])
-    else:
-        components[:] = [node for node in components if node["component"] != "MediaTile"]
+    for i in range(0, len(covers), 2):
+        pair = covers[i:i+2]
+        sections.append(add(f"pair{i}", "Layout", mode="pair", children=pair) if len(pair) == 2 else pair[0])
     add("duration", "Typography", variant="pill", text=label("units", day), detail=label("count", night))
     add("total", "Typography", variant="accent", text=label("total", plan.currency, prefix="≈ "), jumpTo="budget")
     controls.insert(0, add("stats", "Layout", mode="row", children=["duration", "total"]))
@@ -175,5 +208,9 @@ def compile_plan(plan: Itinerary, catalog_id: str) -> dict:
     if len(plan.guide) <= 72:
         fixed["guide"] = dict(target="gallery", text=plan.guide)
     user = dict(selection="g0", plan=dict(groups=groups, tail=plan.departure, fees=fees))
+    if cap is not None:
+        user["plan"]["budgetEUR"] = cap
+    if nights is not None:
+        user["plan"]["requestedNights"] = nights
     surface = dict(surfaceId="plan", catalogId=catalog_id, components=components, dataModel=dict(fixed=fixed, user=user))
     return dict(messages=[{"version": "1.0", "createSurface": surface}], summary="", citations=[])

@@ -3,7 +3,8 @@
 import { createComponentImplementation } from "@a2ui/react";
 import { CommonSchemas as C } from "@a2ui/web_core/v1_0";
 import type { ComponentContext } from "@a2ui/web_core";
-import { useState, type MouseEvent } from "react";
+import { wikiPhoto } from "./wiki-photo";
+import { useEffect, useState, type MouseEvent } from "react";
 import { z } from "zod";
 import assets from "./media.json";
 import { bindingPath } from "./a2ui-fields";
@@ -114,11 +115,20 @@ const Typography = createComponentImplementation(
 
 function Photo({ asset, alt = "" }: { asset: string; alt?: string }) {
   const [failed, setFailed] = useState("");
-  const url = source(asset);
+  const [remote, setRemote] = useState<{ asset: string; url: string }>();
+  useEffect(() => {
+    if (!asset.startsWith("wiki|")) return;
+    const controller = new AbortController();
+    wikiPhoto(asset, controller.signal).then(url => {
+      if (url && !controller.signal.aborted) setRemote({ asset, url });
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [asset]);
+  const url = source(asset) ?? (remote?.asset === asset ? remote.url : undefined);
   return url && failed !== url ? (
-    <img src={url} alt={alt} onError={() => setFailed(url)} />
+    <img referrerPolicy="no-referrer" src={url} alt={alt} onError={() => setFailed(url)} />
   ) : (
-    <span className="co-placeholder">{alt}</span>
+    asset.startsWith("wiki|") ? null : <span className="co-placeholder">{alt}</span>
   );
 }
 
@@ -481,6 +491,15 @@ const CostBreakdown = createComponentImplementation(
             {props.caption} · {quantity(units, props.unit)}
           </small>
           <strong>{money(total, props.currency)}</strong>
+          {typeof c.budgetEUR === "number" && (
+            <p role="status">{!["€", "EUR", "ЕВРО"].includes(props.currency.toUpperCase())
+              ? "Лимит в евро, нужна конвертация"
+              : total > c.budgetEUR
+                ? "Сверх бюджета " + money(total - c.budgetEUR, "€")
+                : "Остаток бюджета " + money(c.budgetEUR - total, "€")}</p>
+          )}
+          {typeof c.requestedNights === "number" && c.requestedNights !== units - 1 &&
+            <p role="status">Ночей в плане — {units - 1}, запрошено — {c.requestedNights}</p>}
           <div className="co-bar" aria-hidden>
             {amounts.map((v, i) => v > 0 && <i key={i} style={{ flex: v, background: colors[i % 5] }} />)}
           </div>

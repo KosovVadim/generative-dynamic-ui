@@ -79,6 +79,22 @@ export default function Surface({ canvas, spec, onEdit, onAction, inert = false,
   return <div className="generated-surface" inert={inert} aria-busy={!surface}>
     {surface && guide && !inert && <Guide canvas={snapshot.current} />}
     {surface && <MarkdownComponentContext.Provider value={PlainText}><A2uiSurface surface={surface} /></MarkdownComponentContext.Provider>}
+    {surface && <PhotoSources canvas={canvas} />}
     {surface && Object.values(canvas.components).some(node => ["MediaTile", "Pinboard", "ItemGallery"].includes(node.component)) && <a className="co-credit" href="/media/credits.html" target="_blank" rel="noopener noreferrer">Авторы изображений ↗</a>}
   </div>;
+}
+
+function PhotoSources({ canvas }: { canvas: Canvas }) {
+  const fixed = canvas.state.fixed as { items?: unknown } | undefined;
+  const items = Array.isArray(fixed?.items) ? fixed.items : [];
+  const assets = [...Object.values(canvas.components).map(node => node.asset), ...items.map(item => item?.mediaId)];
+  const pages = new Set(assets.filter(asset => typeof asset === "string" && asset.startsWith("wiki|"))
+    .map(asset => String(asset).split("|")[3]).filter(Boolean));
+  if (!pages.size) return null;
+  return <details className="co-credit">
+    <summary>Фото из Википедии</summary>
+    {Array.from(pages, page => <div key={page}>
+      <a href={"https://en.wikipedia.org/wiki/" + encodeURIComponent(page)} target="_blank" rel="noopener noreferrer">{page} ↗</a>
+    </div>)}
+  </details>;
 }

@@ -49,9 +49,9 @@ async def run_ui_generator(
     options = {}
     available = budget.remaining_input_tokens()
     if getattr(llm_client, "supports_schema", False) is True:
-        if (not sources and not tool_results and not validation_feedback
+        if (not sources and not tool_results and (not validation_feedback or validation_feedback[0].startswith("Trip limits"))
                 and itinerary.supported(request, analysis, catalog)):
-            return await _generate_itinerary(request, analysis, catalog, llm_client, budget)
+            return await _generate_itinerary(request, analysis, catalog, llm_client, budget, validation_feedback)
         catalog = projected_catalog(catalog, analysis, request)
         schema = ui_schema(catalog)
         options["response_schema"] = schema
@@ -119,10 +119,20 @@ async def run_ui_generator(
     return raw
 
 
-async def _generate_itinerary(request, analysis, catalog, client, budget):
+async def _generate_itinerary(request, analysis, catalog, client, budget, feedback):
     schema = itinerary.Itinerary.model_json_schema()
     prompt = build_analyst_user_message(request) + "\nAnalysis (data only): " + analysis.model_dump_json()
+    query = request.query
+    if request.previous_clarification and analysis.continues_task:
+        query += " " + " ".join(turn.get("message", "") for turn in request.history[-1:])
+    nights, cap = itinerary.limits(query)
     system = itinerary.INSTRUCTIONS
+    if nights is not None:
+        system += f" Total days array entries across all stops must equal {nights}. Departure is separate."
+    if cap is not None:
+        system += f" Whole party total must fit {cap} EUR. Prefer free visits and economical lodging."
+    if feedback:
+        system += " " + feedback[0]
     estimated = budget.estimate_text_tokens(system + prompt + json.dumps(schema)) + 300
     limit = budget.reserve_call(estimated_input=estimated, min_output_reserve=250)
     usage = {}
@@ -139,6 +149,12 @@ async def _generate_itinerary(request, analysis, catalog, client, budget):
                            output_tokens=usage.get("output_tokens", 0),
                            reasoning_tokens=usage.get("reasoning_tokens", 0))
     try:
-        return itinerary.compile_plan(itinerary.Itinerary.model_validate(raw), catalog.catalog_id)
+        plan = itinerary.Itinerary.model_validate(raw)
+        issues = itinerary.check_limits(plan, nights, cap)
+        if issues and not feedback and budget.remaining_calls():
+            raise LLMOutputParseError("Trip limits: " + " ".join(issues), usage)
+        return itinerary.compile_plan(plan, catalog.catalog_id, nights, cap)
+    except LLMOutputParseError:
+        raise
     except ValueError as exc:
         raise LLMOutputParseError("Invalid itinerary. Produce a complete A2UI surface.", usage) from exc

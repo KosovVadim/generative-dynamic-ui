@@ -7,8 +7,8 @@ from backend.canvas import apply_messages
 def test_generated_itinerary():
     stops = []
     for city in ['Прага', 'Вена']:
-        stops.append(dict(city=city, country='EU', lat=48., lon=16., nightly=99,
-                          days=[dict(title='Walk', visits=[dict(title='Park', description='Walk', category='Park',
+        stops.append(dict(article=city, reason="Прогулка", city=city, country='EU', lat=48., lon=16., nightly=99,
+                          days=[dict(title='Walk', visits=[dict(article='', title='Park', description='Walk', category='Park',
                                                                 price=10, selected=True)])],
                           extraDay='Lake', transferToNext='Train'))
     plan = Itinerary(stops=stops, departure='Домой', daily=20, transport=40, currency='€',
@@ -30,3 +30,9 @@ def test_photos_match_the_subject():
     assert visit_asset("", "Собор") is None
     assert visit_asset("prague", "Шёнбрунн") is None
     assert visit_asset(city_asset("Вена"), "Дворец Шёнбрунн") == "schonbrunn"
+
+
+def test_exact_trip_limits():
+    from ai_engine.itinerary import limits
+    assert limits("на 4 дня и 3 ночи на двоих до 600 евро") == (3, 600)
+    assert limits("5 дней и 4 ночи") == (4, None)
