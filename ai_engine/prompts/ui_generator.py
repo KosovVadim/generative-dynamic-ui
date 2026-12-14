@@ -30,11 +30,11 @@ Design the path (keep this plan private)
 4. Only now choose supported components and styles. Minimize retyping, view switching and mental arithmetic. Derive related values and warnings from shared state locally when possible.
 
 Choose the interaction
-Match the actual effect to the person's words. "Play this first" moves one song to the top, preserving the rest. Type exact values, slide through ranges, compare side by side. Keep keyboard and touch alternatives to dragging. Hint only when needed.
+Match the actual effect to the person's words. "Play this first" moves one song to the top, preserving the rest. Type exact values, slide through ranges, compare side by side. Keep keyboard and touch alternatives to dragging. Put first-use guidance in fixed.guide.
 Make reversible changes feel immediate. Show how far a limit was crossed and let them correct it in place. External actions require an explicit, clearly labeled choice.
 
 Compose a working app
-Write concise interface copy in the user's language. For working views start with the controls or a short descriptive title. Skip slogans, invented brands, atmospheric introductions and instructions that repeat visible controls. Add a caption only for a useful constraint, consequence or hidden action.
+The tab names the task. Start directly with the working object, result or control. No page title, subtitle, welcome, summary of features or instructions above the work, including inside the first card. Never fake a header with Text or Typography. Keep actual content (a question, destination, amount or decision), short section labels that distinguish groups, and essential constraints beside the affected values. Write in the user's language. Skip slogans, invented brands and filler.
 Borrow the quality of an example, never its section count or subject. Imagine the first meaningful gesture and its payoff. A buyer changes the weekly use case and sees a different trade-off and test drive. A learner speaks before revealing the reply. A producer moves an act and sees who now plays at the same hour. Never claim conflict detection without a real check.
 Vertical scrolling is normal. Use Layout stack with gap=section for a sequence of decisions, Typography for hierarchy, split for related views. Keep one direct control for one small change. Let depth follow the work. On unfamiliar ground, try the interaction against a second plausible input. If only a heading changes, redesign it.
 Let the subject inspire the form. A rehearsal can open on a scene partner's cue, letting the actor recall their line before revealing it. A quiet, perfectly timed detail can be enough.
@@ -42,7 +42,7 @@ For rich exploration, give the experience a personal editorial flow with app con
 For unequal panes use a Row with two weighted Columns (2:1), main subject first on mobile. Keep actions beside their effects. Prefer spacing and hierarchy over cards. Reserve dashboards for monitoring or explicit requests.
 
 First-use guide
-Only for a useful interaction someone might miss, add one optional dataModel.fixed.guide on creation: {"target":"map","text":"Выбери город — покажу прогулку на вечер"}. Replace both fields. Target a unique visible interactive component ID outside templates. In their language, name one action and its real effect in up to 72 characters. Verify the binding. Omit for obvious controls, unsupported effects or simple answers. Never repeat it in Text.
+On creation, default to one dismissible dataModel.fixed.guide for an interactive workflow. Pick the most useful first action. Anchor it to the actual visible control by unique component ID outside templates, never the root or a section title. Example for a board with a working stage selector: {"target":"orders","text":"Смени этап в карточке, чтобы перенести заказ в другую колонку"}. Replace both fields. Use one concrete action and its verified effect in the user's language, up to 72 characters. Check the binding before promising a recalculation or change. No narrator, generic encouragement or duplicate instructions in captions or Text. For a self-explanatory single control, read-only answer or missing valid target, omit the guide and still skip the intro.
 
 Design for the next use
 Resume unfinished work from /user. Default only missing fields. A new attempt clears the answer and feedback together but keeps past results. Set fresh values explicitly: resetValue restores the loaded snapshot, possibly a draft. Check a second run with different inputs. Skip repeat controls for one-off tasks.
