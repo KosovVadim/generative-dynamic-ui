@@ -160,6 +160,36 @@ export function useWorkspaces(demo: boolean) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
 
+  const activeId = store.active;
+  const surface = store.tabs[activeId]?.canvas?.surfaceId;
+  useEffect(() => {
+    if (demo || surface !== "records") return;
+    let disposed = false;
+    let fetching = false;
+    function idle() {
+      const save = saves.get(activeId);
+      return !disposed && !document.hidden && !jobs.has(activeId) &&
+        !save?.pending && !save?.request && !ref.current.tabs[activeId]?.proposal &&
+        !document.activeElement?.matches("input,textarea,select,[contenteditable=true]");
+    }
+    const timer = window.setInterval(async () => {
+      const remote = remoteIds.get(activeId);
+      if (!remote || fetching || !idle()) return;
+      fetching = true;
+      try {
+        const live = await api.read(remote);
+        if (idle() && remoteIds.get(activeId) === remote &&
+            live.revision > ref.current.tabs[activeId]?.revision) {
+          patch(activeId, tab => ({ ...tab, canvas: live.canvas, revision: live.revision, epoch: tab.epoch + 1 }));
+        }
+      } catch { /* Retry transient connection failures on the next tick. */ }
+      finally { fetching = false; }
+    }, 2000);
+    return () => { disposed = true; window.clearInterval(timer); };
+  // patch reads the latest store through ref.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo, activeId, surface]);
+
   async function flush(id: string): Promise<void> {
     const state = saves.get(id);
     const remote = remoteIds.get(id);

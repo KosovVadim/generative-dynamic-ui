@@ -20,6 +20,12 @@ async def run_analyst(
     """Run the Analyst agent within the token budget and return validated AnalysisResult."""
     user_msg = build_analyst_user_message(request)
     system = ANALYST_SYSTEM_PROMPT
+    system += (
+        "\nFor a new persistent editable register, journal or MCP records app without external data, "
+        "use domain record_app, suggested_components [\"EditableDataGrid\"], no rag_queries. "
+        "Infer parameters.fields as 1-10 objects {key, label, format}. Use unique lowercase English "
+        "snake_case keys excluding id, labels in user language, format text or number. Do not invent rows."
+    )
     schema_tokens = 0
     if getattr(llm_client, "supports_schema", False) is True:
         system = system.replace("Set suggested_components to [].",

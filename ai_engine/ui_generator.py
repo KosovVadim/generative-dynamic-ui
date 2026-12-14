@@ -7,6 +7,8 @@ import re
 from typing import Any
 
 from ai_engine import itinerary
+from ai_engine.records import RecordSchema
+from pydantic import ValidationError
 from ai_engine.context_builder import build_analyst_user_message
 from ai_engine.catalog import A2UICatalog
 from ai_engine.context_builder import build_ui_generator_user_message
@@ -45,6 +47,11 @@ async def run_ui_generator(
     """Run UI Generator within remaining token budget and return raw JSON payload."""
     # Give edits and repairs the space otherwise used by a design example.
     domain = "" if request.current_ui_spec is not None or validation_feedback else analysis.domain
+    if domain == "record_app" and not sources and not tool_results and "EditableDataGrid" in catalog.components:
+        try:
+            return RecordSchema.model_validate(analysis.parameters).compile(catalog.catalog_id)
+        except ValidationError:
+            pass  # Fall through to standard generation.
     system_prompt = build_ui_system_prompt(domain)
     options = {}
     available = budget.remaining_input_tokens()
