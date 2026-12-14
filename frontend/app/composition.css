@@ -687,3 +687,24 @@
 }
 .compose[data-mode="grid"] .co-tile strong { font-size: clamp(22px, 3cqw, 32px); }
 .co-tile > span { right: 18px; }
+
+/* Keep each cover and its caption closer than adjacent alternatives. */
+.compose[data-block="covers"]:has(.co-tile) {
+  --cover-row: clamp(24px, 3cqw, 30px);
+  row-gap: var(--cover-row);
+}
+.compose[data-block="covers"] .compose[data-mode="grid"]:has(.co-tile) {
+  gap: var(--cover-row) clamp(16px, 2cqw, 20px);
+}
+.compose[data-block="covers"] .compose:has(> * > .co-tile) {
+  gap: clamp(10px, 1.2cqw, 12px);
+}
+.compose[data-block="covers"] .co-type[data-variant="body"] {
+  padding-inline: 4px;
+}
+.compose[data-mode="stack"]:has(> * > .compose[data-block="covers"] .co-tile):not([data-gap="section"]) {
+  row-gap: clamp(30px, 4cqw, 40px);
+}
+.co-gallery > .co-grid {
+  gap: clamp(16px, 2cqw, 20px) clamp(12px, 1.8cqw, 18px);
+}
