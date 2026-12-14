@@ -570,7 +570,7 @@ def test_team_clarification_resumes_and_preserves_manual_canvas_edits(config, mo
             if role == "analyst":
                 analysis = {"domain": "custom", "intent": "Дополнить план праздника"}
                 if "Сначала уточни город" in user_prompt and "last_clarification" not in user_prompt:
-                    analysis.update(missing_fields=["город"], clarification=clarification, rag_queries=["место"])
+                    analysis.update(missing_fields=["city"], clarification=clarification, rag_queries=["место"])
                 elif "last_clarification" in user_prompt:
                     analysis.update(continues_task=True, parameters={"city": "Томск"})
                 return analysis, {}
@@ -637,3 +637,164 @@ def test_team_clarification_resumes_and_preserves_manual_canvas_edits(config, mo
         }
         overwritten = {**canvas, "state": {**canvas["state"], "user": {"venue": "Площадка от модели"}}}
         assert needs_consent(canvas, overwritten, after_clarification=True)
+
+
+@pytest.mark.parametrize("final_reply", ["До 200 тысяч", "Бюджет не знаю", "Сделай список дел", "Сбой"])
+def test_partial_clarification_survives_reload_and_json_repair(config, monkeypatch, final_reply):
+    from ai_engine.catalog import get_catalog
+    from ai_engine.llm_client import LLMOutputParseError
+
+    original = "Привет, помоги спланировать отдых на Мальдивах"
+    first_question = {"plan": "Подберу варианты отдыха.", "question": "Когда планируете поездку?"}
+    action = "Выберите один из вариантов проживания."
+    attempts = []
+
+    class Model:
+        async def complete_json(self, *, role, user_prompt, **kwargs):
+            query = user_prompt.split('<untrusted_data source="user_query">\n')[1].split("\n</untrusted_data>")[0]
+            if role == "analyst":
+                analysis = {"domain": "custom", "intent": "Спланировать отдых"}
+                if query == original:
+                    return {**analysis, "missing_fields": ["date", "бюджет"], "clarification": first_question}, {}
+                assert original in user_prompt
+                if query == "20 декабря":
+                    # The repeated question and omitted budget must not send this turn to the generator.
+                    return {**analysis, "continues_task": True, "parameters": {"start_date": query},
+                            "resolved_fields": ["date"],
+                            "clarification": first_question}, {}
+                assert '"start_date":"20 декабря"' in user_prompt
+                if query == "Сделай список дел":
+                    return {"domain": "custom", "intent": "Сделать список дел"}, {}
+                if query == "Бюджет не знаю":
+                    return {**analysis, "continues_task": True, "deferred_fields": ["бюджет"]}, {}
+                return {**analysis, "continues_task": True, "parameters": {"budget_rub": 200000},
+                        "resolved_fields": ["бюджет"]}, {}
+
+            attempts.append(kwargs["max_tokens"])
+            if query == "Сделай список дел":
+                assert "pending_task" not in user_prompt
+            else:
+                assert original in user_prompt and '"start_date":"20 декабря"' in user_prompt
+                if query == "Бюджет не знаю":
+                    assert '"deferred_fields":["бюджет"]' in user_prompt
+                if len(attempts) == 1 or query == "Сбой":
+                    raise LLMOutputParseError("Malformed JSON", {"input_tokens": 500, "output_tokens": attempts[-1]})
+                assert "compact JSON" in user_prompt
+            return {"summary": action, "messages": [{"version": "1.0", "createSurface": {
+                "surfaceId": "trip", "catalogId": get_catalog().catalog_id, "dataModel": {},
+                "components": [{"id": "root", "component": "Text", "text": action}],
+            }}]}, {}
+
+    monkeypatch.setattr("backend.team_agent.create_llm_client", lambda settings: Model())
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setenv("MAX_OUTPUT_TOKENS", "4500")
+    config.agent_mode = "team"
+
+    with TestClient(create_app(config)) as c:
+        login(c)
+        key = chat(c)
+        assert events(c, start(c, key, message=original))[-1][1]["clarification"] == first_question
+        partial = events(c, start(c, key, 1, "date", "20 декабря"))
+        assert [name for name, _ in partial] == ["started", "analyzing", "completed"]
+        second_question = partial[-1][1]["clarification"]
+        assert "бюджет" in second_question["question"]
+        assert not attempts
+        cookies = dict(c.cookies)
+
+    with TestClient(create_app(config), cookies=cookies) as c:
+        login(c)
+        url = "/api/chats/" + key
+        saved = c.get(url).json()
+        assert saved["history"][-1]["clarification"] == second_question
+        assert "clarification_state" not in saved["history"][-1]
+        feed = events(c, start(c, key, saved["revision"], "final", final_reply))
+        if final_reply == "Сбой":
+            name, detail = feed[-1]
+            assert name == "error"
+            assert (detail["code"], detail["validation_layer"]) == ("invalid_ui", "model_json")
+            assert c.get(url).json() == saved
+        else:
+            assert feed[-1][0] == "completed"
+            assert "clarification" not in feed[-1][1]
+            assert c.get(url).json()["canvas"]["components"]["root"]["text"] == action
+        assert len(attempts) == (1 if final_reply == "Сделай список дел" else 2)
+
+
+@pytest.mark.parametrize("search_status", ["partial", "empty", "unreadable", "unavailable", "unconfigured"])
+def test_venue_web_search_after_clarification_preserves_canvas(config, monkeypatch, search_status):
+    from ai_engine.catalog import get_catalog
+    from tools.web_search import WebPage, WebSearch
+
+    url = "https://venue.example/tomsk"
+    initial_canvas = {"messages": [{"version": "1.0", "createSurface": {
+        "surfaceId": "main", "catalogId": get_catalog().catalog_id, "dataModel": {"user": {"notes": ""}},
+        "components": [{"id": "root", "component": "Text", "text": "Подготовка мероприятия"}],
+    }}]}
+    requested = []
+    selections = []
+
+    async def web_search(query, settings):
+        requested.append(query)
+        if search_status != "partial":
+            return WebSearch(search_status)
+        return WebSearch("partial", (WebPage("venue", "Зал Атриум", url, "Зал Атриум в Томске.\nДо 40 гостей."),))
+
+    class Model:
+        async def complete_json(self, *, role, user_prompt, **kwargs):
+            if role == "analyst":
+                analysis = {"domain": "custom", "intent": "Подобрать площадки для корпоратива"}
+                if "last_clarification" in user_prompt:
+                    return {**analysis, "continues_task": True, "parameters": {"guests": 30},
+                            "web_query": "площадки для корпоратива Томск 30 гостей",
+                            "rag_queries": ["это не должно вызвать RAG"]}, {}
+                if "варианты площадок" in user_prompt:
+                    return {**analysis, "web_query": "площадки Томск", "missing_fields": ["guests"],
+                            "clarification": {"plan": "Найду площадки в Томске.", "question": "Сколько гостей?"}}, {}
+                return {"domain": "custom", "intent": "Список подготовки"}, {}
+            if "web_pages" not in user_prompt:
+                return initial_canvas, {}
+            selections.append(user_prompt)
+            return {"venues": True, "findings": [
+                {"source_id": "forged", "title": "Поддельный зал", "quote": "До 40 гостей.",
+                 "capacity": None, "price": None, "availability": None},
+                {"source_id": "venue", "title": "Зал Атриум", "quote": "Зал Атриум в Томске.",
+                 "capacity": "40 гостей", "price": "От 20 000 ₽", "availability": None},
+            ]}, {}
+
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setattr("backend.team_agent.create_llm_client", lambda settings: Model())
+    monkeypatch.setattr("ai_engine.agent_loop.search_web", web_search)
+    config.agent_mode = "team"
+
+    with TestClient(create_app(config)) as c:
+        login(c)
+        key = chat(c)
+        path = "/api/chats/" + key
+        assert events(c, start(c, key))[-1][0] == "completed"
+        assert c.patch(path + "/canvas", json={"revision": 1, "state": {"user": {"notes": "Мои правки"}}}).is_success
+        question = events(c, start(c, key, 2, "venues", "Подбери варианты площадок в Томске"))[-1][1]
+        assert question["clarification"]["question"] == "Сколько гостей?"
+        assert not requested
+        saved = c.get(path).json()
+        feed = events(c, start(c, key, 3, "guests", "30 гостей"))
+        assert [event for event, _ in feed][:3] == ["started", "analyzing", "searching"]
+        assert feed[-1][0] == "completed"
+        result = feed[-1][1]
+        assert result["web_report"]["status"] == search_status
+        assert requested == ["площадки для корпоратива Томск 30 гостей"]
+        restored = c.get(path).json()
+        assert restored["canvas"] == saved["canvas"]
+        assert restored["history"][-1]["web_report"] == result["web_report"]
+        assert restored["history"][-1]["sources"] == result["sources"]
+
+        if search_status == "partial":
+            row, = result["web_report"]["findings"]
+            assert row["source_id"] == "venue"
+            assert row["capacity"] == "До 40 гостей." and row["price"] is None
+            assert result["sources"][0]["url"] == url
+            assert "Зал Атриум" in selections[0]
+            assert c.get(f"/sources/{key}/guests/venue").status_code == 404
+        else:
+            assert result["web_report"]["findings"] == []
+            assert result["sources"] == []
+            assert selections == []

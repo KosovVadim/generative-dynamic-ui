@@ -40,6 +40,8 @@ def _conversation_context(request: AgentRequest) -> list[str]:
         sections.append(wrap_untrusted("recent_dialogue", json.dumps(recent, ensure_ascii=False)))
     if request.previous_clarification:
         sections.append(wrap_untrusted("last_clarification", request.previous_clarification.model_dump_json()))
+    if request.clarification_state:
+        sections.append(wrap_untrusted("pending_task", request.clarification_state.model_dump_json()))
     return sections
 
 
@@ -56,7 +58,7 @@ def build_ui_generator_user_message(
     sections: list[str] = [
         catalog.to_compact_prompt_spec(),
         "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False, exclude_defaults=True),
-        "Original user request:\n" + wrap_untrusted("user_query", request.query),
+        "Current user message:\n" + wrap_untrusted("user_query", request.query),
     ]
 
     if request.previous_clarification and analysis.continues_task:

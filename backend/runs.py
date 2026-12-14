@@ -6,13 +6,13 @@ import time
 from dataclasses import dataclass, field
 
 import httpx
-from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 from pydantic import ValidationError
 
 from ai_engine.byok_transport import parse_base_url
+from shared.generation_limits import INPUT_TOKENS, OUTPUT_TOKENS
 
 from .canvas import VERSION, apply_messages
-from .contracts import Failure, Preview, Result, Search, Stage, Usage
+from .contracts import Failure, Preview, Result, Search, Stage, TeamResult, Usage
 from .domain import Budget, Problem, needs_consent
 from .ports import Agent, Sources
 from .service import Workbench, uid
@@ -195,6 +195,14 @@ class Runs:
             if partial:
                 raise Problem("invalid_agent_response")
             return result, []
+        if isinstance(result, TeamResult) and result.web_report is not None:
+            pages = {page.id: page for page in result.web_sources}
+            sources = []
+            for finding in result.web_report.findings:
+                page = pages[finding.source_id]
+                sources.append({"id": page.id, "kind": "web", "title": page.title,
+                                "url": page.url, "excerpt": page.excerpt})
+            return result, sources
         if hits == {} and not result.keep_canvas_on_empty_search:
             return Result(type="result", answer="В источниках нет данных по этому запросу."), []
         if hits is not None and not result.citations and result.keep_canvas_on_empty_search:
@@ -267,7 +275,8 @@ class Runs:
                 run.committing = True
                 response = await self.work.finish(
                     run.owner, turn, result, sources, metrics,
-                    after_clarification=bool(context.get("previous_clarification")),
+                    after_clarification=result.continues_clarification if isinstance(result, TeamResult)
+                    else bool(context.get("previous_clarification")),
                 )
             for message in response.pop("a2ui", []):
                 run.emit("a2ui", message=message)

@@ -39,14 +39,16 @@ def is_public_address(value: str) -> bool:
 
 
 class PublicModelTransport(httpx.AsyncHTTPTransport):
-    def __init__(self) -> None:
-        super().__init__(trust_env=False)
+    validate_url = staticmethod(parse_base_url)
+
+    def __init__(self, *, limits: httpx.Limits = httpx.Limits()) -> None:
+        super().__init__(trust_env=False, limits=limits)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         url = request.url
-        parse_base_url(str(url))
+        self.validate_url(str(url))
         records = await asyncio.get_running_loop().getaddrinfo(
-            url.raw_host.decode("ascii"), url.port or 443,
+            url.raw_host.decode("ascii"), url.port or (443 if url.scheme == "https" else 80),
             family=socket.AF_UNSPEC, type=socket.SOCK_STREAM,
         )
         addresses = list(dict.fromkeys(record[4][0] for record in records))

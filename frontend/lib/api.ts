@@ -1,6 +1,8 @@
-import type { CatalogSpec, Clarification, Message, Model, Proposal, Source, Workspace } from "./protocol";
+import type { CatalogSpec, Clarification, Message, Model, Proposal, Source, WebReport, Workspace } from "./protocol";
 
-type ChatResponse = Workspace & { history?: { sources?: Source[]; answer?: string; clarification?: Clarification }[] };
+type ChatResponse = Workspace & {
+  history?: { sources?: Source[]; answer?: string; clarification?: Clarification; web_report?: WebReport }[];
+};
 type Run = { run_id: string; events: string };
 export type RunEvent = {
   stage: "started" | "analyzing" | "searching" | "generating" | "preview" | "a2ui" |
@@ -14,6 +16,7 @@ export type RunEvent = {
   code?: string;
   answer?: string;
   clarification?: Clarification;
+  web_report?: WebReport;
 };
 
 export type BYOK = {
@@ -26,6 +29,7 @@ const errors: Record<string, string> = {
   busy: "Сервер занят. Попробуйте ещё раз.",
   timeout: "Генерация заняла слишком много времени.",
   invalid_ui: "Сервер не смог применить изменения к холсту.",
+  invalid_model_json: "Модель вернула неполный или некорректный ответ. Отправьте запрос ещё раз.",
   stale_revision: "Задача изменилась. Откройте её заново из истории.",
   revision_conflict: "Задача изменилась. Откройте её заново из истории.",
   budget_exceeded: "Превышен лимит генерации. Попробуйте упростить запрос.",
@@ -98,6 +102,7 @@ export class Api {
       sources: history?.findLast(turn => !turn.clarification)?.sources,
       answer: latest?.answer,
       clarification: latest?.clarification,
+      web_report: latest?.web_report,
       submitted: !!latest,
     };
   }
@@ -175,7 +180,10 @@ export class Api {
             onEvent({ ...data, stage });
             if (stage === "error") {
               cleanup();
-              reject(new Error(data.code));
+              const code = data.code === "invalid_ui" && data.validation_layer === "model_json"
+                ? "invalid_model_json"
+                : data.code;
+              reject(new Error(code));
             } else if (stage === "completed" || stage === "cancelled") {
               cleanup();
               resolve();

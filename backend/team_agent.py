@@ -9,18 +9,29 @@ from contextlib import aclosing
 from functools import cached_property
 
 from mcp import Client
-from shared.generation_limits import INPUT_TOKENS
 
 from ai_engine.agent_loop import run_agent_loop
 from ai_engine.catalog import get_catalog
 from ai_engine.config import AISettings
 from ai_engine.llm_client import OpenAICompatibleClient, create_llm_client
-from ai_engine.schemas import AgentRequest, SourceRef
+from ai_engine.schemas import AgentRequest, ClarificationState, SourceRef
+from ai_engine.web_research import WebReport
 from mcp_server.server import create_mcp_server
 from shared.clarification import Clarification
+from shared.generation_limits import INPUT_TOKENS
+from tools.web_search import WebPage
 
 from .canvas import apply_messages
-from .contracts import Evidence, Failure, Preview, Result, Search, Stage, Usage
+from .contracts import (
+    Evidence,
+    Failure,
+    Preview,
+    Search,
+    Stage,
+    TeamResult,
+    Usage,
+    WebUsage,
+)
 from .domain import Problem
 
 
@@ -209,6 +220,7 @@ class TeamAgent:
             params_version=context["revision"],
             history=context["history"],
             previous_clarification=context.get("previous_clarification"),
+            clarification_state=context.get("clarification_state"),
             current_ui_spec={k: v for k, v in current.items() if k != "state"} or None,
             current_data_model=current.get("state"),
         )
@@ -233,6 +245,7 @@ class TeamAgent:
         spec = None
         failure = None
         clarification = None
+        clarification_state = None
         continued = False
         validation_layer = None
         rule = None
@@ -241,6 +254,7 @@ class TeamAgent:
         stages = {
             "analyzing": "analyzing",
             "retrieving_docs": "searching",
+            "searching_web": "searching",
             "generating_ui": "generating",
         }
 
@@ -298,8 +312,20 @@ class TeamAgent:
                         )
                     elif event.type == "a2ui_spec":
                         spec = payload
+                    elif event.type == "web_result":
+                        report = WebReport.model_validate(payload["report"])
+                        yield WebUsage(type="usage", ms=payload["ms"],
+                                       status="error" if report.status in {"unavailable", "unconfigured"} else "ok")
+                        yield TeamResult(
+                            type="result", answer="Веб-поиск завершён.", web_report=report,
+                            web_sources=[WebPage(**page) for page in payload["pages"]],
+                            continues_clarification=continued,
+                        )
+                        return
                     elif event.type == "clarification":
-                        clarification = Clarification.model_validate(payload)
+                        state = payload["state"]
+                        clarification_state = ClarificationState.model_validate(state)
+                        clarification = Clarification(plan=payload["plan"], question=payload["question"])
                     elif event.type == "error":
                         failure = {
                             "timeout": "timeout",
@@ -318,7 +344,8 @@ class TeamAgent:
             elif isinstance(base, OpenAICompatibleClient):
                 await base.client.close()
         if not failure and clarification:
-            yield Result(type="result", answer=clarification.as_answer(), clarification=clarification)
+            yield TeamResult(type="result", answer=clarification.as_answer(), clarification=clarification,
+                             clarification_state=clarification_state)
             return
         if failure or spec is None:
             yield Failure(
@@ -347,10 +374,11 @@ class TeamAgent:
                         },
                     }
                 )
-        yield Result(
+        yield TeamResult(
             type="result",
             answer=answer,
             a2ui=messages,
             citations=[refs[c["source_id"]].id for c in spec["citations"]],
             keep_canvas_on_empty_search=True,
+            continues_clarification=continued,
         )

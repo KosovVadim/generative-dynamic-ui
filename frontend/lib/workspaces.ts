@@ -8,6 +8,7 @@ import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type W
 
 export type Tab = Workspace & {
   draft: string; busy?: boolean; preview?: Canvas | null; error?: string;
+  searching?: boolean;
   epoch: number; generationReady?: number; showGuide?: boolean; proposal?: Proposal;
 };
 
@@ -264,6 +265,8 @@ export function useWorkspaces(demo: boolean) {
           changed = true;
         } else if (event.stage === "sources" && event.sources) {
           sources = event.sources;
+        } else if (event.stage === "searching" || event.stage === "generating") {
+          patch(id, { searching: event.stage === "searching" });
         } else if (event.stage === "confirmation_required" && event.action) {
           patch(id, { proposal: event.action });
         } else if (event.stage === "completed") {
@@ -271,10 +274,11 @@ export function useWorkspaces(demo: boolean) {
             canvas: complete,
             showGuide: !tab.canvas && changed && !job.cancelled,
             revision: event.revision ?? tab.revision,
-            sources,
+            sources: event.clarification ? sources : event.sources ?? sources,
             submitted: true,
             answer: event.answer ?? tab.answer,
             clarification: event.answer ? event.clarification : tab.clarification,
+            web_report: event.answer ? event.web_report : tab.web_report,
             epoch: tab.epoch + Number(changed),
             generationReady: changed && complete && !job.cancelled ? (tab.generationReady ?? 0) + 1 : tab.generationReady,
           }));
@@ -287,7 +291,7 @@ export function useWorkspaces(demo: boolean) {
       if (!job.cancelled) patch(id, { error: errorText(error), draft: prompt });
     } finally {
       jobs.delete(id);
-      patch(id, { busy: false, preview: null, ...(job.cancelled ? { draft: prompt } : {}) });
+      patch(id, { busy: false, searching: false, preview: null, ...(job.cancelled ? { draft: prompt } : {}) });
     }
   }
 

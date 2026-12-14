@@ -33,6 +33,25 @@ services:
       interval: 5s
       timeout: 4s
       retries: 15
+  searxng:
+    <<: *service
+    profiles: [searxng]
+    image: ${SEARXNG_IMAGE:-ghcr.io/searxng/searxng:2026.12.12-24d2ed53d}
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}
+      FORCE_OWNERSHIP: "false"
+    volumes:
+      - type: bind
+        source: ./searxng/settings.yml
+        target: /etc/searxng/settings.yml
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "/usr/local/searxng/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
   app:
     <<: *service
     image: ${DGI_IMAGE:?missing application image}
@@ -50,6 +69,11 @@ services:
       MCP_SERVER_URL: http://mcp:8001/mcp
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       AI_STAR_API_KEY: ${AI_STAR_API_KEY:-}
+      WEB_SEARCH_PROVIDER: ${WEB_SEARCH_PROVIDER:-searxng}
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-http://searxng:8080}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      YANDEX_SEARCH_API_KEY: ${YANDEX_SEARCH_API_KEY:-}
+      YANDEX_SEARCH_FOLDER_ID: ${YANDEX_SEARCH_FOLDER_ID:-}
       PROXYAPI_API_KEY: ${PROXYAPI_API_KEY:-}
       PROXYAPI_MODEL: ${PROXYAPI_MODEL:-deepseek/deepseek-v4.1-flash-1017}
     volumes:

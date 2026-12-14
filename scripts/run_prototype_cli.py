@@ -40,6 +40,9 @@ async def _run_query(query: str, out_json: Path | None = None, open_html: bool =
             spec_payload = event.payload
             print("\n=== Generated A2UI Spec ===")
             print(json.dumps(event.payload, ensure_ascii=False, indent=2))
+        elif event.type == "web_result":
+            print("\n=== Web search ===")
+            print(json.dumps(event.payload, ensure_ascii=False, indent=2))
         elif event.type == "usage":
             usage_payload = event.payload
             print(f"\n-> usage: {event.payload}")

@@ -12,7 +12,10 @@ from pydantic import (
     model_validator,
 )
 
+from ai_engine.schemas import ClarificationState
+from ai_engine.web_research import WebReport
 from shared.clarification import Clarification
+from tools.web_search import WebPage
 
 Key = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
@@ -92,6 +95,10 @@ class Usage(Strict):
     model: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9._:/-]{1,128}$")
 
 
+class WebUsage(Usage):
+    stage: Literal["search_web"] = "search_web"
+
+
 class Evidence(Strict):
     id: Key
     version: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -140,6 +147,15 @@ class Failure(Strict):
     validation_layer: Literal["model_json", "schema", "canvas"] | None = None
     validation_rule: Literal["incomplete", "json", "orphan", "reference", "cycle", "binding",
                              "component", "call", "surface", "wire", "duplicate", "trip"] | None = None
+
+
+class TeamResult(Result):
+    """Internal result from the in-process agent."""
+
+    clarification_state: ClarificationState | None = None
+    continues_clarification: bool = False
+    web_report: WebReport | None = None
+    web_sources: list[WebPage] = Field(default_factory=list, max_length=5)
 
 
 event_adapter = TypeAdapter(
