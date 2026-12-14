@@ -55,7 +55,7 @@ class AnalysisResult(BaseModel):
     """Structured output produced by the Analyst agent."""
 
     domain: str = Field(description="Detected task domain, e.g. budget, workload, travel, comparison, custom")
-    interaction: Literal["direct", "spatial", "curate", "calculation", "matrix"] = Field(
+    interaction: Literal["direct", "spatial", "curate", "calculation", "matrix", "program"] = Field(
         default="direct", description="Independent of domain. Use calculation for editable quantity × unit cost with remaining budget.")
     intent: str
     parameters: dict[str, Any] = Field(default_factory=dict)

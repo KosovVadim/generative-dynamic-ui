@@ -1699,6 +1699,36 @@
         "children"
       ]
     },
+    "CodeBlock": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "CodeBlock"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 16000
+        },
+        "state": {
+          "type": "object",
+          "properties": {
+            "@path": {
+              "const": "/user/app"
+            }
+          },
+          "required": [
+            "@path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "component",
+        "source",
+        "state"
+      ]
+    },
     "EditableDataGrid": {
       "type": "object",
       "description": "Редактирует записи в таблице с указанными редактируемыми колонками.",

@@ -25,3 +25,5 @@ data/preview.html
 *.log
 .pgtest/
 sources/
+
+/frontend/public/forma-program-v1.js*

@@ -1,5 +1,6 @@
 """Apply verified messages using the team's catalog and preserve a restorable surface."""
 
+import json
 from copy import deepcopy
 from functools import lru_cache
 
@@ -57,6 +58,16 @@ def validate_graph(nodes):
 
 def check_bindings(nodes, state):
     """The renderer rejects writes to missing fields and changes in value type."""
+    programs = [n for n in nodes.values() if n["component"] == "CodeBlock"]
+    if programs:
+        require(len(programs) == 1, "Use a single program per surface.")
+        user = state.get("user")
+        raw = user.get("app") if isinstance(user, dict) else None
+        require(isinstance(raw, str) and len(raw) <= 32000, "Initialize /user/app as JSON text.")
+        try:
+            require(isinstance(json.loads(raw), dict), "Expected an application object.")
+        except (ValueError, RecursionError):
+            require(False, "Invalid application state.")
     for node in nodes.values():
         if node["component"] not in {"Switch", "CheckBox", "NumberInput", "Slider", "TextField"}:
             continue

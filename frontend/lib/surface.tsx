@@ -9,7 +9,7 @@ import { bindingPath } from "./a2ui-fields";
 import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./protocol";
 
 // These subsets remain renderable after backward-compatible catalog additions.
-const previousCatalogs = new Set(["8fb08245ac9a4fbe", "ee86bc39ac210cde", "99361bab7a1777c8"].map(
+const previousCatalogs = new Set(["fcf6a92da572134b", "8fb08245ac9a4fbe", "ee86bc39ac210cde", "99361bab7a1777c8"].map(
   id => `https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1/subset-${id}`,
 ));
 const PlainText = ({ markdown }: { markdown: string }) => <>{markdown}</>;

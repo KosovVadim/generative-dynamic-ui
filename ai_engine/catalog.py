@@ -59,6 +59,7 @@ DEFAULT_MVP_COMPONENTS: list[str] = [
     "Calendar",
     "Kanban",
     "SortableList",
+    "CodeBlock",
     "EditableDataGrid",
     "ProgressBar",
     "Stepper",

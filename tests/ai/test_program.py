@@ -1,0 +1,29 @@
+import pytest
+
+from ai_engine.catalog import get_catalog
+from ai_engine.program import Program
+from ai_engine.workspace import preview
+from backend.domain import Problem
+from backend.team_canvas import apply_team
+
+
+def test_guest_compiles_and_never_streams_partial_source():
+    catalog = get_catalog()
+    program = Program(source="s.n ??= 0; return '<p>'+s.n+'</p>';")
+    messages = program.compile(catalog.catalog_id)["messages"]
+    assert preview(Program, program.model_dump(), catalog.catalog_id) is None
+    canvas = apply_team(None, messages)
+    assert canvas["state"]["user"]["app"] == "{}"
+    assert canvas["components"]["root"]["source"] == program.source
+    surface = messages[0]["createSurface"]
+    surface["components"][0]["state"]["@path"] = "/user/other"
+    with pytest.raises(Problem):
+        apply_team(None, messages)
+
+
+@pytest.mark.parametrize("bad", [None, "null", "[1]", "not json", " " * 32001 + "{}"])
+def test_guest_state_is_bounded_object(bad):
+    messages = Program(source="return '<p>Hi</p>'").compile(get_catalog().catalog_id)["messages"]
+    messages[0]["createSurface"]["dataModel"]["user"]["app"] = bad
+    with pytest.raises(Problem):
+        apply_team(None, messages)

@@ -375,6 +375,19 @@
       "required": [],
       "additionalProperties": false
     },
+    "CodeBlock": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "maxLength": 32000
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
     "EditableDataGrid": {
       "type": "object",
       "properties": {

@@ -3,10 +3,13 @@
     "@a2ui/react": "0.17.0",
     "@a2ui/web_core": "0.17.0",
     "@fontsource-variable/mulish": "5.3.1",
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "figma-squircle": "1.1.0",
     "leaflet": "1.9.4",
     "lucide-react": "1.89.0",
     "next": "16.2.0",
+    "parse5": "8.0.0",
+    "quickjs-emscripten-core": "0.32.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-leaflet": "5.0.0",
@@ -18,6 +21,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "typescript": "5.9.3"
   },
   "name": "generative-dynamic-ui-frontend",
@@ -25,7 +29,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prebuild": "esbuild lib/program.worker.js --bundle --platform=browser --minify --outfile=public/forma-program-v1.js",
+    "predev": "npm run prebuild"
   },
   "private": true
 }

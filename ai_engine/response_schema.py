@@ -28,6 +28,9 @@ def projected_catalog(catalog, analysis, request):
     if names & {"SlotEditor", "ItemGallery"}:
         names.update(GROUPED | {"Card", "MediaTile"})
     names &= catalog.components.keys()
+    if not nodes:
+        # Only the dedicated compiler may emit a new program, never a partial template.
+        names.discard("CodeBlock")
     functions = set(catalog.functions)
     if not nodes:
         if not names & GROUPED:

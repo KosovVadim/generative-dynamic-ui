@@ -686,3 +686,28 @@ button img { pointer-events: none; }
 .web-results-collapsible { margin-top: 18px; }
 .web-results-collapsible summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
 .web-results-collapsible[open] summary { margin-bottom: 10px; }
+
+.forma-program { color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.forma-program :is(section, article) {
+  padding: clamp(14px, 2vw, 24px); background: white; border-radius: var(--a2ui-radius-panel);
+  box-shadow: var(--shadow); min-width: 0; overflow: auto;
+}
+.forma-program :is(section, article, div, header, label) { display: grid; gap: 12px; align-content: start; }
+.forma-program :is(h2,h3,p,ul,ol) { margin: 0; }
+.forma-program h2 { font-size: 22px; }
+.forma-program h3 { font-size: 16px; }
+.forma-program :is(input,select,textarea,button) { color: inherit; font: inherit; min-width: 0; max-width: 100%; }
+.forma-program :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  width: 100%; border: 1px solid var(--a2ui-line); padding: 10px 12px; border-radius: var(--a2ui-radius-control); background: white;
+}
+.forma-program button { background: #252629; color: white; padding: 10px 16px; border-radius: 99px; cursor: pointer; }
+.forma-program button:disabled { opacity: .45; cursor: default; }
+.forma-program .fp-secondary { color: var(--ink); background: var(--a2ui-quiet); }
+.forma-program .fp-active { box-shadow: inset 0 0 0 2px var(--a2ui-focus); }
+.forma-program :is(.fp-muted,small) { color: var(--a2ui-ink-muted); }
+.forma-program .fp-error { color: var(--a2ui-error); }
+.forma-program .fp-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 14px; }
+.forma-program .fp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.forma-program .fp-row > label { flex: 1 1 130px; }
+.forma-program table { width: 100%; text-align: left; border-collapse: collapse; }
+.forma-program :is(td,th) { padding: 8px; border-bottom: 1px solid var(--a2ui-line); }

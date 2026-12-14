@@ -7,12 +7,14 @@ from pydantic import Field
 
 from ai_engine.collection_plan import Choice, CollectionPlan, Group, Record, Slot, Text
 from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT, A2UI_CONTRACT
+from ai_engine import program
 from ai_engine.records import Column, RecordSchema
 
 ROUTING = """
 Keep domain for the topic. Independently choose the REQUIRED interaction field by supported mechanics.
 For an editable estimate (смета, количество × цена, остаток) use interaction calculation even for domain budget.
-For domain overnight_itinerary or complex unsupported tasks choose direct. A limit is not an unsupported formula.
+For domain overnight_itinerary choose direct.
+- program: custom JavaScript inside an isolated CodeBlock. Prefer for reusable apps needing workflow logic, state transitions, answer checks, conditional writes, validation, history or automatic comparisons. Prefer over matrix for these. Keep ordinary calculations and travel in their existing modes. A limit is not an unsupported formula.
 - spatial: when the alternatives are actual places, destinations, venues or other objects with relevant locations. Always prefer spatial for "where to go", even without a map request. Full overnight itineraries still use overnight_itinerary.
 - curate: explore non-spatial alternatives or subjects with reasons, compare and select related options into an ordered shortlist or plan.
 - calculation: line items with editable quantities and unit prices, subtotal and total against an optional limit. For estimates, invoices, supplies or other quantity × value rollups. No arbitrary formulas.
@@ -264,8 +266,8 @@ class Calculation(Record):
         return result
 
 
-TYPES = {"calculation": Calculation, "spatial": Spatial, "curate": Curation, "matrix": Matrix}
-REQUIRED = {"curate": {"Layout", "Typography", "MediaTile", "Map", "SlotEditor", "ItemGallery"},
+TYPES = {"program": program.Program, "calculation": Calculation, "spatial": Spatial, "curate": Curation, "matrix": Matrix}
+REQUIRED = {"program": {"CodeBlock"}, "curate": {"Layout", "Typography", "MediaTile", "Map", "SlotEditor", "ItemGallery"},
             "matrix": {"Layout", "EditableDataGrid"}}
 
 
@@ -282,6 +284,8 @@ def select(request, analysis, catalog):
 
 
 def instructions(model):
+    if model is program.Program:
+        return program.INSTRUCTIONS
     product = UI_GENERATOR_SYSTEM_PROMPT.removeprefix(A2UI_CONTRACT).split("- Return only JSON:")[0]
     if model is Calculation:
         return product + """
@@ -321,6 +325,8 @@ Cells editable, add and remove available. Never claim execution or automated sco
 
 
 def preview(model, data, catalog_id):
+    if model is program.Program:
+        return None  # Never execute partial source.
     field = "sections" if issubclass(model, Curation) else "lines" if model is Calculation else "rows"
     parts = list(data.get(field, []))
     while parts:

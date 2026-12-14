@@ -1,4 +1,5 @@
 "use client";
+import { Program } from "./program";
 
 import { createComponentImplementation } from "@a2ui/react";
 import { CommonSchemas as C } from "@a2ui/web_core/v1_0";
@@ -374,4 +375,9 @@ const EditableDataGrid = createComponentImplementation({
   </section>;
 });
 
-export const widgetComponents = [Calendar, ProgressBar, Stepper, Flashcard, Timer, SortableList, Kanban, EditableDataGrid];
+const CodeBlock = createComponentImplementation({
+  name: "CodeBlock", schema: z.object({ source: z.string().max(16000), state: text }),
+}, ({ props, context }) => listPath(context, "state") === "/user/app"
+  ? <Program source={props.source} state={props.state} save={props.setState} /> : null);
+
+export const widgetComponents = [CodeBlock, Calendar, ProgressBar, Stepper, Flashcard, Timer, SortableList, Kanban, EditableDataGrid];
