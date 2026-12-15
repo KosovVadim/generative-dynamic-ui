@@ -159,3 +159,28 @@ def test_select_by_required_effects_not_subject(mode, monkeypatch):
     assert workspace.select(request, analysis, get_catalog()) is workspace.TYPES[mode]
     analysis.parameters["custom_logic"] = True
     assert workspace.select(request, analysis, get_catalog()) is Program
+
+
+async def test_program_repair_receives_draft_and_line_without_echoing_user_data():
+    class Client:
+        supports_schema = True
+        calls = 0
+
+        async def complete_json(self, role, **kwargs):
+            self.calls += 1
+            if role == "analyst":
+                return dict(domain="custom", interaction="program", intent="practice"), {}
+            if self.calls == 2:
+                return {"source": "const x=1;\nreturn broken_private_marker(;"}, {}
+            prompt = kwargs["user_prompt"]
+            assert 'source="rejected_source"' in prompt
+            assert "broken_private_marker" in prompt
+            assert "near line 2" in prompt
+            return {"source": "return '<p>OK</p>';"}, {}
+
+    client = Client()
+    request = AgentRequest(session_id="test", query="Practice")
+    events = [e async for e in run_agent_loop(request, llm_client=client)]
+    assert client.calls == 3
+    assert any(e.type == "a2ui_spec" for e in events)
+    assert "broken_private_marker" not in str(events)

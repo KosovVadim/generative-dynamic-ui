@@ -23,7 +23,7 @@ from ai_engine.llm_client import BaseLLMClient, create_llm_client
 from ai_engine.schemas import AgentEvent, AgentRequest, SourceRef, ValidationResult
 from ai_engine.security import scan_prompt_injection
 from ai_engine.token_budget import BudgetExceededError, TokenBudgetManager
-from ai_engine.ui_generator import run_ui_generator
+from ai_engine.ui_generator import RejectedProgram, run_ui_generator
 from ai_engine.web_research import plan_search_queries, report_payload, verify_findings, zero_budget
 from rag.retriever import LocalVectorRetriever, VectorRetriever
 from tools.registry import run_flight_search
@@ -190,6 +190,7 @@ async def run_agent_loop(
             final_validation = None
 
             rejected_messages = None
+            rejected_source = None
             for attempt in range(1 if used_web else 2):
                 final_validation = None
                 stream_preview = (
@@ -208,6 +209,7 @@ async def run_agent_loop(
                         budget=budget,
                         validation_feedback=validation_feedback,
                         rejected_messages=rejected_messages,
+                        rejected_source=rejected_source,
                         on_message=queue.put_nowait if stream_preview else None,
                     )
                     if stream_preview:
@@ -231,6 +233,8 @@ async def run_agent_loop(
                         raise
                     break
                 except ValueError as exc:
+                    if isinstance(exc, RejectedProgram):
+                        rejected_source = exc.source
                     validation_feedback = [
                         str(exc) + " Return one complete compact JSON object with the main result and essential bindings."
                     ]

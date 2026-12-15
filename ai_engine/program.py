@@ -35,15 +35,24 @@ async def check_syntax(source: str) -> None:
     try:
         await asyncio.to_thread(
             subprocess.run, [shutil.which("node") or "node", "--check", "--input-type=commonjs", "-"],
-            input=wrapped.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            input=wrapped.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
             check=True, timeout=2, env={},
         )
+    except subprocess.CalledProcessError as exc:
+        # Retain only the line number, never the generated code echoed by Node.
+        location = re.search(rb"^\[stdin\]:(\d+)", exc.stderr or b"")
+        line = f" near line {max(1, int(location[1]) - 1)}" if location else ""
+        raise ValueError("Program syntax check failed" + line) from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError("Program syntax check failed") from exc
 
 
 INSTRUCTIONS = """Make a working personal mini-app. Output JSON {source: string} only.
-source is the BODY of a synchronous JavaScript function (s, action, f, esc). No outer function, markdown, DOM, network, imports, timers, handlers or CSS. Return an HTML string every call. Use JS template literals with SINGLE quotes for HTML attributes to avoid broken JSON escaping. Finish with an explicit return.
+source is the BODY of a synchronous JavaScript function (s, action, f, esc). No outer function, markdown, DOM, network, imports, timers, handlers or CSS. Return an HTML string every call. Use JS template literals with SINGLE quotes for HTML attributes to avoid broken JSON escaping. Finish with an explicit return. Aim for concise source under 5000 characters. Use small local helpers for repeated controls. Avoid nested templates and long string concatenation. Example body pattern:
+s.n ??= 0;
+if(action==='increment') s.n++;
+return `<section><strong>${esc(s.n)}</strong><button data-action='increment'>+1</button></section>`;
+Use this syntax only, design the actual workflow from the request.
 s is your persistent mutable JSON object. Initialize defaults on empty {} on every render. Keep only JSON data in s. Define helpers as local function declarations, never s.method. Initialize before derived reads, including on first open. Use an explicit apply button when input changes need recalculation. action is '' on open, then the clicked button's data-action string. f is a map of all current input names to string values (checkbox '1' or ''). Read f only for clicks. Handle actions before rendering. Use esc(value) on dynamic text and attributes.
 First render is a data contract. Read the original user_query again. Copy each supplied record into the initial state with its exact name, status, quantities and date. Expand repetitions into editable entries when tracked individually. Open the relevant period or selection. Verify every supplied record is reachable on first use. Never replace real entries with examples, including when names sound like field labels. Seed personal records only when supplied or explicitly requested. Generate actual content for practice and planning.
 Design for the second visit. Keep reusable material separate from each run. Preserve completed work and resume the next useful action. Never invent personal history or mark an untried item as a failure.
