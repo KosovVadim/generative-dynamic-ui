@@ -762,6 +762,31 @@ button img { pointer-events: none; }
 }
 .forma-program .fp-board > :is(div,section,article) { padding: 11px; gap: 10px; background: #efeff0; box-shadow: none; border-radius: 20px; scroll-snap-align: start; }
 .forma-program .fp-board > * article { background: white; border-radius: 14px; box-shadow: 0 2px 5px #00000004; }
+/* A board reads left to right, with a restrained accent per stage. */
+.forma-program .fp-board > .fp-group {
+  --stage: #798393;
+  background: color-mix(in srgb, var(--stage) 6%, #f8f8f9);
+  gap: 12px;
+}
+.forma-program .fp-board > .fp-group:nth-child(4n+2) { --stage: #ba8528; }
+.forma-program .fp-board > .fp-group:nth-child(4n+3) { --stage: #8074c4; }
+.forma-program .fp-board > .fp-group:nth-child(4n) { --stage: #328469; }
+.forma-program .fp-group-heading {
+  display: flex; align-items: center; gap: 9px; padding: 4px 5px 2px;
+}
+.forma-program .fp-group-heading::before {
+  content: ""; width: 9px; height: 9px; flex: none; border-radius: 50%;
+  background: var(--stage, #798393);
+}
+.forma-program .fp-group-heading h3 { font-size: 15px; overflow-wrap: anywhere; }
+.forma-program .fp-group-heading span {
+  margin-left: auto; background: #ffffffbf; padding: 3px 8px; border-radius: 99px;
+  font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.forma-program .fp-group-empty {
+  min-height: 76px; border-radius: 14px; border: 1px dashed #24283220;
+}
+.forma-program .fp-group > article { gap: 14px; overflow-wrap: anywhere; }
 .forma-program .fp-board button { font-size: 13px; padding-inline: 10px; }
 .forma-program details { display: block; padding-block: 6px; }
 .forma-program summary { display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; }

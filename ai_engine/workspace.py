@@ -20,6 +20,7 @@ For domain overnight_itinerary choose direct.
 - calculation: line items with editable quantities and unit prices, subtotal and total against an optional limit. For estimates, invoices, supplies or other quantity × value rollups. No arbitrary formulas.
 - matrix: simple spreadsheet-like records or checklists. Avoid for staged workflows or custom actions. Supports add/delete and local edits. Do not use when formulas, external execution or other specialized controls are essential.
 When asked to prepare examples or exercises, choose representative content yourself unless user input is indispensable. Otherwise keep the best existing domain. Do not override explicit MCP. Keep intent specific, including the useful result before interaction.
+For workflows, capture existing records and their current stages in parameters. Resolve shorthand from the task: "Alpha in review, Beta in drafts" identifies two named items even without quotes. A team, role or category breakdown requires evidence. Never turn item names into column subtitles.
 """
 
 

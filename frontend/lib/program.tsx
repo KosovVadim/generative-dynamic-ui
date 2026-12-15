@@ -65,6 +65,18 @@ function render(html: string, revision: number, draft?: Record<string, string>) 
     }
     if (["input","textarea","br"].includes(tag)) return createElement(tag, props);
     const children = node.childNodes.map((child, i) => visit(child, i, depth + 1));
+    if (tag === "div" && a["data-group"]?.trim()) {
+      // Only count rendered, direct cards. A nested detail is part of its parent.
+      const count = node.childNodes.filter(child => "tagName" in child && child.tagName === "article").length;
+      props.className = [props.className, "fp-group"].filter(Boolean).join(" ");
+      children.unshift(<header key="heading" className="fp-group-heading">
+        <h3>{a["data-group"]}</h3><span>{count}</span>
+      </header>);
+      if (!count && !node.childNodes.some(child => child.nodeName !== "#comment" &&
+        (child.nodeName !== "#text" || ("value" in child && child.value.trim())))) {
+        children.push(<div key="empty" className="fp-group-empty" aria-hidden="true" />);
+      }
+    }
     const Icon = tag === "button" && icons.get(a["data-icon"]);
     if (Icon) children.unshift(createElement(Icon, { key: "icon", size: 16, strokeWidth: 1.8, "aria-hidden": true }));
     const result = createElement(tag, props, children);
