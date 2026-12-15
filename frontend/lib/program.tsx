@@ -1,11 +1,17 @@
 "use client";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus, RotateCcw, Trash2, X, Pencil } from "lucide-react";
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 // Parse as data, never insert guest HTML. No URLs, styles, events or custom elements.
-const tags = new Set("section div article header h2 h3 p small strong b span label button input textarea select option ul ol li br progress table thead tbody tr th td".split(" "));
+const icons = new Map(Object.entries({
+  add: Plus, remove: Trash2, edit: Pencil, next: ArrowRight, back: ArrowLeft,
+  check: Check, close: X, reset: RotateCcw, expand: ChevronDown,
+}));
+const styles = new Set("row grid muted secondary active error split focus board toolbar stack badge success segments quiet primary".split(" "));
+const tags = new Set("details summary section div article header h2 h3 p small strong b span label button input textarea select option ul ol li br progress table thead tbody tr th td".split(" "));
 const types = new Set("text number date time checkbox radio range".split(" "));
-function render(html: string) {
+function render(html: string, revision: number) {
   let remaining = 900;
   function visit(node: DefaultTreeAdapterMap["childNode"], key: number, depth: number): ReactNode {
     if (--remaining < 0 || depth > 24) throw Error();
@@ -15,6 +21,7 @@ function render(html: string) {
     const a = Object.fromEntries(node.attrs.map(x => [x.name, x.value]));
     const props: Record<string, unknown> = {key};
     if (tag === "button") {
+      if (a["aria-label"]) props["aria-label"] = a["aria-label"].slice(0, 100);
       props.type = "button";
       props["data-action"] = a["data-action"];
       const extra: Record<string,string> = Object.create(null);
@@ -25,6 +32,8 @@ function render(html: string) {
       props["data-fields"] = JSON.stringify(extra);
     }
     if (["input","select","textarea"].includes(tag)) {
+      // Reset only fields whose value is owned by the guest. Keep disclosures and scroll positions.
+      props.key = revision + ":" + key;
       if (/^[a-zA-Z0-9_-]{1,64}$/.test(a.name ?? "")) props["data-field"] = a.name;
       props.placeholder = a.placeholder;
       props.defaultValue = a.value;
@@ -38,10 +47,17 @@ function render(html: string) {
     if (tag === "option" || tag === "progress") props.value = a.value;
     if (tag === "progress") props.max = a.max;
     if ("disabled" in a) props.disabled = true;
-    if (["row","grid","muted","secondary","active","error"].includes(a.class)) props.className = "fp-" + a.class;
+    const classes = (a.class ?? "").split(/\s+/).filter(name => styles.has(name));
+    props.className = classes.map(name => "fp-" + name).join(" ");
+    if (tag === "button" && classes.includes("active")) props["aria-pressed"] = true;
+
     if (tag === "textarea") props.defaultValue = a.value ?? node.childNodes.map(n => "value" in n ? n.value : "").join("");
-    return createElement(tag, props, ["input","textarea","br"].includes(tag) ? undefined :
-      node.childNodes.map((child, i) => visit(child, i, depth + 1)));
+    if (["input","textarea","br"].includes(tag)) return createElement(tag, props);
+    const children = node.childNodes.map((child, i) => visit(child, i, depth + 1));
+    const Icon = tag === "button" && icons.get(a["data-icon"]);
+    if (Icon) children.unshift(createElement(Icon, { key: "icon", size: 16, strokeWidth: 1.8, "aria-hidden": true }));
+    const result = createElement(tag, props, children);
+    return tag === "table" ? <div key={key} className="fp-scroll">{result}</div> : result;
   }
   return parseFragment(html).childNodes.map((node, i) => visit(node, i, 0));
 }
@@ -70,10 +86,10 @@ export function Program({source, state, save}: {source: string; state: string; s
       busy = false;
       if (!data) return fail();
       try {
-        const content = render(data.html);
+        const content = render(data.html, ++revision);
         snapshot = data.state;
         changed.current = Object.create(null);
-        setView(<div key={++revision}>{content}</div>);
+        setView(<div>{content}</div>);
         if (revision > 1 && data.state !== current.current.state) current.current.save(data.state);
       } catch { fail(); }
     };
@@ -82,7 +98,16 @@ export function Program({source, state, save}: {source: string; state: string; s
     return () => { clearTimeout(timer); w.terminate(); run.current = null; };
   }, [source]);
   if (failed) return <p role="alert">Блок остановлен. Попросите изменить его логику.</p>;
-  return <div className="forma-program" onChange={event => {
+  return <div className="forma-program" onKeyDown={event => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
+    if (!["text", "number"].includes(event.target.type)) return;
+    const group = event.target.closest(".fp-row,section,article") ?? event.currentTarget;
+    const primary = group.querySelectorAll<HTMLButtonElement>("button.fp-primary:enabled");
+    if (primary.length === 1) {
+      event.preventDefault();
+      primary[0].click();
+    }
+  }} onChange={event => {
     const el = event.target as HTMLInputElement;
     if (el.dataset.field) changed.current[el.dataset.field] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
   }} onClick={event => {

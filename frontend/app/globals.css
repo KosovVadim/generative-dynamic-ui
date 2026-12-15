@@ -687,27 +687,100 @@ button img { pointer-events: none; }
 .web-results-collapsible summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
 .web-results-collapsible[open] summary { margin-bottom: 10px; }
 
-.forma-program { color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
-.forma-program :is(section, article) {
-  padding: clamp(14px, 2vw, 24px); background: white; border-radius: var(--a2ui-radius-panel);
-  box-shadow: var(--shadow); min-width: 0; overflow: auto;
+/* Guest markup uses only the classes allowed by Program. */
+.forma-program {
+  container: program / inline-size;
+  color: var(--ink); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere;
+  min-width: 0; font-variant-numeric: tabular-nums;
 }
-.forma-program :is(section, article, div, header, label) { display: grid; gap: 12px; align-content: start; }
+.forma-program :where(*) { min-width: 0; max-width: 100%; }
+.forma-program :where(section,article,div,header,label) {
+  display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 14px;
+}
+.forma-program :where(section,article) {
+  background: white; border-radius: var(--a2ui-radius-panel);
+  padding: clamp(16px, 2.5cqi, 26px); box-shadow: var(--shadow);
+}
+.forma-program article { padding: 16px; gap: 10px; }
+.forma-program :where(section,article) :where(section,article) { background: #f8f8f9; box-shadow: none; }
 .forma-program :is(h2,h3,p,ul,ol) { margin: 0; }
-.forma-program h2 { font-size: 22px; }
-.forma-program h3 { font-size: 16px; }
-.forma-program :is(input,select,textarea,button) { color: inherit; font: inherit; min-width: 0; max-width: 100%; }
-.forma-program :is(input:not([type=checkbox],[type=radio]),select,textarea) {
-  width: 100%; border: 1px solid var(--a2ui-line); padding: 10px 12px; border-radius: var(--a2ui-radius-control); background: white;
+.forma-program :is(ul,ol) { padding-inline-start: 1.4em; }
+.forma-program li + li { margin-top: 10px; }
+.forma-program h2 { font-size: 19px; line-height: 1.25; letter-spacing: -.025em; }
+.forma-program h3 { font-size: 16px; letter-spacing: -.015em; }
+.forma-program label { gap: 6px; font-size: 13px; font-weight: 600; }
+.forma-program :is(input,select,textarea,button) {
+  color: inherit; font: inherit; font-size: 14px; border: 0; accent-color: #292b2e;
+  transition: background .2s, box-shadow .2s, transform .16s;
 }
-.forma-program button { background: #252629; color: white; padding: 10px 16px; border-radius: 99px; cursor: pointer; }
-.forma-program button:disabled { opacity: .45; cursor: default; }
-.forma-program .fp-secondary { color: var(--ink); background: var(--a2ui-quiet); }
-.forma-program .fp-active { box-shadow: inset 0 0 0 2px var(--a2ui-focus); }
-.forma-program :is(.fp-muted,small) { color: var(--a2ui-ink-muted); }
-.forma-program .fp-error { color: var(--a2ui-error); }
-.forma-program .fp-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 14px; }
-.forma-program .fp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.forma-program .fp-row > label { flex: 1 1 130px; }
-.forma-program table { width: 100%; text-align: left; border-collapse: collapse; }
-.forma-program :is(td,th) { padding: 8px; border-bottom: 1px solid var(--a2ui-line); }
+.forma-program :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea) {
+  width: 100%; min-height: 42px; background: #f4f4f5; font-weight: 450;
+  padding: 10px 14px; border-radius: 13px;
+}
+.forma-program :is(input,select,textarea):focus {
+  outline: 0; background: white; box-shadow: 0 0 0 2px var(--a2ui-focus);
+}
+.forma-program button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  justify-self: start; font-weight: 600; min-height: 36px; border-radius: 99px;
+  padding: 8px 15px; background: #f0f0f1; cursor: pointer; line-height: 1.3;
+}
+.forma-program button svg { flex: none; }
+.forma-program button:has(> svg:only-child)[aria-label] { min-width: 36px; padding: 9px; }
+.forma-program button.fp-quiet { background: transparent; color: var(--a2ui-ink-muted); }
+.forma-program button:is(.fp-primary,.fp-active) { color: white; background: #232528; }
+.forma-program button.fp-primary { padding: 11px 20px; min-height: 42px; }
+.forma-program button:disabled { opacity: .48; cursor: default; }
+@media (hover: hover) {
+  .forma-program button:enabled:hover { box-shadow: inset 0 0 0 100px #83889122; }
+}
+.forma-program button:enabled:active { transform: scale(.965); }
+.forma-program :is(.fp-muted,small) { font-size: 13px; color: var(--a2ui-ink-muted); }
+.forma-program .fp-badge { display: inline-flex; width: fit-content; font-size: 12px; font-weight: 600; padding: 4px 10px; background: #efeff1; border-radius: 99px; }
+.forma-program .fp-error { color: #a33739; }
+.forma-program .fp-success { color: #187047; }
+.forma-program :is(.fp-error,.fp-success):is(button,.fp-badge) { background: color-mix(in srgb,currentColor 8%,white); }
+.forma-program .fp-stack { gap: 7px; }
+.forma-program .fp-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); align-items: start; }
+.forma-program :is(.fp-toolbar,.fp-row,.fp-segments) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.forma-program .fp-toolbar { justify-content: space-between; }
+.forma-program .fp-row > :is(label,input,select,textarea) { flex: 1 1 145px; }
+.forma-program .fp-row:has(>label) { align-items: end; }
+.forma-program .fp-segments { width: fit-content; padding: 4px; background: #eeeef0; border-radius: 22px; gap: 3px; }
+.forma-program .fp-segments button { background: transparent; min-height: 32px; padding: 6px 13px; }
+.forma-program .fp-segments button.fp-active { color: var(--ink); background: white; box-shadow: 0 2px 6px #0000000c; }
+.forma-program .fp-focus { width: min(100%,560px); margin-inline: auto; gap: 20px; }
+.forma-program .fp-focus h2 { text-align: center; margin-block: 18px; font-size: clamp(24px,4cqi,34px); }
+.forma-program .fp-focus > button.fp-primary { justify-self: stretch; }
+.forma-program progress { width: 100%; height: 6px; appearance: none; }
+.forma-program progress::-webkit-progress-bar { background: #ececee; border-radius: 6px; }
+.forma-program progress::-webkit-progress-value { background: #42474c; border-radius: 6px; }
+.forma-program .fp-split { grid-template-columns: minmax(0,1.8fr) minmax(255px,1fr); align-items: start; }
+.forma-program .fp-board {
+  grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(214px,1fr);
+  overflow-x: auto; padding: 6px 2px 16px; scroll-snap-type: x proximity; align-items: stretch;
+}
+.forma-program .fp-board > :is(div,section,article) { padding: 11px; gap: 10px; background: #efeff0; box-shadow: none; border-radius: 20px; scroll-snap-align: start; }
+.forma-program .fp-board > * article { background: white; border-radius: 14px; box-shadow: 0 2px 5px #00000004; }
+.forma-program .fp-board button { font-size: 13px; padding-inline: 10px; }
+.forma-program details { display: block; padding-block: 6px; }
+.forma-program summary { display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; }
+.forma-program summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .2s; }
+.forma-program details[open] > summary::after { transform: rotate(225deg); }
+.forma-program details[open] > * + * { margin-top: 12px; }
+.forma-program .fp-scroll { display: block; overflow-x: auto; }
+.forma-program table { width: 100%; text-align: left; border-collapse: collapse; font-size: 14px; overflow-wrap: normal; }
+.forma-program :is(td,th) { padding: 11px 8px; border-bottom: 1px solid var(--a2ui-line); }
+.forma-program th { font-size: 12px; font-weight: 600; color: var(--a2ui-ink-muted); }
+.forma-program tr:last-child td { border-bottom: none; }
+@container program (max-width: 680px) {
+  .forma-program .fp-split { grid-template-columns: minmax(0,1fr); }
+  .forma-program .fp-board { grid-auto-columns: 84%; }
+  .forma-program :is(input,select,textarea) { font-size: 16px; }
+  .forma-program button { min-height: 42px; }
+  .forma-program button[aria-label] { min-width: 42px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .forma-program :is(details[open] > *:not(summary), article, p.fp-success, p.fp-error) { animation: fp-in .24s var(--morph); }
+}
+@keyframes fp-in { from { opacity: 0; transform: translateY(4px); } }
