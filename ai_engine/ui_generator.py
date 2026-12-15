@@ -263,7 +263,7 @@ async def _generate_workspace(request, analysis, catalog, client, budget, model,
     schema = model.model_json_schema()
     system = workspace.instructions(model)
     if retry:
-        system += "\nPrevious output was incomplete or invalid. Rewrite a shorter, complete JS body, including all actions and a final return. Use single-quoted HTML attributes."
+        system += "\nFix invalid syntax or mismatched actions. Use plain data-action verbs with data-id and data-val read via f.id and f.val. Return a shorter complete JS body with a final return. Use single-quoted HTML attributes."
     prompt = build_analyst_user_message(request) + wrap_untrusted("analysis", analysis.model_dump_json())
     estimated = budget.estimate_text_tokens(system + prompt + json.dumps(schema)) + 300
     limit = budget.reserve_call(estimated_input=estimated, min_output_reserve=250)

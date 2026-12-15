@@ -36,3 +36,16 @@ async def test_incomplete_guest_is_rejected_without_running_source():
     await check_syntax("throw new Error('must not run');")
     with pytest.raises(ValueError):
         await check_syntax("let h='<section><p class=")
+
+
+@pytest.mark.asyncio
+async def test_guest_button_argument_must_reach_handler():
+    from ai_engine.program import check_syntax
+
+    with pytest.raises(ValueError, match="bare verb"):
+        await check_syntax("""if(action==='move'){s.id=action.split(':')[1];}
+            return `<button data-action="move:42">Go</button>`;""")
+    await check_syntax("""if(action==='move'){s.id=f.id;}
+        return `<button data-action='move' data-id='42'>Go</button>`;""")
+    await check_syntax("""if(action.startsWith('move:')){s.id=action.split(':')[1];}
+        return `<button data-action='move:42'>Go</button>`;""")
