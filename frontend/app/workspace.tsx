@@ -229,20 +229,39 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
     recognition.current?.abort();
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
-  const shown = !tab.busy && (first || expanded || attachmentsOpen || !!tab.clarification);
+  const editing = !!tab.editPrompt;
+  const [dismissed, setDismissed] = useState<Tab["clarification"]>();
+  const shown = editing || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && (!tab.canvas || dismissed !== tab.clarification))));
+  const thread = useRef<HTMLDivElement>(null);
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (wasEditing.current && !editing) {
+      setExpanded(true);
+      if (!tab.draft && !tab.clarification && !tab.error) {
+        hideTimer.current = setTimeout(() => {
+          if (!box.current?.contains(document.activeElement) && (mobile || !box.current?.matches(":hover"))) setExpanded(false);
+        }, 3300);
+      }
+    }
+    wasEditing.current = editing;
+  }, [editing, mobile, tab.draft, tab.clarification, tab.error]);
+  useLayoutEffect(() => {
+    if (shown && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+  }, [shown, tab.edits, editing, tab.generationStage]);
   const promptLabel = tab.clarification ? "Ответьте на вопрос"
     : tab.web_report ? "Уточните запрос" : first ? "Опишите задачу" : "Что добавим?";
   useEffect(() => {
-    if (!mobile || first || !shown || attachmentsOpen) return;
+    if (first || !shown || attachmentsOpen) return;
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Node && !box.current?.contains(event.target)) {
         input.current?.blur();
+        setDismissed(tab.clarification);
         setExpanded(false);
       }
     }
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
-  }, [mobile, first, shown, attachmentsOpen]);
+  }, [first, shown, attachmentsOpen, tab.clarification]);
   useLayoutEffect(() => {
     const anchor = box.current;
     const field = input.current;
@@ -320,9 +339,10 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!tab.draft.trim()) return;
+    if (tab.busy || !tab.draft.trim()) return;
     setAttachmentsOpen(false);
     setExpanded(false);
+    input.current?.blur();
     send();
   }
 
@@ -331,7 +351,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
       box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
       setAttachmentsOpen(false);
     }} />
-    <div ref={box} className="composer-anchor" data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
+    <div ref={box} className="composer-anchor" data-editing={editing} data-chat={!!tab.canvas && shown} data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
       onPointerEnter={event => { if (!mobile && !tab.busy && !first && event.pointerType === "mouse") open(); }}
       onPointerLeave={() => {
         if (!mobile && !first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
@@ -344,6 +364,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
       onKeyDown={event => {
         if (!first && event.key === "Escape") {
           input.current?.blur();
+          setDismissed(tab.clarification);
           setExpanded(false);
           if (mobile) requestAnimationFrame(() => editButton.current?.focus());
         }
@@ -353,7 +374,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
       <div className="composer-morph" />
       <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
         hidden={first || shown || tab.busy} onClick={() => open(true)} />
-      {mobile && !first && <button ref={editButton} type="button" className="circle mobile-edit"
+      {mobile && !first && !editing && <button ref={editButton} type="button" className="circle mobile-edit"
         aria-label={tab.busy ? "Остановить генерацию" : "Дополнительные правки"}
         aria-expanded={tab.busy ? undefined : shown} inert={shown}
         onClick={() => {
@@ -363,11 +384,23 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
           input.current?.focus({ preventScroll: true });
         }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
       <form className="composer-form" inert={!shown} onSubmit={submit}>
+        {tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
+          {tab.edits?.map(({ prompt, reply }, index) => <div key={index + prompt}>
+            <p className="edit-user">{prompt}</p>
+            <p>{reply}</p>
+          </div>)}
+          {!editing && tab.clarification && !tab.edits?.length && <p>{tab.clarification.question}</p>}
+          {editing && <div>
+            <p className="edit-user">{tab.editPrompt}</p>
+            <p key={tab.generationStage}>{tab.generationStage === "generating" ? "Вношу правки…" :
+              tab.generationStage === "searching" ? "Ищу материалы…" : "Разбираю правку…"}</p>
+          </div>}
+        </div>}
         <AttachmentComposer open={attachmentsOpen} touch={mobile} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <div className="composer-viewport">
-            <textarea ref={input} rows={1} value={tab.draft} aria-label={promptLabel}
-              aria-describedby={tab.clarification ? `clarification-${tab.id}` : undefined}
-              placeholder={promptLabel} maxLength={4000} autoComplete="off"
+            <textarea disabled={editing} ref={input} rows={1} value={tab.draft} aria-label={promptLabel}
+              aria-describedby={tab.clarification && !tab.canvas ? `clarification-${tab.id}` : undefined}
+              placeholder={editing ? "Можно остановить правку" : promptLabel} maxLength={4000} autoComplete="off"
               onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                   event.preventDefault();
@@ -375,7 +408,8 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
                 }
               }} />
           </div>
-          {tab.draft.trim() && !recording
+          {editing ? <button className="composer-end send" type="button" aria-label="Остановить генерацию" onClick={cancel}><StopCircle /></button>
+            : tab.draft.trim() && !recording
             ? <button className="composer-end send" type="submit" aria-label="Отправить"><ArrowUp /></button>
             : <button className="composer-end" type="button" aria-label={recording ? "Остановить запись" : "Голосовой ввод"}
                 aria-pressed={recording} onClick={dictate}>{recording ? <StopCircle /> : <Icon name="mic" />}</button>}
@@ -573,7 +607,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
         <section key={item.id} id={`panel-${item.id}`} aria-label={item.title} role="tabpanel" hidden={item.id !== active}
           className="canvas-task" aria-busy={!!item.busy}>
           {(item.canvas || item.preview || item.clarification || item.answer) && <div className="canvas-scroll">
-            {!item.busy && item.clarification && <div className="clarification" role="status" id={`clarification-${item.id}`}>
+            {!item.busy && !item.canvas && item.clarification && <div className="clarification" role="status" id={`clarification-${item.id}`}>
               <p>{item.clarification.plan}</p>
               <p><strong>{item.clarification.question}</strong></p>
             </div>}
@@ -595,9 +629,9 @@ export default function Workspace({ demo }: { demo: boolean }) {
     <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
       onClick={() => setFocused(value => !value)} />
 
-    <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} stage={tab.generationStage}
+    <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} stage={tab.editPrompt ? undefined : tab.generationStage}
       streaming={!!tab.preview && !tab.canvas && !!spec} ready={tab.generationReady ?? 0} motion={motion} canvas={canvas} />
-    {tab.busy && !mobile && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
+    {tab.busy && !tab.editPrompt && !mobile && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
     <Composer key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
         files={attachmentDrafts[active] ?? []} addFiles={addFiles} removeFile={removeFile}
         send={send} cancel={() => app.cancel(active)} />

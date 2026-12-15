@@ -8,6 +8,8 @@ import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type W
 
 export type Tab = Workspace & {
   draft: string; busy?: boolean; preview?: Canvas | null; error?: string;
+  edits?: { prompt: string; reply: string }[];
+  editPrompt?: string;
   generationStage?: "analyzing" | "searching" | "generating";
   epoch: number; generationReady?: number; showGuide?: boolean; proposal?: Proposal;
 };
@@ -229,11 +231,17 @@ export function useWorkspaces(demo: boolean) {
     if (!prompt || jobs.has(id)) return;
     const job: Job = { controller: new AbortController() };
     jobs.set(id, job);
-    patch(id, { busy: true, generationStage: "analyzing", draft: "", error: "", proposal: undefined });
+    const current = ref.current.tabs[id];
+    const editing = !!current.canvas;
+    const edits = current.edits ?? [];
+    const reply = (text: string) => editing
+      ? { edits: [...edits.slice(-5), { prompt, reply: text }] }
+      : {};
+    patch(id, { editPrompt: editing ? prompt : undefined, busy: true, generationStage: "analyzing", draft: "", error: "", proposal: undefined });
     try {
       if (demo) {
         await new Promise(resolve => setTimeout(resolve, 1350));
-        if (!job.cancelled) patch(id, tab => ({ canvas: getSample(prompt), showGuide: true, title: tab.submitted ? tab.title : prompt, submitted: true, epoch: tab.epoch + 1, generationReady: (tab.generationReady ?? 0) + 1 }));
+        if (!job.cancelled) patch(id, tab => ({ ...reply("Готово"), canvas: getSample(prompt), showGuide: true, title: tab.submitted ? tab.title : prompt, submitted: true, epoch: tab.epoch + 1, generationReady: (tab.generationReady ?? 0) + 1 }));
         return;
       }
       await flush(id);
@@ -271,13 +279,15 @@ export function useWorkspaces(demo: boolean) {
           patch(id, { proposal: event.action });
         } else if (event.stage === "completed") {
           patch(id, tab => ({
+            ...(!job.cancelled && reply(event.clarification?.question || event.answer?.trim() ||
+              (changed ? "Готово" : "Изменений нет"))),
             canvas: complete,
             showGuide: !tab.canvas && changed && !job.cancelled,
             revision: event.revision ?? tab.revision,
             sources: event.clarification ? sources : event.sources ?? sources,
             submitted: true,
             answer: event.answer ?? tab.answer,
-            clarification: event.answer ? event.clarification : tab.clarification,
+            clarification: event.clarification,
             web_report: event.answer ? event.web_report : tab.web_report,
             epoch: tab.epoch + Number(changed),
             generationReady: changed && complete && !job.cancelled ? (tab.generationReady ?? 0) + 1 : tab.generationReady,
@@ -291,7 +301,7 @@ export function useWorkspaces(demo: boolean) {
       if (!job.cancelled) patch(id, { error: errorText(error), draft: prompt });
     } finally {
       jobs.delete(id);
-      patch(id, { busy: false, preview: null, ...(job.cancelled ? { draft: prompt } : {}) });
+      patch(id, { busy: false, editPrompt: undefined, preview: null, ...(job.cancelled ? { draft: prompt } : {}) });
     }
   }
 

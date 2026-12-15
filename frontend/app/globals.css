@@ -784,3 +784,45 @@ button img { pointer-events: none; }
   .forma-program :is(details[open] > *:not(summary), article, p.fp-success, p.fp-error) { animation: fp-in .24s var(--morph); }
 }
 @keyframes fp-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* The thread shares the composer's animated width and grows upwards. */
+.edit-thread {
+  max-height: min(36dvh, 330px, max(90px, 85dvh - var(--mobile-keyboard, 0px) - var(--composer-row-h)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: 15px;
+  line-height: 1.42;
+}
+.edit-thread p {
+  width: fit-content;
+  max-width: 90%;
+  margin: 0 0 10px;
+  padding: 12px 18px;
+  border-radius: 22px 22px 22px 7px;
+  background: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  animation: edit-in 320ms var(--morph) both;
+}
+.edit-thread .edit-user {
+  margin-left: auto;
+  background: #e9eaec;
+  border-radius: 22px 22px 7px 22px;
+}
+@keyframes edit-in {
+  from { opacity: 0; transform: translateY(7px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.canvas-task { transition: filter 440ms var(--morph); }
+.workbench:has([data-chat=true]) .canvas-task { filter: blur(3px); }
+.workbench:has([data-editing=true]) .canvas-task { filter: blur(9px); pointer-events: none; }
+.workbench:has([data-editing=true]) .canvas-content { opacity: 1; filter: none; }
+.composer-anchor[data-editing=true] .composer-form { transform: none; }
+.composer-anchor[data-editing=true] .composer-add { visibility: hidden; }
+.composer-anchor[data-chat=true] ~ .error-toast { top: 80px; bottom: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .edit-thread p { animation: none; }
+  .canvas-task { transition: none; }
+}
+.workbench:has([data-chat=true]) .generation-glow { z-index: 4; }
