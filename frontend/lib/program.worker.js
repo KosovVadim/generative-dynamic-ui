@@ -2,6 +2,29 @@
 import variant from "@jitl/quickjs-singlefile-browser-release-sync";
 import { newQuickJSWASMModuleFromVariant } from "quickjs-emscripten-core";
 
+// QuickJS has no Intl. Install a decimal fallback inside the guest only.
+// Keep unsupported formats and locales on their native path.
+const decimalFallback = String.raw`
+if (typeof Intl === "undefined") {
+  const native = Number.prototype.toLocaleString;
+  Number.prototype.toLocaleString = function(locale, options) {
+    const n = this.valueOf();
+    const lang = String(locale || "").split("-")[0].toLowerCase();
+    const {style, minimumFractionDigits: min = 0,
+      maximumFractionDigits: max = Math.max(min, 3), useGrouping = true} = options || {};
+    if (!["ru","en"].includes(lang) || (style && style !== "decimal") ||
+        !Number.isFinite(n) || Math.abs(n) >= 1e21 ||
+        !Number.isInteger(min) || !Number.isInteger(max) || min < 0 || min > max || max > 20) {
+      return native.call(this, locale, options);
+    }
+    let [whole, fraction = ""] = n.toFixed(max).split(".");
+    while (fraction.length > min && fraction.endsWith("0")) fraction = fraction.slice(0,-1);
+    if (useGrouping) whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "ru" ? "\u00a0" : ",");
+    return whole + (fraction ? (lang === "ru" ? "," : ".") + fraction : "");
+  };
+}
+`;
+
 const engine = newQuickJSWASMModuleFromVariant(variant);
 self.onmessage = async ({data: {source, state, action, fields}}) => {
   try {
@@ -9,6 +32,7 @@ self.onmessage = async ({data: {source, state, action, fields}}) => {
     const end = performance.now() + 180;
     const result = module.evalCode(`
       "use strict";
+      ${decimalFallback}
       const run = function(s, action, f, esc) {
         ${source}
       };
