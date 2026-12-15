@@ -49,3 +49,14 @@ async def test_guest_button_argument_must_reach_handler():
         return `<button data-action='move' data-id='42'>Go</button>`;""")
     await check_syntax("""if(action.startsWith('move:')){s.id=action.split(':')[1];}
         return `<button data-action='move:42'>Go</button>`;""")
+
+
+def test_program_shares_product_brief_without_conflicting_wire_contract():
+    from ai_engine.prompts.ui_generator import A2UI_CONTRACT, PRODUCT_BRIEF, UI_GENERATOR_SYSTEM_PROMPT
+    from ai_engine.workspace import instructions
+
+    prompt = instructions(Program)
+    assert PRODUCT_BRIEF in UI_GENERATOR_SYSTEM_PROMPT
+    assert PRODUCT_BRIEF in prompt
+    assert A2UI_CONTRACT not in prompt
+    assert "Output JSON {source: string} only" in prompt

@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from ai_engine.collection_plan import Choice, CollectionPlan, Group, Record, Slot, Text
-from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT, A2UI_CONTRACT
+from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT, A2UI_CONTRACT, PRODUCT_BRIEF
 from ai_engine import program
 from ai_engine.records import Column, RecordSchema
 
@@ -285,7 +285,7 @@ def select(request, analysis, catalog):
 
 def instructions(model):
     if model is program.Program:
-        return program.INSTRUCTIONS
+        return PRODUCT_BRIEF + "\n\n" + program.INSTRUCTIONS
     product = UI_GENERATOR_SYSTEM_PROMPT.removeprefix(A2UI_CONTRACT).split("- Return only JSON:")[0]
     if model is Calculation:
         return product + """
