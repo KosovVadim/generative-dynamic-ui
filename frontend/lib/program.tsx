@@ -11,7 +11,10 @@ const icons = new Map(Object.entries({
 const styles = new Set("row grid muted secondary active error split focus board toolbar stack badge success segments quiet primary".split(" "));
 const tags = new Set("details summary section div article header h2 h3 p small strong b span label button input textarea select option ul ol li br progress table thead tbody tr th td".split(" "));
 const types = new Set("text number date time checkbox radio range".split(" "));
-function render(html: string, revision: number) {
+function render(html: string, revision: number, draft?: Record<string, string>) {
+  // Feedback inserted before a disclosure must not remount it or reset its scroll.
+  let disclosure = 0;
+  let board = 0;
   let remaining = 900;
   function visit(node: DefaultTreeAdapterMap["childNode"], key: number, depth: number): ReactNode {
     if (--remaining < 0 || depth > 24) throw Error();
@@ -20,6 +23,7 @@ function render(html: string, revision: number) {
     const tag = node.tagName;
     const a = Object.fromEntries(node.attrs.map(x => [x.name, x.value]));
     const props: Record<string, unknown> = {key};
+    if (tag === "details") props.key = "details-" + disclosure++;
     if (tag === "button") {
       if (a["aria-label"]) props["aria-label"] = a["aria-label"].slice(0, 100);
       props.type = "button";
@@ -48,10 +52,16 @@ function render(html: string, revision: number) {
     if (tag === "progress") props.max = a.max;
     if ("disabled" in a) props.disabled = true;
     const classes = (a.class ?? "").split(/\s+/).filter(name => styles.has(name));
+    if (classes.includes("board")) props.key = "board-" + board++;
     props.className = classes.map(name => "fp-" + name).join(" ");
     if (tag === "button" && classes.includes("active")) props["aria-pressed"] = true;
 
     if (tag === "textarea") props.defaultValue = a.value ?? node.childNodes.map(n => "value" in n ? n.value : "").join("");
+    if (draft && props["data-field"] && Object.hasOwn(draft, a.name)) {
+      if (props.type === "checkbox") props.defaultChecked = !!draft[a.name];
+      else if (props.type === "radio") props.defaultChecked = draft[a.name] === a.value;
+      else props.defaultValue = draft[a.name];
+    }
     if (["input","textarea","br"].includes(tag)) return createElement(tag, props);
     const children = node.childNodes.map((child, i) => visit(child, i, depth + 1));
     const Icon = tag === "button" && icons.get(a["data-icon"]);
@@ -86,9 +96,10 @@ export function Program({source, state, save}: {source: string; state: string; s
       busy = false;
       if (!data) return fail();
       try {
-        const content = render(data.html, ++revision);
+        const rejected = data.state === snapshot && /class\s*=\s*["'][^"']*\berror\b/i.test(data.html);
+        const content = render(data.html, ++revision, rejected ? changed.current : undefined);
         snapshot = data.state;
-        changed.current = Object.create(null);
+        if (!rejected) changed.current = Object.create(null);
         setView(<div>{content}</div>);
         if (revision > 1 && data.state !== current.current.state) current.current.save(data.state);
       } catch { fail(); }
