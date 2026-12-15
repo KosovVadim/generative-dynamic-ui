@@ -5,7 +5,7 @@ import { ProgramStatus, takeProgramWorker } from "./program-start";
 import { useContext, createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
-// Parse as data, never insert guest HTML. No URLs, styles, events or custom elements.
+// Parse as data, never insert guest HTML. No URLs, guest CSS, events or custom elements.
 const icons = new Map(Object.entries({
   add: Plus, remove: Trash2, edit: Pencil, next: ArrowRight, back: ArrowLeft,
   check: Check, close: X, reset: RotateCcw, expand: ChevronDown,
@@ -27,15 +27,15 @@ function render(html: string, revision: number, send: (action: string, fields: R
     const a = Object.fromEntries(node.attrs.map(x => [x.name, x.value]));
     const props: Record<string, unknown> = {key};
     if (tag === "details") props.key = "details-" + disclosure++;
-    if (tag === "button") {
+    if (tag === "button" || tag === "select") {
       if (a["aria-label"]) props["aria-label"] = a["aria-label"].slice(0, 100);
-      props.type = "button";
+      if (tag === "button") props.type = "button";
       props["data-action"] = a["data-action"];
       const extra: Record<string,string> = Object.create(null);
       for (const [name, value] of Object.entries(a)) {
         if (/^data-[a-z0-9_]+$/.test(name) && name !== "data-action") extra[name.slice(5)] = value;
       }
-      if (a.name && a.value !== undefined) extra[a.name] = a.value;
+      if (tag === "button" && a.name && a.value !== undefined) extra[a.name] = a.value;
       props["data-fields"] = JSON.stringify(extra);
     }
     if (["input","select","textarea"].includes(tag)) {
@@ -46,6 +46,15 @@ function render(html: string, revision: number, send: (action: string, fields: R
       props.defaultValue = a.value;
       props.autoComplete = "off";
     }
+    if (tag === "select" && a.value === undefined) {
+      for (const option of node.childNodes) {
+        if (!("tagName" in option) || option.tagName !== "option") continue;
+        if (option.attrs.some(x => x.name === "selected")) {
+          props.defaultValue = option.attrs.find(x => x.name === "value")?.value ??
+            option.childNodes.map(n => "value" in n ? n.value : "").join("").trim();
+        }
+      }
+    }
     if (tag === "input") {
       props.type = types.has(a.type) ? a.type : "text";
       props.defaultChecked = "checked" in a;
@@ -55,6 +64,14 @@ function render(html: string, revision: number, send: (action: string, fields: R
     if (tag === "progress") props.max = a.max;
     if ("disabled" in a) props.disabled = true;
     const classes = (a.class ?? "").split(/\s+/).filter(name => styles.has(name));
+    const style: Record<string, string> = {};
+    if (/^#[0-9a-f]{6}$/i.test(a["data-color"] ?? "")) style.color = a["data-color"];
+    if (/^#[0-9a-f]{6}$/i.test(a["data-bg"] ?? "")) style.backgroundColor = a["data-bg"];
+    if (classes.includes("grid") && /^(?:[2-9]|1[0-6])$/.test(a["data-columns"] ?? "")) {
+      style.gridTemplateColumns = "repeat(" + a["data-columns"] + ", minmax(32px,1fr))";
+      style.overflowX = "auto";
+    }
+    props.style = style;
     if (classes.includes("board")) props.key = "board-" + board++;
     props.className = classes.map(name => "fp-" + name).join(" ");
     if (tag === "button" && classes.includes("active")) props["aria-pressed"] = true;
@@ -87,9 +104,22 @@ function render(html: string, revision: number, send: (action: string, fields: R
   return parseFragment(html).childNodes.map((node, i) => visit(node, i, 0));
 }
 
+function readFields(root: Element, trigger: HTMLElement, draft: Record<string,string> = {}) {
+  const fields: Record<string,string> = Object.create(null);
+  for (const el of root.querySelectorAll<HTMLInputElement>("[data-field]")) {
+    if (el.type === "radio" && !el.checked) continue;
+    fields[el.dataset.field!] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+  }
+  Object.assign(fields, draft, JSON.parse(trigger.dataset.fields ?? "{}"));
+  if (trigger instanceof HTMLSelectElement) fields.val = trigger.value;
+  return fields;
+}
+
 export function Program({source, state, save, selectedId}: {selectedId?: string; source: string; state: string; save: (v: string) => void}) {
   const [view, setView] = useState<ReactNode>(null);
   const report = useContext(ProgramStatus);
+  const [checked, setChecked] = useState(false);
+  const [warning, setWarning] = useState("");
   const [failed, setFailed] = useState(false);
   const run = useRef<((action: string, fields: Record<string,string>) => void) | null>(null);
   const changed = useRef<Record<string,string>>(Object.create(null));
@@ -99,6 +129,8 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
   useEffect(() => {
     let w: Worker;
     try { w = takeProgramWorker(); } catch { setFailed(true); return; }
+    setChecked(false);
+    setWarning("");
     let snapshot = current.current.state;
     let refresh = false;
     let busy = false, timer = 0, revision = 0;
@@ -121,7 +153,39 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
         const content = render(data.html, ++revision, (a, f) => run.current?.(a, {...changed.current, ...f}), rejected ? changed.current : undefined);
         snapshot = data.state;
         if (!rejected) changed.current = Object.create(null);
-        setView(<div>{content}</div>);
+        // Probe one rendered action in a fresh QuickJS context. Never commit probe writes.
+        if (revision === 1) {
+          let started = false;
+          setView(<div ref={root => {
+            if (!root || started) return;
+            started = true;
+            const selector = "button[data-action]:enabled";
+            const button = root.querySelector<HTMLButtonElement>(selector + ".fp-primary") ??
+              root.querySelector<HTMLButtonElement>(selector);
+            if (!button?.dataset.action) { setChecked(true); return; }
+            const normal = w.onmessage;
+            busy = true;
+            timer = window.setTimeout(fail, 6000);
+            w.onmessage = ({data: trial}) => {
+              clearTimeout(timer);
+              w.onmessage = normal;
+              busy = false;
+              try {
+                if (!trial) throw Error();
+                render(trial.html, 0, () => {});
+              } catch {
+                setWarning("Не удалось проверить действие «" +
+                  (button.textContent?.trim() || button.getAttribute("aria-label") || "Кнопка").slice(0, 60) +
+                  "». Можно попросить исправить его в чате.");
+              }
+              setChecked(true);
+              if (refresh) { refresh = false; run.current?.("", {}); }
+            };
+            const fields = readFields(root, button);
+            if (selection.current !== undefined) fields.selectedId = selection.current;
+            w.postMessage({source, state: snapshot, action: button.dataset.action, fields});
+          }}>{content}</div>);
+        } else setView(<div>{content}</div>);
         if (revision > 1 && data.state !== current.current.state) current.current.save(data.state);
       } catch { fail(); return; }
       if (refresh) { refresh = false; run.current?.("", {}); }
@@ -136,8 +200,8 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
     run.current?.("", {});
   }, [selectedId]);
   useEffect(() => {
-    if (failed || view) report?.(!failed);
-  }, [failed, view, report]);
+    if (failed || (view && checked)) report?.(!failed);
+  }, [failed, view, checked, report]);
   if (failed) return <p role="alert">Блок остановлен. Попросите изменить его логику.</p>;
   return <div className="forma-program" onKeyDown={event => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
@@ -149,18 +213,19 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
       primary[0].click();
     }
   }} onChange={event => {
-    const el = event.target as HTMLInputElement;
-    if (el.dataset.field) changed.current[el.dataset.field] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+    const el = event.target as HTMLInputElement | HTMLSelectElement;
+    if (el.dataset.field) changed.current[el.dataset.field] = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+    if (el instanceof HTMLSelectElement && el.dataset.action) {
+      run.current?.(el.dataset.action, readFields(event.currentTarget, el, changed.current));
+    }
   }} onClick={event => {
     const button = (event.target as Element).closest("button");
     const action = button?.dataset.action;
     if (!button || !action) return;
-    const fields = Object.create(null);
-    for (const el of event.currentTarget.querySelectorAll<HTMLInputElement>("[data-field]")) {
-      if (el.type === "radio" && !el.checked) continue;
-      fields[el.dataset.field!] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
-    }
-    Object.assign(fields, changed.current, JSON.parse(button.dataset.fields ?? "{}"));
-    run.current?.(action, fields);
-  }}>{view ?? <p role="status" className="fp-muted">Открываю приложение…</p>}</div>;
+    run.current?.(action, readFields(event.currentTarget, button, changed.current));
+  }}>
+    {warning && <p role="alert" className="fp-error">{warning}</p>}
+    {!checked && <p role="status" className="fp-muted">Открываю приложение…</p>}
+    <div hidden={!checked}>{view}</div>
+  </div>;
 }

@@ -59,7 +59,7 @@ def test_program_shares_product_brief_without_conflicting_wire_contract():
     assert PRODUCT_BRIEF in UI_GENERATOR_SYSTEM_PROMPT
     assert PRODUCT_BRIEF in prompt
     assert A2UI_CONTRACT not in prompt
-    assert "Output JSON {source: string} for standalone apps" in prompt
+    assert "Output JSON in order {opening: string[], subjects?: array, source: string}" in prompt
 
 
 @pytest.mark.asyncio

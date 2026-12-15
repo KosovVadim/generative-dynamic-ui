@@ -54,11 +54,17 @@ class PreviewStream:
         self.count = 0
 
     def feed(self, content, delta):
-        if not self.emit or self.count >= 32 or not any(c in delta for c in "}]["):
+        if not self.emit or self.count >= 32:
+            return
+        # A closed string in the initial array can arrive well before the closing bracket.
+        opening = self.build and "," in delta and '"opening"' in content[:64] and "]" not in content
+        if not opening and not any(c in delta for c in "}]["):
             return
         try:
             # Partial data is only a candidate. Both validators run before a preview reaches the UI.
             end = max(content.rfind("}"), content.rfind("]"), content.rfind("[")) + 1
+            if opening:
+                end = max(end, content.rfind(",") + 1)
             data = from_json(content[:end], allow_partial=True)
             if self.build:
                 snapshot = self.build(data)

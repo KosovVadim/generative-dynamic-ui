@@ -189,3 +189,29 @@ async def test_program_repair_receives_draft_and_line_without_echoing_user_data(
     assert client.calls == 3
     assert any(e.type == "a2ui_spec" for e in events)
     assert "broken_private_marker" not in str(events)
+
+
+def test_program_streams_only_data_and_seeds_the_same_state():
+    import json
+    from ai_engine.program import Program
+    from ai_engine.streaming import PreviewStream
+    from backend.team_canvas import apply_team
+
+    frames = []
+    catalog = get_catalog().catalog_id
+    stream = PreviewStream(frames.append, lambda data: workspace.preview(Program, data, catalog))
+    raw = '{"opening":["A", "B"], "source":"if (action) {'
+    first = '{"opening":["A",'
+    stream.feed(first, first)
+    assert len(frames) == 1
+    stream.feed(raw, raw[len(first):])
+    assert len(frames) == 2
+    from backend.team_canvas import validator
+    for frame in frames:
+        assert validator().validate({"messages": [frame]}, []).valid
+    canvas = apply_team(None, frames[-1:])
+    assert canvas["components"]["item1"]["text"] == "B"
+    assert "source" not in str(frames)
+    result = Program(opening=["A", "B"], source="return s.opening.join()").compile(catalog)
+    assert json.loads(apply_team(None, result["messages"])["state"]["user"]["app"])["opening"] == ["A", "B"]
+    assert workspace.preview(Program, {"source": "return 42"}, catalog) is None

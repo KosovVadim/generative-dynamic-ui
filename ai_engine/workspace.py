@@ -334,7 +334,17 @@ Cells editable, add and remove available. Never claim execution or automated sco
 
 def preview(model, data, catalog_id):
     if model is program.Program:
-        return None  # Never execute partial source.
+        # Only closed data items are eligible. Never include guest code in a preview.
+        items = data.get("opening")
+        if not isinstance(items, list) or not items or len(items) > 6:
+            return None
+        if not all(isinstance(t, str) and t.strip() and len(t) <= 140 for t in items):
+            return None
+        nodes = [dict(id=f"item{i}", component="Typography", variant="body", text=t)
+                 for i, t in enumerate(items)]
+        root = dict(id="root", component="Layout", mode="stack", children=[n["id"] for n in nodes])
+        return dict(version="1.0", createSurface=dict(surfaceId="app", catalogId=catalog_id,
+                    components=[root, *nodes], dataModel={"user": {}}))
     field = "sections" if issubclass(model, Curation) else "lines" if model is Calculation else "rows"
     parts = list(data.get(field, []))
     while parts:

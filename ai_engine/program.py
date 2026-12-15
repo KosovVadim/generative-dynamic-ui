@@ -1,5 +1,7 @@
 """Small guest programs run only inside the browser's isolated QuickJS VM."""
 import asyncio
+import json
+from typing import Annotated
 import re
 import shutil
 import subprocess
@@ -23,6 +25,7 @@ class Subject(Record):
 
 
 class Program(Record):
+    opening: list[Annotated[str, Field(min_length=1, max_length=140)]] = Field(default_factory=list, max_length=6)
     subjects: list[Subject] = Field(default_factory=list, max_length=6)
     source: str = Field(min_length=10, max_length=16000)
 
@@ -30,6 +33,8 @@ class Program(Record):
         node = dict(id="root", component="CodeBlock", source=self.source, state={"@path": "/user/app"})
         surface = dict(surfaceId="app", catalogId=catalog_id, components=[node],
                        dataModel={"user": {"app": "{}"}})
+        if self.opening:
+            surface["dataModel"]["user"]["app"] = json.dumps({"opening": self.opening}, ensure_ascii=False)
         if self.subjects:
             selection = {"@path": "/user/selection"}
             node.update(id="logic", selectedId=selection)
@@ -92,18 +97,18 @@ async def check_syntax(source: str) -> None:
 
 INTERACTIONS = """When geometry, sequence, position or connections matter, make them directly editable. Use inline SVG with viewBox='0 0 600 360', g rect circle ellipse line path polygon polyline text. Use numbers, hex fill/stroke, stroke-width, opacity, font-size, text-anchor and translate(x y). No scripts or external resources. Add data-action='pick' or data-drag='move' and data-id on a shape or group. Release sends f.id, f.x/f.y and f.dx/f.dy as numeric strings in viewBox units. Apply deltas once to saved positions, clamp to bounds and redraw dependencies. Example: s.x ??= 80; if(action==='move')s.x=Math.max(30,Math.min(570,s.x+Number(f.dx))); return `<svg viewBox='0 0 600 160'><circle cx='${s.x}' cy='80' r='30' fill='#535e71' data-drag='move' data-id='a'/></svg>`. Provide button alternatives. Use ordinary controls where they are faster.
 HTML tags: section (white panel), div, article (card), header,details,summary, h2,h3,p,small,strong,b,span,label,button,input,textarea,select,option,ul,ol,li,br,progress,table,thead,tbody,tr,th,td.
-HTML attributes: data-group (title on div), class (combine the words below), data-action, data-id, data-val on button, data-icon (add remove edit next back check close reset expand) on buttons, aria-label on icon-only buttons, disabled, placeholder, name (unique ASCII identifiers), value (including select), checked, min,max,step,type (text number date time checkbox range). No onchange. Buttons send a plain verb via data-action. Pass row IDs and choices as separate data-id and data-val attributes. The clicked button's data-id and data-val arrive as f.id and f.val (strings); reserve these names. Example: <button data-action='move' data-id='42' data-val='done'>…</button> matches if(action==='move'){const item=s.items.find(x=>String(x.id)===f.id); if(item)item.stage=f.val;} Never pack arguments into action. Mutate s FIRST, only then derive selected objects, results and HTML from the updated s. Every f.key must have a corresponding named input. Ensure distinct outcomes use distinct actions. Avoid duplicate field names. Use buttons for mutually exclusive options. No placeholder buttons or noop actions. Fields reset on click unless repopulated from s.
+HTML attributes: data-group (title on div), class (combine the words below), data-action, data-id, data-val on button, data-icon (add remove edit next back check close reset expand) on buttons, aria-label on icon-only buttons, disabled, placeholder, name (unique ASCII identifiers), value (including select), checked, min,max,step,type (text number date time checkbox range). No onchange. For immediate changes use <select name='who' data-action='assign' data-id='7' value='a'><option value='a'>A</option></select>. On change read f.who and f.id, persist and redraw. For a fixed grid use class='grid' data-columns='4' (2–16). data-bg and data-color accept #RRGGBB. No inline styles. Buttons send a plain verb via data-action. Pass row IDs and choices as separate data-id and data-val attributes. The clicked button's data-id and data-val arrive as f.id and f.val (strings); reserve these names. Example: <button data-action='move' data-id='42' data-val='done'>…</button> matches if(action==='move'){const item=s.items.find(x=>String(x.id)===f.id); if(item)item.stage=f.val;} Never pack arguments into action. Mutate s FIRST, only then derive selected objects, results and HTML from the updated s. Every f.key must have a corresponding named input. Ensure distinct outcomes use distinct actions. Avoid duplicate field names. Use buttons for mutually exclusive options. No placeholder buttons or noop actions. Fields reset on click unless repopulated from s.
 """
 
 
-INSTRUCTIONS = """Make a working personal mini-app. Output JSON {source: string} for standalone apps.
+INSTRUCTIONS = """Make a working personal mini-app. Output JSON in order {opening: string[], subjects?: array, source: string}. Send opening FIRST: 1–6 short pieces of real initial content (first exercise question, supplied item names, or actual starting quantities with units). These stream immediately and initialize s.opening. Use them in the first view and keep working on subsequent renders. No status, instructions, app title, solutions or invented records. Use [] if no useful starting data.
 When visual subjects help choose what to work on, optionally include subjects (1–6 objects with label, Wikipedia article title for photo and/or accurate numeric lat and lon for map). Native A2UI renders these above/beside your program. f.selectedId is the zero-based subject index as a string on EVERY render. Read it directly, including when action is empty. Render the corresponding details, store separate edits per subject. Do not duplicate selectors. Omit subjects for abstract tasks.
 source is the BODY of a synchronous JavaScript function (s, action, f, esc). No outer function, markdown, DOM, network, imports, timers, handlers or CSS. Return an HTML string every call. Use JS template literals with SINGLE quotes for HTML attributes to avoid broken JSON escaping. Finish with an explicit return. Aim for concise source under 5000 characters. Use small local helpers for repeated controls. Avoid nested templates and long string concatenation. Example body pattern:
 s.n ??= 0;
 if(action==='increment') s.n++;
 return `<section><strong>${esc(s.n)}</strong><button data-action='increment'>+1</button></section>`;
 Use this syntax only, design the actual workflow from the request.
-s is your persistent mutable JSON object. Initialize defaults on empty {} on every render. Keep only JSON data in s. Define helpers as local function declarations, never s.method. Initialize before derived reads, including on first open. Use an explicit apply button when input changes need recalculation. action is '' on open, then the clicked button's data-action string. f is a map of all current input names to string values (checkbox '1' or ''). Read f only for clicks. Handle actions before rendering. Use esc(value) on dynamic text and attributes.
+s is your persistent mutable JSON object. Initialize defaults for missing keys on every render. Keep only JSON data in s. Define helpers as local function declarations, never s.method. Initialize before derived reads, including on first open. Use an explicit apply button when input changes need recalculation. action is '' on open, then the clicked button's data-action string. f is a map of all current input names to string values (checkbox '1' or ''). Read fields on actions including select changes. Handle actions before rendering. Use esc(value) on dynamic text and attributes.
 Use raw numbers for math and round only for display. Format currency with up to two fractional digits and attach units once, only to matching quantities. No Intl. Distinguish extra capacity from maximum total.
 Never invent a calendar anchor. Resolve relative dates from new Date() once when creating records: store actual local calendar dates alongside times. For yesterday subtract one calendar day with setDate. Never store a day only in a note or default old entries to today. Compute chronological order and intervals from full timestamps.
 First render is a data contract. Read the original user_query again. Copy each supplied record into the initial state with its exact name, status, quantities and date. Expand repetitions into editable entries when tracked individually. Open the relevant period or selection. Verify every supplied record is reachable on first use. Never replace real entries with examples, including when names sound like field labels. Seed personal records only when supplied or explicitly requested. Generate actual content for practice and planning.
