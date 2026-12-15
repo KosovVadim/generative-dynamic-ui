@@ -273,11 +273,7 @@ class Runs:
                 result, sources = await self.collect(run, context, budget)
                 metrics = self.metrics(run, budget, start)
                 run.committing = True
-                response = await self.work.finish(
-                    run.owner, turn, result, sources, metrics,
-                    after_clarification=result.continues_clarification if isinstance(result, TeamResult)
-                    else bool(context.get("previous_clarification")),
-                )
+                response = await self.work.finish(run.owner, turn, result, sources, metrics)
             for message in response.pop("a2ui", []):
                 run.emit("a2ui", message=message)
             if sources and "sources" in response:

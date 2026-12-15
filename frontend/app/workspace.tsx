@@ -235,17 +235,20 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
   const shown = editing || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && (!tab.canvas || dismissed !== tab.clarification))));
   const thread = useRef<HTMLDivElement>(null);
   const wasEditing = useRef(false);
+  const readyBeforeEdit = useRef(tab.generationReady);
   useLayoutEffect(() => {
     if (wasEditing.current && !editing) {
-      setExpanded(true);
-      if (!tab.draft && !tab.clarification && !tab.error) {
+      const updated = tab.generationReady !== readyBeforeEdit.current;
+      setExpanded(!updated || !!tab.draft || !!tab.clarification || !!tab.error);
+      if (!updated && !tab.draft && !tab.clarification && !tab.error) {
         hideTimer.current = setTimeout(() => {
           if (!box.current?.contains(document.activeElement) && (mobile || !box.current?.matches(":hover"))) setExpanded(false);
         }, 3300);
       }
     }
+    if (!editing) readyBeforeEdit.current = tab.generationReady;
     wasEditing.current = editing;
-  }, [editing, mobile, tab.draft, tab.clarification, tab.error]);
+  }, [editing, mobile, tab.generationReady, tab.draft, tab.clarification, tab.error]);
   useLayoutEffect(() => {
     if (shown && thread.current) thread.current.scrollTop = editing || tab.edits?.length ? thread.current.scrollHeight : 0;
   }, [shown, tab.edits, editing, tab.generationStage]);
@@ -651,8 +654,13 @@ export default function Workspace({ demo }: { demo: boolean }) {
         send={send} cancel={() => app.cancel(active)} />
 
     {tab.proposal && <div className="confirmation-backdrop"><section className="confirmation" role="dialog" aria-modal="true" aria-label="Подтверждение">
-      <h2>Подтвердить изменение?</h2>
-      <pre>{JSON.stringify(tab.proposal.payload ?? {}, null, 2)}</pre>
+      {tab.proposal.kind === "save_memory" ? <>
+        <h2>Сохранить в памяти?</h2>
+        <p>{typeof tab.proposal.payload?.value === "string" ? tab.proposal.payload.value : "Эта информация будет доступна в следующих чатах."}</p>
+      </> : <>
+        <h2>Очистить интерфейс?</h2>
+        <p>Все элементы и данные на этом холсте будут удалены.</p>
+      </>}
       <div><button onClick={() => void app.decide(active, false)}>Отмена</button><button onClick={() => void app.decide(active, true)}><Check /> Подтвердить</button></div>
     </section></div>}
     {tab.error && <div className="error-toast" role="alert">{tab.error}<button aria-label="Закрыть уведомление" onClick={() => app.dismissError(active)}><X /></button></div>}

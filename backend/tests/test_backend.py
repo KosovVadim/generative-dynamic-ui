@@ -368,7 +368,7 @@ def test_preview_rolls_back_on_error_and_new_topic(client, agent):
     assert agent.calls[-1]["history"] == [] and agent.calls[-1]["canvas"] == {}
 
 
-def test_stale_proposal_cannot_replace_manual_change(client, agent):
+def test_edit_commits_without_confirmation(client, agent):
     key = chat(client)
     agent.events = [{"type": "result", "answer": "Готово", "a2ui": initial()}]
     events(client, start(client, key))
@@ -379,6 +379,22 @@ def test_stale_proposal_cannot_replace_manual_change(client, agent):
             "a2ui": [ui("updateDataModel", path="/title", value="Новое")],
         }
     ]
+    feed = events(client, start(client, key, 1, "two"))
+    assert [name for name, _ in feed] == ["started", "a2ui", "completed"]
+    assert feed[-1][1]["revision"] == 2
+    assert client.get(f"/api/chats/{key}").json()["canvas"]["state"]["title"] == "Новое"
+    agent.events = [{"type": "result", "answer": "Обновил", "a2ui": [ui("deleteSurface"), *initial()]}]
+    feed = events(client, start(client, key, 2, "three"))
+    assert "confirmation_required" not in [name for name, _ in feed]
+    assert feed[-1][1]["revision"] == 3
+    assert client.get(f"/api/chats/{key}").json()["canvas"]["state"]["title"] == "Чек-лист"
+
+
+def test_stale_proposal_cannot_replace_manual_change(client, agent):
+    key = chat(client)
+    agent.events = [{"type": "result", "answer": "Готово", "a2ui": initial()}]
+    events(client, start(client, key))
+    agent.events = [{"type": "result", "answer": "Очистил", "a2ui": [ui("deleteSurface")]}]
     feed = events(client, start(client, key, 1, "two"))
     action = feed[-2][1]["action"]
     assert client.patch(

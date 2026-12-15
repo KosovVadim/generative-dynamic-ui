@@ -413,7 +413,7 @@ button img { pointer-events: none; }
 .confirmation-backdrop { position: absolute; z-index: 9; inset: 0; display: grid; place-items: center; background: rgb(20 23 32 / 12%); }
 .confirmation { width: min(440px, 90vw); padding: 22px; background: white; border-radius: 20px; }
 .confirmation h2 { margin: 0; font-size: 19px; }
-.confirmation pre { max-height: 40vh; overflow: auto; white-space: pre-wrap; }
+.confirmation p { overflow-wrap: anywhere; max-height: 40vh; overflow: auto; white-space: pre-wrap; }
 .confirmation > div { display: flex; justify-content: end; gap: 12px; }
 .confirmation button { padding: 9px 13px; border-radius: 10px; background: #f2f2f3; }
 .mobile-edit { display: none; }

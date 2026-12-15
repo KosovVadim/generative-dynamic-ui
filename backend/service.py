@@ -3,7 +3,7 @@ import time
 
 from .canvas import apply_messages, check_state
 from .contracts import Proposal, TeamResult, Turn
-from .domain import Problem, bounded, check_revision, needs_consent
+from .domain import Problem, bounded, check_revision
 from .ports import Repository, Storage
 
 
@@ -196,7 +196,7 @@ class Workbench:
                     context["clarification_state"] = latest["clarification_state"]
             return context
 
-    async def finish(self, owner, turn, result, sources, metrics, *, after_clarification=False):
+    async def finish(self, owner, turn, result, sources, metrics):
         async with self.storage.transaction(owner, True) as repo:
             chat = await repo.get("chats", turn.chat_id)
             check_revision(chat, turn.revision)
@@ -215,7 +215,7 @@ class Workbench:
                     entry["clarification_state"] = bounded(result.clarification_state.model_dump(mode="json"))
             if isinstance(result, TeamResult) and result.web_report is not None:
                 entry["web_report"] = result.web_report.model_dump()
-            if needs_consent(chat["canvas"], canvas, after_clarification=after_clarification):
+            if chat["canvas"] and not canvas:
                 if result.memory:
                     raise Problem("multiple_actions")
                 proposal = await pending(
