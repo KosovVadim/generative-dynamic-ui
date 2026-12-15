@@ -137,7 +137,7 @@
 
 | Слой | Технологии и ответственность |
 |---|---|
-| Frontend | Next.js + TypeScript; `@a2ui/react` и `@a2ui/web_core` для рендеринга A2UI, состояния и привязок; Tailwind CSS для стилей и адаптивности; Recharts для графиков; Leaflet + React Leaflet для карт; Lucide React для иконок |
+| Frontend | Next.js + TypeScript; `@a2ui/react` и `@a2ui/web_core` для рендеринга A2UI, состояния и привязок; Tailwind CSS для стилей и адаптивности; Recharts для графиков; Яндекс Карты JS API для карт (резерв — Leaflet); Lucide React для иконок |
 | Backend | Python + FastAPI + Uvicorn; Pydantic для валидации; `a2ui-agent-sdk` для работы с сообщениями A2UI; OpenAI Python SDK для OpenAI-совместимого API RouterAI; httpx для асинхронных запросов к внешним источникам |
 | Оркестрация | Собственный Python-оркестратор: фиксированная последовательность Analyst → получение данных → UI Generator, контроль времени, шагов и токенов |
 | Транспорт | HTTP для действий клиента, SSE для потоковой передачи проверенных сообщений и статусов сервера |

@@ -651,7 +651,7 @@
   .ui-kanban { display: block; overflow: visible; }
   .ui-kanban-column[data-mobile-active=false] { display: none; }
   .ui-kanban-column select { min-height: 44px; font-size: 16px; }
-  .generated-map .leaflet-container { height: clamp(210px, 72cqw, 300px); }
+  .generated-map :is(.leaflet-container, .yandex-map) { height: clamp(210px, 72cqw, 300px); }
   .co-cost input { min-height: 44px; font-size: 16px; }
 }
 
@@ -681,7 +681,7 @@
     position: sticky;
     top: 86px;
   }
-  .compose[data-mode="split"]:has(.co-gallery) .generated-map .leaflet-container {
+  .compose[data-mode="split"]:has(.co-gallery) .generated-map :is(.leaflet-container, .yandex-map) {
     height: clamp(280px, 50vh, 540px);
   }
 }

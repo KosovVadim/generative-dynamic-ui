@@ -406,7 +406,7 @@ button img { pointer-events: none; }
 .chart-legend span { display: flex; align-items: center; gap: 5px; }
 .chart-legend i { width: 9px; height: 9px; border-radius: 2px; }
 .generated-map { overflow: hidden; }
-.generated-map .leaflet-container { height: 300px; border-radius: 14px; }
+.generated-map :is(.leaflet-container, .yandex-map) { height: 300px; border-radius: 14px; }
 .error-toast { position: absolute; z-index: 8; left: 50%; bottom: max(95px, calc(var(--inset) + var(--round) + 15px)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 30px); padding: 12px 15px; border-radius: 14px; background: white; box-shadow: var(--shadow); font-size: 13px; }
 .error-toast button, .confirmation button { display: flex; align-items: center; gap: 6px; }
 .error-toast svg, .confirmation svg { width: 16px; height: 16px; }
@@ -876,3 +876,4 @@ button img { pointer-events: none; }
 }
 .workbench:has([data-chat=true]) .generation-glow { z-index: 4; }
 .edit-thread .original-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #60646a; }
+.generated-map .yandex-map { overflow: hidden; background: #f1f2ef; }
