@@ -1,5 +1,6 @@
 "use client";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus, RotateCcw, Trash2, X, Pencil } from "lucide-react";
+import { scene } from "./program-scene";
 import { ProgramStatus, takeProgramWorker } from "./program-start";
 import { useContext, createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
@@ -12,7 +13,7 @@ const icons = new Map(Object.entries({
 const styles = new Set("row grid muted secondary active error split focus board toolbar stack badge success segments quiet primary".split(" "));
 const tags = new Set("details summary section div article header h2 h3 p small strong b span label button input textarea select option ul ol li br progress table thead tbody tr th td".split(" "));
 const types = new Set("text number date time checkbox radio range".split(" "));
-function render(html: string, revision: number, draft?: Record<string, string>) {
+function render(html: string, revision: number, send: (action: string, fields: Record<string,string>) => void, draft?: Record<string, string>) {
   // Feedback inserted before a disclosure must not remount it or reset its scroll.
   let disclosure = 0;
   let board = 0;
@@ -20,6 +21,7 @@ function render(html: string, revision: number, draft?: Record<string, string>) 
   function visit(node: DefaultTreeAdapterMap["childNode"], key: number, depth: number): ReactNode {
     if (--remaining < 0 || depth > 24) throw Error();
     if (node.nodeName === "#text" && "value" in node) return node.value;
+    if ("tagName" in node && node.tagName === "svg") return scene(node, key, send, () => --remaining >= 0);
     if (!("tagName" in node) || !tags.has(node.tagName)) return null;
     const tag = node.tagName;
     const a = Object.fromEntries(node.attrs.map(x => [x.name, x.value]));
@@ -85,26 +87,30 @@ function render(html: string, revision: number, draft?: Record<string, string>) 
   return parseFragment(html).childNodes.map((node, i) => visit(node, i, 0));
 }
 
-export function Program({source, state, save}: {source: string; state: string; save: (v: string) => void}) {
+export function Program({source, state, save, selectedId}: {selectedId?: string; source: string; state: string; save: (v: string) => void}) {
   const [view, setView] = useState<ReactNode>(null);
   const report = useContext(ProgramStatus);
   const [failed, setFailed] = useState(false);
   const run = useRef<((action: string, fields: Record<string,string>) => void) | null>(null);
   const changed = useRef<Record<string,string>>(Object.create(null));
+  const selection = useRef(selectedId);
   const current = useRef({state, save});
   current.current = {state, save};
   useEffect(() => {
     let w: Worker;
     try { w = takeProgramWorker(); } catch { setFailed(true); return; }
     let snapshot = current.current.state;
+    let refresh = false;
     let busy = false, timer = 0, revision = 0;
     const fail = () => { w.terminate(); clearTimeout(timer); setFailed(true); };
     w.onerror = fail;
     run.current = (action, fields) => {
-      if (busy) return;
+      if (busy) { if (!action) refresh = true; return; }
       busy = true;
       timer = window.setTimeout(fail, 6000);
-      w.postMessage({source, state: snapshot, action, fields});
+      w.postMessage({source, state: snapshot, action,
+        fields: selection.current === undefined ? fields : {...fields, selectedId: selection.current}});
+
     };
     w.onmessage = ({data}) => {
       clearTimeout(timer);
@@ -112,17 +118,23 @@ export function Program({source, state, save}: {source: string; state: string; s
       if (!data) return fail();
       try {
         const rejected = data.state === snapshot && /class\s*=\s*["'][^"']*\berror\b/i.test(data.html);
-        const content = render(data.html, ++revision, rejected ? changed.current : undefined);
+        const content = render(data.html, ++revision, (a, f) => run.current?.(a, {...changed.current, ...f}), rejected ? changed.current : undefined);
         snapshot = data.state;
         if (!rejected) changed.current = Object.create(null);
         setView(<div>{content}</div>);
         if (revision > 1 && data.state !== current.current.state) current.current.save(data.state);
-      } catch { fail(); }
+      } catch { fail(); return; }
+      if (refresh) { refresh = false; run.current?.("", {}); }
     };
     setFailed(false);
     run.current("", {});
     return () => { clearTimeout(timer); w.terminate(); run.current = null; };
   }, [source]);
+  useEffect(() => {
+    if (selection.current === selectedId) return;
+    selection.current = selectedId;
+    run.current?.("", {});
+  }, [selectedId]);
   useEffect(() => {
     if (failed || view) report?.(!failed);
   }, [failed, view, report]);

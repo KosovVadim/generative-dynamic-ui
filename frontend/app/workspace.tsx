@@ -505,7 +505,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
   const tab = tabs[active];
   const [rendered, setRendered] = useState<Record<string, boolean>>({});
   const programKey = (item: Tab) => item.id + ":" + item.epoch;
-  const isProgram = tab.canvas?.components.root?.component === "CodeBlock";
+  const isProgram = Object.values(tab.canvas?.components ?? {}).some(node => node.component === "CodeBlock");
   const status = rendered[programKey(tab)];
   const [byok, setByok] = useState<BYOK>();
   const [focused, setFocused] = useState(false);

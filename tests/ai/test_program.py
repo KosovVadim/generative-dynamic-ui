@@ -59,7 +59,7 @@ def test_program_shares_product_brief_without_conflicting_wire_contract():
     assert PRODUCT_BRIEF in UI_GENERATOR_SYSTEM_PROMPT
     assert PRODUCT_BRIEF in prompt
     assert A2UI_CONTRACT not in prompt
-    assert "Output JSON {source: string} only" in prompt
+    assert "Output JSON {source: string} for standalone apps" in prompt
 
 
 @pytest.mark.asyncio
@@ -70,3 +70,27 @@ async def test_helpers_must_survive_json_round_trip():
         with pytest.raises(ValueError, match="JSON state"):
             await check_syntax(source)
     await check_syntax("function build(){return [1]}\ns.items = build(); return '<p>ok</p>';")
+
+
+def test_program_and_native_components_share_selection():
+    app = Program(source="return '<p>'+esc(f.selectedId)+'</p>'", subjects=[
+        dict(label="A", article="Paris", lat=48.86, lon=2.35),
+        dict(label="B", article="Lyon", lat=45.76, lon=4.84),
+    ])
+    canvas = apply_team(None, app.compile(get_catalog().catalog_id)["messages"])
+    assert canvas["state"]["user"] == {"selection": "0", "app": "{}"}
+    for key in ("map", "logic", "tile0", "tile1"):
+        assert canvas["components"][key]["selectedId"] == {"@path": "/user/selection"}
+
+
+@pytest.mark.parametrize("subjects", [
+    [dict(label="A", article="Paris")],
+    [dict(label="B", lat=0, lon=0)],
+    [dict(label="C", article="Paris")] * 6,
+])
+def test_optional_native_companions(subjects):
+    app = Program(source="return '<p>'+esc(f.selectedId)+'</p>'", subjects=subjects)
+    canvas = apply_team(None, app.compile(get_catalog().catalog_id)["messages"])
+    assert canvas["components"]["root"]["component"] == "Layout"
+    assert ("photos" in canvas["components"]) == ("article" in subjects[0])
+    assert ("map" in canvas["components"]) == ("lat" in subjects[0])

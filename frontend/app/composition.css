@@ -708,3 +708,22 @@
 .co-gallery > .co-grid {
   gap: clamp(16px, 2cqw, 20px) clamp(12px, 1.8cqw, 18px);
 }
+
+.forma-program svg.fp-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 68svh;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  color: #26282c;
+}
+.fp-scene [data-action] { cursor: pointer; }
+.fp-scene [data-drag], .fp-scene [data-drag] * { touch-action: none; cursor: grab; }
+.fp-scene [data-drag]:active { cursor: grabbing; }
+@media (prefers-reduced-motion: no-preference) {
+  .fp-scene :is(rect, circle, ellipse, path, polygon) {
+    transition: fill 160ms ease, stroke 160ms ease, opacity 160ms ease;
+  }
+}

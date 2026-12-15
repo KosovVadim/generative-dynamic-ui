@@ -1710,6 +1710,14 @@
           "minLength": 10,
           "maxLength": 16000
         },
+        "selectedId": {
+          "type": "object",
+          "properties": {
+            "@path": { "const": "/user/selection" }
+          },
+          "required": ["@path"],
+          "additionalProperties": false
+        },
         "state": {
           "type": "object",
           "properties": {

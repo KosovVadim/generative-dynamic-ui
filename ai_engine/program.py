@@ -4,18 +4,61 @@ import re
 import shutil
 import subprocess
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ai_engine.collection_plan import Record
 
 
+class Subject(Record):
+    label: str = Field(min_length=1, max_length=64)
+    article: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[^|/]+$")
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def check_subject(self):
+        if (self.lat is None) != (self.lon is None) or (self.lat is None and not self.article):
+            raise ValueError("Provide a location or an article")
+        return self
+
+
 class Program(Record):
+    subjects: list[Subject] = Field(default_factory=list, max_length=6)
     source: str = Field(min_length=10, max_length=16000)
 
     def compile(self, catalog_id):
         node = dict(id="root", component="CodeBlock", source=self.source, state={"@path": "/user/app"})
         surface = dict(surfaceId="app", catalogId=catalog_id, components=[node],
                        dataModel={"user": {"app": "{}"}})
+        if self.subjects:
+            selection = {"@path": "/user/selection"}
+            node.update(id="logic", selectedId=selection)
+            components = surface["components"]
+            children = []
+            markers = []
+            tiles = []
+            for i, subject in enumerate(self.subjects):
+                key = str(i)
+                if subject.lat is not None:
+                    markers.append(dict(id=key, label=subject.label, position=dict(lat=subject.lat, lon=subject.lon)))
+                if subject.article:
+                    tile = f"tile{i}"
+                    tiles.append(tile)
+                    components.append(dict(id=tile, component="MediaTile", title=subject.label,
+                                           asset=f"wiki|subject||{subject.article}", value=key, selectedId=selection))
+            if tiles:
+                components.append(dict(id="photos", component="Layout", mode="grid", children=tiles))
+                children.append("photos")
+            if markers:
+                surface["dataModel"]["fixed"] = {"markers": markers}
+                components.append(dict(id="map", component="Map", markers={"@path": "/fixed/markers"},
+                                       selectedId=selection))
+                components.append(dict(id="work", component="Layout", mode="split", children=["map", "logic"]))
+                children.append("work")
+            else:
+                children.append("logic")
+            surface["dataModel"]["user"]["selection"] = "0"
+            components.insert(0, dict(id="root", component="Layout", mode="stack", children=children))
         return dict(messages=[dict(version="1.0", createSurface=surface)], summary="", citations=[])
 
 
@@ -47,7 +90,14 @@ async def check_syntax(source: str) -> None:
         raise ValueError("Program syntax check failed") from exc
 
 
-INSTRUCTIONS = """Make a working personal mini-app. Output JSON {source: string} only.
+INTERACTIONS = """When geometry, sequence, position or connections matter, make them directly editable. Use inline SVG with viewBox='0 0 600 360', g rect circle ellipse line path polygon polyline text. Use numbers, hex fill/stroke, stroke-width, opacity, font-size, text-anchor and translate(x y). No scripts or external resources. Add data-action='pick' or data-drag='move' and data-id on a shape or group. Release sends f.id, f.x/f.y and f.dx/f.dy as numeric strings in viewBox units. Apply deltas once to saved positions, clamp to bounds and redraw dependencies. Example: s.x ??= 80; if(action==='move')s.x=Math.max(30,Math.min(570,s.x+Number(f.dx))); return `<svg viewBox='0 0 600 160'><circle cx='${s.x}' cy='80' r='30' fill='#535e71' data-drag='move' data-id='a'/></svg>`. Provide button alternatives. Use ordinary controls where they are faster.
+HTML tags: section (white panel), div, article (card), header,details,summary, h2,h3,p,small,strong,b,span,label,button,input,textarea,select,option,ul,ol,li,br,progress,table,thead,tbody,tr,th,td.
+HTML attributes: data-group (title on div), class (combine the words below), data-action, data-id, data-val on button, data-icon (add remove edit next back check close reset expand) on buttons, aria-label on icon-only buttons, disabled, placeholder, name (unique ASCII identifiers), value (including select), checked, min,max,step,type (text number date time checkbox range). No onchange. Buttons send a plain verb via data-action. Pass row IDs and choices as separate data-id and data-val attributes. The clicked button's data-id and data-val arrive as f.id and f.val (strings); reserve these names. Example: <button data-action='move' data-id='42' data-val='done'>…</button> matches if(action==='move'){const item=s.items.find(x=>String(x.id)===f.id); if(item)item.stage=f.val;} Never pack arguments into action. Mutate s FIRST, only then derive selected objects, results and HTML from the updated s. Every f.key must have a corresponding named input. Ensure distinct outcomes use distinct actions. Avoid duplicate field names. Use buttons for mutually exclusive options. No placeholder buttons or noop actions. Fields reset on click unless repopulated from s.
+"""
+
+
+INSTRUCTIONS = """Make a working personal mini-app. Output JSON {source: string} for standalone apps.
+When visual subjects help choose what to work on, optionally include subjects (1–6 objects with label, Wikipedia article title for photo and/or accurate numeric lat and lon for map). Native A2UI renders these above/beside your program. f.selectedId is the zero-based subject index as a string on EVERY render. Read it directly, including when action is empty. Render the corresponding details, store separate edits per subject. Do not duplicate selectors. Omit subjects for abstract tasks.
 source is the BODY of a synchronous JavaScript function (s, action, f, esc). No outer function, markdown, DOM, network, imports, timers, handlers or CSS. Return an HTML string every call. Use JS template literals with SINGLE quotes for HTML attributes to avoid broken JSON escaping. Finish with an explicit return. Aim for concise source under 5000 characters. Use small local helpers for repeated controls. Avoid nested templates and long string concatenation. Example body pattern:
 s.n ??= 0;
 if(action==='increment') s.n++;
@@ -63,9 +113,7 @@ Examples of effects, not layouts to copy:
 - A booking conflict keeps the entered details and offers the nearest valid slot. Recheck availability before committing.
 - Starting a new evaluation reuses the cases and freezes the previous results. Flag a regression only after a previous pass and a current failure. Show pending until comparison is possible.
 Pick the effect that matters in this request. Test it mentally with two successive actions, a rejected action and reopening. Keep these checks private.
-Only these tags render: section (white panel), div, article (card), header,details,summary, h2,h3,p,small,strong,b,span,label,button,input,textarea,select,option,ul,ol,li,br,progress,table,thead,tbody,tr,th,td.
-Only attributes: data-group (title on div), class (combine the words below), data-action, data-id, data-val on button, data-icon (add remove edit next back check close reset expand) on buttons, aria-label on icon-only buttons, disabled, placeholder, name (unique ASCII identifiers), value (including select), checked, min,max,step,type (text number date time checkbox range). No onchange. Buttons send a plain verb via data-action. Pass row IDs and choices as separate data-id and data-val attributes. The clicked button's data-id and data-val arrive as f.id and f.val (strings); reserve these names. Example: <button data-action='move' data-id='42' data-val='done'>…</button> matches if(action==='move'){const item=s.items.find(x=>String(x.id)===f.id); if(item)item.stage=f.val;} Never pack arguments into action. Mutate s FIRST, only then derive selected objects, results and HTML from the updated s. Every f.key must have a corresponding named input. Ensure distinct outcomes use distinct actions. Avoid duplicate field names. Use buttons for mutually exclusive options. No placeholder buttons or noop actions. Fields reset on click unless repopulated from s.
-Design the repeated task like a specialist app. Imagine the user coming back tomorrow. Open on the thing they work on, ready to act. Preserve supplied data. Use the user's language. Omit the app title, tutorials, KPI headers and redundant captions. One clear next action. Use short verbs.
+""" + INTERACTIONS + """Design the repeated task like a specialist app. Imagine the user coming back tomorrow. Open on the thing they work on, ready to act. Preserve supplied data. Use the user's language. Omit the app title, tutorials, KPI headers and redundant captions. One clear next action. Use short verbs.
 Choose layout by the interaction. Use div class='focus' for a single task (h2 is the prompt, thin progress, inputs, feedback, next). Withhold solutions until an attempt. For choosing, present valid choices directly as buttons. Use class='split' for a main pane with a smaller contextual editor. For stage workflows use <div class='board'> with one <div data-group='Stage name'> per stage. Inside each group render ONLY direct <article> children, one per matching record with its own inline action. The renderer adds the heading, live count and empty treatment. Do not repeat them. Use this pattern also for other grouped card collections where counts matter.
 Separate stage labels from movable records. "Alpha in review, Beta in drafts" seeds two records with those titles and stages. Never store titles as metadata on stages. Use ONE array with stable IDs, filter by stage after each action and derive all summaries from it. Verify the named items can each be moved on first open. Keep the creation form compact. Give a useful forward action a short destination label and a quiet way back. For comparisons highlight changes by the affected items. Reserve tables for actual cross-row comparison. Hide history, setup and secondary statistics inside <details><summary>...</summary>...</details>. Keep creation and editing close to the item. Never require retyping a known value.
 Classes: grid (responsive equal columns), stack (tight vertical), toolbar (spread), row (inline, wraps), segments (related choices with one active), badge, muted, success, error. Buttons are quiet by default. Give one action class='primary' per task. Use secondary or quiet for lesser actions and active for selected. Pair data-icon with a short label or aria-label. Keep actions reachable on narrow screens. Confirm destructive bulk actions. Derive results from s, check invalid input, show concise feedback, preserve drafts on errors. Simulate the core flow and next visit. Keep code concise."""

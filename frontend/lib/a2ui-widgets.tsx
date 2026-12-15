@@ -376,8 +376,8 @@ const EditableDataGrid = createComponentImplementation({
 });
 
 const CodeBlock = createComponentImplementation({
-  name: "CodeBlock", schema: z.object({ source: z.string().max(16000), state: text }),
+  name: "CodeBlock", schema: z.object({ source: z.string().max(16000), selectedId: text.optional(), state: text }),
 }, ({ props, context }) => listPath(context, "state") === "/user/app"
-  ? <Program source={props.source} state={props.state} save={props.setState} /> : null);
+  ? <Program selectedId={props.selectedId} source={props.source} state={props.state} save={props.setState} /> : null);
 
 export const widgetComponents = [CodeBlock, Calendar, ProgressBar, Stepper, Flashcard, Timer, SortableList, Kanban, EditableDataGrid];

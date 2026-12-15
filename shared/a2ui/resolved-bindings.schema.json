@@ -378,6 +378,7 @@
     "CodeBlock": {
       "type": "object",
       "properties": {
+        "selectedId": { "type": "string" },
         "state": {
           "type": "string",
           "maxLength": 32000
