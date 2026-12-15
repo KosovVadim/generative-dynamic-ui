@@ -12,6 +12,7 @@ from ai_engine.records import Column, RecordSchema
 
 ROUTING = """
 Keep domain for the topic. Independently choose the REQUIRED interaction field by supported mechanics.
+For numeric tasks list every requested result in parameters.outputs using ONLY these codes: total, line_total, remaining, share, ratio, percentage, conversion, other. Include derived results even if reducible to an equivalent total. A per-unit limit on a shared total requires share. Converting the limit alone loses the requested result.
 First identify every required effect. Choose a format only if it supports ALL effects. Set parameters.custom_logic=true and use program if a matrix or estimate needs a derived result beyond its built-in operations. Examples include division across participants, percentages, unit conversions, dependent quantities and conditional adjustments. Preserve the exact denominator and limit scope in constraints.
 For domain overnight_itinerary choose direct.
 - program: custom JavaScript inside an isolated CodeBlock. Use for interactive workflows: boards with movable cards, state transitions, answer checks, conditional writes, validation, history or automatic comparisons. These take precedence over matrix. Keep simple line totals and travel in their existing modes. A limit is not an unsupported formula.
@@ -278,7 +279,11 @@ REQUIRED["spatial"] = REQUIRED["curate"]
 
 def select(request, analysis, catalog):
     name = analysis.interaction
-    if name in ("calculation", "matrix") and analysis.parameters.get("custom_logic") is True:
+    outputs = analysis.parameters.get("outputs")
+    derived = isinstance(outputs, list) and any(
+        result not in ("total", "line_total", "remaining") for result in outputs
+    )
+    if name in ("calculation", "matrix") and (analysis.parameters.get("custom_logic") is True or derived):
         name = "program"
     if (enabled() and not request.current_ui_spec and not analysis.needs_flights_tool
             and name in TYPES and REQUIRED[name] <= catalog.components.keys()

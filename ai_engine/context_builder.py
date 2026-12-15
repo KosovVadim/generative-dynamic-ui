@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from typing import Any
 
 from ai_engine.catalog import A2UICatalog
@@ -11,10 +12,15 @@ from ai_engine.security import wrap_untrusted
 from rag.chunker import count_tokens
 
 
+def calendar_reference() -> str:
+    return f"Reference date (UTC): {datetime.now(timezone.utc):%Y-%m-%d}. Respect explicit dates."
+
+
 def build_analyst_user_message(request: AgentRequest) -> str:
     """Build prioritized Analyst input: explicit query > confirmed preferences > existing UI summary."""
     parts: list[str] = [
-        "User request (explicit request always takes priority over saved preferences):",
+        calendar_reference(),
+        "User request overrides preferences:",
         wrap_untrusted("user_query", request.query),
     ]
     if request.preferences:
@@ -58,6 +64,7 @@ def build_ui_generator_user_message(
     sections: list[str] = [
         catalog.to_compact_prompt_spec(),
         "Task analysis:\n" + analysis.model_dump_json(ensure_ascii=False, exclude_defaults=True),
+        calendar_reference(),
         "Current user message:\n" + wrap_untrusted("user_query", request.query),
     ]
 

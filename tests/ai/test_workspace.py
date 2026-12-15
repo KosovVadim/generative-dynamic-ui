@@ -157,6 +157,11 @@ def test_select_by_required_effects_not_subject(mode, monkeypatch):
     request = AgentRequest(session_id="test", query="Размер партии")
     analysis = AnalysisResult(domain="custom", interaction=mode, intent="estimate")
     assert workspace.select(request, analysis, get_catalog()) is workspace.TYPES[mode]
+    analysis.parameters["outputs"] = ["total", "remaining"]
+    assert workspace.select(request, analysis, get_catalog()) is workspace.TYPES[mode]
+    analysis.parameters["outputs"].append("share")
+    assert workspace.select(request, analysis, get_catalog()) is Program
+    analysis.parameters.clear()
     analysis.parameters["custom_logic"] = True
     assert workspace.select(request, analysis, get_catalog()) is Program
 
