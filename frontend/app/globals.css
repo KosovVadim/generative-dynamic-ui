@@ -877,3 +877,46 @@ button img { pointer-events: none; }
 .workbench:has([data-chat=true]) .generation-glow { z-index: 4; }
 .edit-thread .original-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #60646a; }
 .generated-map .yandex-map { overflow: hidden; background: #f1f2ef; }
+
+/* The rail follows the top of the composer, including the mobile keyboard inset. */
+.composer-anchor[data-first=true]:has(.scenarios:not([inert])) {
+  bottom: calc(50% - clamp(114px, 17dvh, 156px));
+}
+.scenarios {
+  position: absolute; width: min(100vw, 1230px); height: 330px; bottom: 100%; left: 50%;
+  transform: translateX(-50%); touch-action: none; user-select: none; -webkit-user-select: none;
+  cursor: grab; pointer-events: auto;
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  transition: opacity .32s, filter .32s, transform .44s var(--morph);
+}
+.scenarios:active { cursor: grabbing; }
+.scenarios[inert] {
+  pointer-events: none; opacity: 0; filter: blur(10px);
+  transform: translate(-50%, -32px) scale(.93);
+}
+.scenario {
+  position: absolute; left: 50%; bottom: 60px; width: 192px; height: 192px; margin-left: -96px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 6px; padding: 0 5px 20px; border-radius: 38px; cursor: inherit; will-change: transform;
+  color: #212326; opacity: 0; -webkit-tap-highlight-color: transparent;
+}
+.scenario img { position: absolute; top: 9px; width: 92px; height: 96px; }
+.scenario b { font-size: 16px; font-weight: 760; letter-spacing: -.45px; line-height: 1.1; max-width: 95%; text-wrap: balance; }
+.scenario small { font-size: 12.5px; font-weight: 500; color: #6a7079; }
+@media (max-width: 670px) {
+  .composer-anchor[data-first=true]:has(.scenarios:not([inert])) {
+    bottom: calc(var(--mobile-bottom) + var(--mobile-keyboard, 0px));
+  }
+  .scenarios { height: 255px; mask-image: linear-gradient(90deg, #0008, black 16%, black 84%, #0008); }
+  .scenario { width: 172px; height: 177px; margin-left: -86px; bottom: 43px; padding-bottom: 18px; gap: 4px; }
+  .scenario img { top: 8px; width: 84px; height: 89px; }
+  .scenario b { font-size: 15px; }
+  .scenario small { font-size: 11.8px; }
+}
+@media (max-height: 450px) {
+  .scenarios { scale: .76; transform-origin: left bottom; }
+}
+.workbench:is([data-left=true], [data-right=true]) .scenarios {
+  visibility: hidden;
+  pointer-events: none;
+}

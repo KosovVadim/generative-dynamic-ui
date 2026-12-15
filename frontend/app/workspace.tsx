@@ -10,6 +10,7 @@ import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
 import type { Source, WebReport } from "../lib/protocol";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
+import { Scenarios } from "./scenarios";
 import { AttachmentComposer, type Attachment } from "./attachments";
 
 const Surface = dynamic(() => import("../lib/surface"), { ssr: false });
@@ -373,6 +374,13 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
           if (mobile) requestAnimationFrame(() => editButton.current?.focus());
         }
       }}>
+      {first && <Scenarios mobile={mobile}
+        visible={!tab.draft && !attachmentsOpen && !files.length && !recording && !tab.clarification && !tab.error}
+        choose={prompt => {
+          flushSync(() => change(prompt));
+          input.current?.focus({ preventScroll: true });
+          input.current?.select();
+        }} />}
       <span className="composer-base" ref={base} aria-hidden="true" />
       <div className="composer-measure" ref={measure} aria-hidden="true" />
       <div className="composer-morph" />

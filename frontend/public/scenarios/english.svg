@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><defs>
+ <linearGradient id="color0" x1="0" y1=".1" x2=".66" y2="1"><stop stop-color="#e6ccff"></stop><stop offset=".25" stop-color="#bc8aff"></stop><stop offset=".76" stop-color="#7643de"></stop><stop offset="1" stop-color="#bc8aff"></stop></linearGradient>
+ <linearGradient id="focus0" x2=".76" y2=".55"><stop stop-color="white"></stop><stop offset=".19" stop-color="white"></stop><stop offset=".64" stop-color="black"></stop></linearGradient>
+ <mask id="soft0"><rect width="120" height="120" fill="url(#focus0)"></rect></mask>
+ <linearGradient id="sharp0" x2=".76" y2=".55"><stop stop-color="black"></stop><stop offset=".17" stop-color="black"></stop><stop offset=".51" stop-color="white"></stop></linearGradient>
+ <mask id="hard0"><rect width="120" height="120" fill="url(#sharp0)"></rect></mask>
+ <filter id="mist0" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4.1"></feGaussianBlur></filter>
+ <filter id="dust0" color-interpolation-filters="sRGB"><feTurbulence baseFrequency=".77" numOctaves="3" seed="6"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix><feComponentTransfer><feFuncA type="linear" slope=".17"></feFuncA></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"></feComposite><feBlend in2="SourceGraphic" mode="normal"></feBlend></filter>
+ </defs><g transform="rotate(0 60 60)">
+ <path fill-rule="evenodd" d="M9 49Q8 21 38 16L76 11Q109 8 111 40L111 54Q111 83 80 86L59 88L25 111L30 86Q9 81 9 59Z M35 72L51 29L64 27L86 65L74 67L70 59L50 62L47 70Z M53 53L66 51L58 37Z" fill="url(#color0)" mask="url(#soft0)" filter="url(#mist0)"></path>
+ <g mask="url(#hard0)"><path fill-rule="evenodd" d="M9 49Q8 21 38 16L76 11Q109 8 111 40L111 54Q111 83 80 86L59 88L25 111L30 86Q9 81 9 59Z M35 72L51 29L64 27L86 65L74 67L70 59L50 62L47 70Z M53 53L66 51L58 37Z" fill="url(#color0)" filter="url(#dust0)" stroke="#e6ccff" stroke-width="1.2"></path></g></g></svg>
