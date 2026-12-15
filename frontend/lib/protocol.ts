@@ -36,6 +36,8 @@ export type Workspace = {
   answer?: string;
   clarification?: Clarification;
   web_report?: WebReport;
+  originalPrompt?: string;
+  edits?: { prompt: string; reply: string }[];
   submitted?: boolean;
 };
 export type CatalogSpec = { catalogId: string; components: Model; functions: Model };

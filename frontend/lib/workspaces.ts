@@ -8,7 +8,6 @@ import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type W
 
 export type Tab = Workspace & {
   draft: string; busy?: boolean; preview?: Canvas | null; error?: string;
-  edits?: { prompt: string; reply: string }[];
   editPrompt?: string;
   generationStage?: "analyzing" | "searching" | "generating";
   epoch: number; generationReady?: number; showGuide?: boolean; proposal?: Proposal;
@@ -234,9 +233,9 @@ export function useWorkspaces(demo: boolean) {
     const current = ref.current.tabs[id];
     const editing = !!current.canvas;
     const edits = current.edits ?? [];
-    const reply = (text: string) => editing
-      ? { edits: [...edits.slice(-5), { prompt, reply: text }] }
-      : {};
+    const reply = (text: string) => current.originalPrompt || editing
+      ? { edits: [...edits, { prompt, reply: text }] }
+      : { originalPrompt: prompt };
     patch(id, { editPrompt: editing ? prompt : undefined, busy: true, generationStage: "analyzing", draft: "", error: "", proposal: undefined });
     try {
       if (demo) {

@@ -1,7 +1,7 @@
 import type { CatalogSpec, Clarification, Message, Model, Proposal, Source, WebReport, Workspace } from "./protocol";
 
 type ChatResponse = Workspace & {
-  history?: { sources?: Source[]; answer?: string; clarification?: Clarification; web_report?: WebReport }[];
+  history?: { message: string; sources?: Source[]; answer?: string; clarification?: Clarification; web_report?: WebReport }[];
 };
 type Run = { run_id: string; events: string };
 export type RunEvent = {
@@ -98,6 +98,11 @@ export class Api {
     const latest = history?.at(-1);
     return {
       ...chat,
+      originalPrompt: history?.[0]?.message,
+      edits: history?.slice(1).map(turn => ({
+        prompt: turn.message,
+        reply: turn.clarification?.question || turn.answer?.trim() || "",
+      })),
       canvas: chat.canvas?.surfaceId ? chat.canvas : null,
       sources: history?.findLast(turn => !turn.clarification)?.sources,
       answer: latest?.answer,

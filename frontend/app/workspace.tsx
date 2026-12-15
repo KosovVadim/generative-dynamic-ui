@@ -246,7 +246,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
     wasEditing.current = editing;
   }, [editing, mobile, tab.draft, tab.clarification, tab.error]);
   useLayoutEffect(() => {
-    if (shown && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+    if (shown && thread.current) thread.current.scrollTop = editing || tab.edits?.length ? thread.current.scrollHeight : 0;
   }, [shown, tab.edits, editing, tab.generationStage]);
   const promptLabel = tab.clarification ? "Ответьте на вопрос"
     : tab.web_report ? "Уточните запрос" : first ? "Опишите задачу" : "Что добавим?";
@@ -385,9 +385,13 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
         }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
       <form className="composer-form" inert={!shown} onSubmit={submit}>
         {tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
+          {tab.originalPrompt && <p className="edit-user">
+            <span className="original-label">Исходный запрос</span>
+            {tab.originalPrompt}
+          </p>}
           {tab.edits?.map(({ prompt, reply }, index) => <div key={index + prompt}>
             <p className="edit-user">{prompt}</p>
-            <p>{reply}</p>
+            {reply && <p>{reply}</p>}
           </div>)}
           {!editing && tab.clarification && !tab.edits?.length && <p>{tab.clarification.question}</p>}
           {editing && <div>

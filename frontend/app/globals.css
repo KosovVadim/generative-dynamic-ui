@@ -826,3 +826,4 @@ button img { pointer-events: none; }
   .canvas-task { transition: none; }
 }
 .workbench:has([data-chat=true]) .generation-glow { z-index: 4; }
+.edit-thread .original-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #60646a; }
