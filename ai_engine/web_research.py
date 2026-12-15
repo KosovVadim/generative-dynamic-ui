@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ai_engine.prompts.ui_generator import PRODUCT_BRIEF
 from ai_engine.clarification import extract_city
 from ai_engine.llm_client import BaseLLMClient, LLMOutputParseError
 from ai_engine.schemas import AgentRequest, AnalysisResult
@@ -542,7 +543,7 @@ async def generate_web_plan(
         if is_zero
         else "Respect the confirmed budget in parameters (when unlimited or unspecified, include paid and free verified activities with their integer RUB prices, and never claim the budget is zero). "
     )
-    system = (
+    system = PRODUCT_BRIEF + "\n\n" + (
         "Return a compact interactive plan as JSON in the user's language with: "
         '{"title":"...","steps":["..."],"options":[{"title":"...","category":"...","details":"...",'
         '"price":300,"price_label":"300 ₽/час","verified":true,"selected":true,"source_id":null}],'

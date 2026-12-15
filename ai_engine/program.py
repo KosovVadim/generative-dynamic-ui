@@ -20,6 +20,9 @@ class Program(Record):
 
 
 async def check_syntax(source: str) -> None:
+    # State crosses a JSON boundary on every click. Methods cannot survive it.
+    if re.search(r"(?m)^[ \t]*s\.[A-Za-z_$][\w$]*\s*=\s*(?:function\b|(?:\([^()\n]*\)|[\w$]+)\s*=>)", source):
+        raise ValueError("Keep functions outside JSON state")
     # A frequent invalid handler compares an encoded action to the bare verb,
     # then tries to extract an argument which cannot exist inside that branch.
     for match in re.finditer(r"""if\s*\(\s*action\s*===?\s*['"]([\w-]+)['"]\s*\)\s*\{([^{}]*)""", source):
@@ -41,9 +44,8 @@ async def check_syntax(source: str) -> None:
 
 INSTRUCTIONS = """Make a working personal mini-app. Output JSON {source: string} only.
 source is the BODY of a synchronous JavaScript function (s, action, f, esc). No outer function, markdown, DOM, network, imports, timers, handlers or CSS. Return an HTML string every call. Use JS template literals with SINGLE quotes for HTML attributes to avoid broken JSON escaping. Finish with an explicit return.
-s is your persistent mutable JSON object. Initialize defaults on empty {} on every render. Keep all data in s. action is '' on open, then the clicked button's data-action string. f is a map of all current input names to string values (checkbox '1' or ''). Read f only for clicks. Handle actions before rendering. Use esc(value) on dynamic text and attributes.
+s is your persistent mutable JSON object. Initialize defaults on empty {} on every render. Keep only JSON data in s. Define helpers as local function declarations, never s.method. Initialize before derived reads, including on first open. Use an explicit apply button when input changes need recalculation. action is '' on open, then the clicked button's data-action string. f is a map of all current input names to string values (checkbox '1' or ''). Read f only for clicks. Handle actions before rendering. Use esc(value) on dynamic text and attributes.
 First render is a data contract. Read the original user_query again. Copy each supplied record into the initial state with its exact name, status, quantities and date. Expand repetitions into editable entries when tracked individually. Open the relevant period or selection. Verify every supplied record is reachable on first use. Never replace real entries with examples, including when names sound like field labels. Seed personal records only when supplied or explicitly requested. Generate actual content for practice and planning.
-Make one meaningful task-specific improvement: anticipate a likely follow-up and remove the work it would cost. Prefer an immediately usable result, an in-place correction or a reversible shortcut. Avoid adding extra setup, decoration or an explanation of the feature.
 Design for the second visit. Keep reusable material separate from each run. Preserve completed work and resume the next useful action. Never invent personal history or mark an untried item as a failure.
 Examples of effects, not layouts to copy:
 - Moving an episode to editing keeps its notes and exposes the next production step right there.

@@ -136,3 +136,26 @@ def test_area_filter_rebuilds_all_links():
     assert len(fixed["markers"]) == len(fixed["items"]) == 1
     assert fixed["markers"][0]["id"] == fixed["items"][0]["group"] == "g0"
     assert fixed["markers"][0]["label"] == "Linz"
+
+
+def test_generation_modes_share_design_brief_without_a2ui_wire_rules():
+    from ai_engine.itinerary import INSTRUCTIONS
+    from ai_engine.prompts.ui_generator import PRODUCT_BRIEF, build_ui_system_prompt
+
+    assert build_ui_system_prompt("custom").count(PRODUCT_BRIEF) == 1
+    for prompt in [INSTRUCTIONS, *(workspace.instructions(m) for m in workspace.TYPES.values())]:
+        assert prompt.count(PRODUCT_BRIEF) == 1
+        assert "dataModel.fixed.guide" not in prompt
+
+
+@pytest.mark.parametrize("mode", ["calculation", "matrix"])
+def test_select_by_required_effects_not_subject(mode, monkeypatch):
+    from ai_engine.program import Program
+    from ai_engine.schemas import AnalysisResult
+
+    monkeypatch.setenv("FORMA_COMPACT_PLANS", "1")
+    request = AgentRequest(session_id="test", query="Размер партии")
+    analysis = AnalysisResult(domain="custom", interaction=mode, intent="estimate")
+    assert workspace.select(request, analysis, get_catalog()) is workspace.TYPES[mode]
+    analysis.parameters["custom_logic"] = True
+    assert workspace.select(request, analysis, get_catalog()) is Program

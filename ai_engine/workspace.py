@@ -6,15 +6,15 @@ from typing import Literal
 from pydantic import Field
 
 from ai_engine.collection_plan import Choice, CollectionPlan, Group, Record, Slot, Text
-from ai_engine.prompts.ui_generator import UI_GENERATOR_SYSTEM_PROMPT, A2UI_CONTRACT, PRODUCT_BRIEF
+from ai_engine.prompts.ui_generator import PRODUCT_BRIEF
 from ai_engine import program
 from ai_engine.records import Column, RecordSchema
 
 ROUTING = """
 Keep domain for the topic. Independently choose the REQUIRED interaction field by supported mechanics.
-For an editable estimate (смета, количество × цена, остаток) use interaction calculation even for domain budget.
+First identify every required effect. Choose a format only if it supports ALL effects. Set parameters.custom_logic=true and use program if a matrix or estimate needs a derived result beyond its built-in operations. Examples include division across participants, percentages, unit conversions, dependent quantities and conditional adjustments. Preserve the exact denominator and limit scope in constraints.
 For domain overnight_itinerary choose direct.
-- program: custom JavaScript inside an isolated CodeBlock. Use for interactive workflows: boards with movable cards, state transitions, answer checks, conditional writes, validation, history or automatic comparisons. These take precedence over matrix. Keep ordinary calculations and travel in their existing modes. A limit is not an unsupported formula.
+- program: custom JavaScript inside an isolated CodeBlock. Use for interactive workflows: boards with movable cards, state transitions, answer checks, conditional writes, validation, history or automatic comparisons. These take precedence over matrix. Keep simple line totals and travel in their existing modes. A limit is not an unsupported formula.
 - spatial: when the alternatives are actual places, destinations, venues or other objects with relevant locations. Always prefer spatial for "where to go", even without a map request. Full overnight itineraries still use overnight_itinerary.
 - curate: explore non-spatial alternatives or subjects with reasons, compare and select related options into an ordered shortlist or plan.
 - calculation: line items with editable quantities and unit prices, subtotal and total against an optional limit. For estimates, invoices, supplies or other quantity × value rollups. No arbitrary formulas.
@@ -278,6 +278,8 @@ REQUIRED["spatial"] = REQUIRED["curate"]
 
 def select(request, analysis, catalog):
     name = analysis.interaction
+    if name in ("calculation", "matrix") and analysis.parameters.get("custom_logic") is True:
+        name = "program"
     if (enabled() and not request.current_ui_spec and not analysis.needs_flights_tool
             and name in TYPES and REQUIRED[name] <= catalog.components.keys()
             and ({"collectionLabel"} if name in ("spatial", "curate") else {"appendItem", "removeItem"}) <= catalog.functions.keys()):
@@ -287,12 +289,12 @@ def select(request, analysis, catalog):
 def instructions(model):
     if model is program.Program:
         return PRODUCT_BRIEF + "\n\n" + program.INSTRUCTIONS
-    product = UI_GENERATOR_SYSTEM_PROMPT.removeprefix(A2UI_CONTRACT).split("- Return only JSON:")[0]
+    product = PRODUCT_BRIEF + "\n"
     if model is Calculation:
         return product + """
 Return only a compact line-item plan. Include all items. Quantity times per-unit value determines row totals.
 Use one result unit for the whole plan. Limit is the explicit cap or null. Keep estimates identified.
-A short localized guide describes changing quantity or price. Never output code or URLs."""
+A short localized guide describes changing quantity or price. The only outputs are row totals, grand total and difference from a limit on that grand total. Never output code or URLs."""
     return product + """
 Return ONLY the supplied compact plan JSON. The host builds all UI, links and actions. Localize even short labels.
 Guide is a short hint about one supported action or empty. No code or URLs.

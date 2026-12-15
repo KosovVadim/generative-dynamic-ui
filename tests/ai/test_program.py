@@ -60,3 +60,13 @@ def test_program_shares_product_brief_without_conflicting_wire_contract():
     assert PRODUCT_BRIEF in prompt
     assert A2UI_CONTRACT not in prompt
     assert "Output JSON {source: string} only" in prompt
+
+
+@pytest.mark.asyncio
+async def test_helpers_must_survive_json_round_trip():
+    from ai_engine.program import check_syntax
+
+    for source in ("s.build();\ns.build=function(){return 1}", "s.build = () => 1"):
+        with pytest.raises(ValueError, match="JSON state"):
+            await check_syntax(source)
+    await check_syntax("function build(){return [1]}\ns.items = build(); return '<p>ok</p>';")

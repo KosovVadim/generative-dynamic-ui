@@ -498,7 +498,31 @@ button img { pointer-events: none; }
 [data-motion=false] *, [data-motion=false] *::before, [data-motion=false] *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0ms !important; }
 
 /* Surfaces and control states from the A2UI component library. */
-.generated-surface { font-size: 14px; }
+/* Shared reading and interaction defaults for generated surfaces. */
+.generated-surface { font-size: 14px; font-variant-numeric: tabular-nums; }
+.generated-surface :is(h2,h3,.co-type[data-variant="heading"],.co-type[data-variant="display"]) {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.generated-surface :where(p,li) { text-wrap: pretty; }
+.generated-surface :where(button,summary) {
+  touch-action: manipulation;
+  scroll-margin-block: 12px;
+}
+.generated-surface :is(button,summary):focus-visible {
+  outline: 2px solid var(--a2ui-focus);
+  outline-offset: 3px;
+}
+.generated-surface :where(tbody tr):focus-within { background: #f5f6f8; }
+@media (prefers-reduced-motion: no-preference) {
+  .generated-surface :where(button:enabled:active,summary:active) { scale: .97; }
+  .generated-surface :where(button,summary) { transition: scale 150ms ease-out; }
+}
+@media (max-width: 670px) {
+  .workbench .generated-surface :is(input,textarea,select):not([type=checkbox],[type=radio],[type=range]) {
+    font-size: 16px;
+  }
+}
 .ui-panel, .generated-metric, .generated-chart, .generated-map, .table-scroll {
   background: var(--paper); border-radius: var(--a2ui-radius-panel); padding: 16px; box-shadow: var(--shadow);
 }
@@ -711,7 +735,7 @@ button img { pointer-events: none; }
 .forma-program label { gap: 6px; font-size: 13px; font-weight: 600; }
 .forma-program :is(input,select,textarea,button) {
   color: inherit; font: inherit; font-size: 14px; border: 0; accent-color: #292b2e;
-  transition: background .2s, box-shadow .2s, transform .16s;
+  transition: background .2s, box-shadow .2s, scale .16s;
 }
 .forma-program :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea) {
   width: 100%; min-height: 42px; background: #f4f4f5; font-weight: 450;
@@ -734,7 +758,7 @@ button img { pointer-events: none; }
 @media (hover: hover) {
   .forma-program button:enabled:hover { box-shadow: inset 0 0 0 100px #83889122; }
 }
-.forma-program button:enabled:active { transform: scale(.965); }
+
 .forma-program :is(.fp-muted,small) { font-size: 13px; color: var(--a2ui-ink-muted); }
 .forma-program .fp-badge { display: inline-flex; width: fit-content; font-size: 12px; font-weight: 600; padding: 4px 10px; background: #efeff1; border-radius: 99px; }
 .forma-program .fp-error { color: #a33739; }
