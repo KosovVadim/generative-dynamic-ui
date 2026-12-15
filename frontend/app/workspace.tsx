@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgramStatus, prepareProgram } from "../lib/program-start";
 import { ArrowUp, Check, StopCircle, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -432,13 +433,13 @@ const stageLabels = {
 
 function GenerationFeedback({ busy, ready, motion, canvas, stage, streaming }: {
   stage: Tab["generationStage"]; streaming: boolean;
-  busy: boolean; ready: number; motion: boolean; canvas: { current: HTMLDivElement | null };
+  busy: boolean; ready?: number; motion: boolean; canvas: { current: HTMLDivElement | null };
 }) {
-  const seen = useRef(ready);
+  const seen = useRef(ready ?? 0);
   const edge = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (busy || seen.current === ready) return;
+    if (busy || ready === undefined || seen.current === ready) return;
     seen.current = ready;
     if (!motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const glow = edge.current?.animate(
@@ -499,6 +500,10 @@ export default function Workspace({ demo }: { demo: boolean }) {
   const app = useWorkspaces(demo);
   const { active, open, tabs } = app.store;
   const tab = tabs[active];
+  const [rendered, setRendered] = useState<Record<string, boolean>>({});
+  const programKey = (item: Tab) => item.id + ":" + item.epoch;
+  const isProgram = tab.canvas?.components.root?.component === "CodeBlock";
+  const status = rendered[programKey(tab)];
   const [byok, setByok] = useState<BYOK>();
   const [focused, setFocused] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -530,6 +535,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
       setLeft(false);
       setRight(false);
     }
+    if (!demo && !tab.canvas && tab.draft.trim()) prepareProgram();
     void app.submit(active, byok);
   }
 
@@ -619,8 +625,12 @@ export default function Workspace({ demo }: { demo: boolean }) {
             {!item.busy && !item.canvas && !item.clarification && !item.web_report && item.answer && <p className="clarification">{item.answer}</p>}
             {(item.canvas || item.preview) && spec && <div className="canvas-content" data-loading={!!item.canvas && !!item.busy}>
               {item.canvas ?
+              <ProgramStatus.Provider value={ok => {
+                const key = programKey(item);
+                setRendered(prev => prev[key] === ok ? prev : { ...prev, [key]: ok });
+              }}>
               <Surface key={item.epoch} canvas={item.canvas} guide={item.showGuide} spec={spec} inert={!!item.busy}
-                onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} />
+                onEdit={user => app.edit(item.id, user)} onAction={action => void app.action(item.id, action)} /></ProgramStatus.Provider>
                 : item.preview && <Surface key={item.preview.surfaceId} canvas={item.preview} spec={spec} streaming inert />}
             </div>}
             {!item.busy && item.web_report && item.canvas && <WebResults report={item.web_report} sources={item.sources ?? []} collapsible />}
@@ -634,7 +644,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
       onClick={() => setFocused(value => !value)} />
 
     <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} stage={tab.editPrompt ? undefined : tab.generationStage}
-      streaming={!!tab.preview && !tab.canvas && !!spec} ready={tab.generationReady ?? 0} motion={motion} canvas={canvas} />
+      streaming={!!tab.preview && !tab.canvas && !!spec} ready={isProgram && !status ? undefined : tab.generationReady ?? 0} motion={motion} canvas={canvas} />
     {tab.busy && !tab.editPrompt && !mobile && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
     <Composer key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
         files={attachmentDrafts[active] ?? []} addFiles={addFiles} removeFile={removeFile}

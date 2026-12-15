@@ -1,6 +1,7 @@
 "use client";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus, RotateCcw, Trash2, X, Pencil } from "lucide-react";
-import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { ProgramStatus, takeProgramWorker } from "./program-start";
+import { useContext, createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 // Parse as data, never insert guest HTML. No URLs, styles, events or custom elements.
@@ -74,13 +75,15 @@ function render(html: string, revision: number, draft?: Record<string, string>) 
 
 export function Program({source, state, save}: {source: string; state: string; save: (v: string) => void}) {
   const [view, setView] = useState<ReactNode>(null);
+  const report = useContext(ProgramStatus);
   const [failed, setFailed] = useState(false);
   const run = useRef<((action: string, fields: Record<string,string>) => void) | null>(null);
   const changed = useRef<Record<string,string>>(Object.create(null));
   const current = useRef({state, save});
   current.current = {state, save};
   useEffect(() => {
-    const w = new Worker("/forma-program-v1.js");
+    let w: Worker;
+    try { w = takeProgramWorker(); } catch { setFailed(true); return; }
     let snapshot = current.current.state;
     let busy = false, timer = 0, revision = 0;
     const fail = () => { w.terminate(); clearTimeout(timer); setFailed(true); };
@@ -108,6 +111,9 @@ export function Program({source, state, save}: {source: string; state: string; s
     run.current("", {});
     return () => { clearTimeout(timer); w.terminate(); run.current = null; };
   }, [source]);
+  useEffect(() => {
+    if (failed || view) report?.(!failed);
+  }, [failed, view, report]);
   if (failed) return <p role="alert">Блок остановлен. Попросите изменить его логику.</p>;
   return <div className="forma-program" onKeyDown={event => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
@@ -132,5 +138,5 @@ export function Program({source, state, save}: {source: string; state: string; s
     }
     Object.assign(fields, changed.current, JSON.parse(button.dataset.fields ?? "{}"));
     run.current?.(action, fields);
-  }}>{view}</div>;
+  }}>{view ?? <p role="status" className="fp-muted">Открываю приложение…</p>}</div>;
 }
