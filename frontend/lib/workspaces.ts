@@ -225,8 +225,8 @@ export function useWorkspaces(demo: boolean) {
     entry.timer = setTimeout(() => { void flush(id).catch(() => undefined); }, 420);
   }
 
-  async function submit(id: string, byok?: BYOK) {
-    const prompt = ref.current.tabs[id].draft.trim();
+  async function submit(id: string, byok: BYOK | undefined, text: string) {
+    const prompt = text.trim();
     if (!prompt || jobs.has(id)) return;
     const job: Job = { controller: new AbortController() };
     jobs.set(id, job);

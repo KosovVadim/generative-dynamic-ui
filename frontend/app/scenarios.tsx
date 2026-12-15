@@ -66,9 +66,7 @@ export function Scenarios({ mobile, visible, choose }: {
       if ((!drag && !wheelTimer && pos !== goal) || (!instant && Math.abs(press - (drag ? 1 : 0)) > .005)) wake();
     }
     function select(index: number) {
-      const d = distance(index - pos);
-      if (Math.abs(d) <= .08) onChoose.current(scenarios[index][3]);
-      else { goal = Math.round(pos + d); wake(); }
+      onChoose.current(scenarios[index][3]);
     }
     function down(e: PointerEvent) {
       if (drag || !e.isPrimary || e.button !== 0) return;

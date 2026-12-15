@@ -2,7 +2,7 @@
 
 import { ProgramStatus, prepareProgram } from "../lib/program-start";
 import { ArrowUp, Check, StopCircle, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import { localRoute, type BYOK } from "../lib/api";
@@ -213,7 +213,7 @@ type Recognition = {
 const MAX_PROMPT_LINES = 9;
 
 function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, removeFile }: {
-  first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: () => void; cancel: () => void;
+  first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: (prompt: string) => void; cancel: () => void;
   files: Attachment[]; addFiles: (files: File[]) => void; removeFile: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -342,13 +342,12 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
     } catch { setVoiceError("Микрофон недоступен."); }
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (tab.busy || !tab.draft.trim()) return;
+  function submit(prompt: string) {
+    if (tab.busy || !prompt.trim()) return;
     setAttachmentsOpen(false);
     setExpanded(false);
     input.current?.blur();
-    send();
+    send(prompt);
   }
 
   return <>
@@ -374,13 +373,9 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
           if (mobile) requestAnimationFrame(() => editButton.current?.focus());
         }
       }}>
-      {first && <Scenarios mobile={mobile}
-        visible={!tab.draft && !attachmentsOpen && !files.length && !recording && !tab.clarification && !tab.error}
-        choose={prompt => {
-          flushSync(() => change(prompt));
-          input.current?.focus({ preventScroll: true });
-          input.current?.select();
-        }} />}
+      {(first || (tab.busy && !tab.submitted && !tab.canvas)) && <Scenarios mobile={mobile}
+        visible={first && !tab.draft && !attachmentsOpen && !files.length && !recording && !tab.clarification && !tab.error}
+        choose={submit} />}
       <span className="composer-base" ref={base} aria-hidden="true" />
       <div className="composer-measure" ref={measure} aria-hidden="true" />
       <div className="composer-morph" />
@@ -395,7 +390,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
           flushSync(() => setExpanded(true));
           input.current?.focus({ preventScroll: true });
         }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
-      <form className="composer-form" inert={!shown} onSubmit={submit}>
+      <form className="composer-form" inert={!shown} onSubmit={event => { event.preventDefault(); submit(tab.draft); }}>
         {tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
           {tab.originalPrompt && <p className="edit-user">
             <span className="original-label">Исходный запрос</span>
@@ -541,13 +536,13 @@ export default function Workspace({ demo }: { demo: boolean }) {
     };
   }, []);
 
-  function send() {
+  function send(prompt: string) {
     if (mobile) {
       setLeft(false);
       setRight(false);
     }
-    if (!demo && !tab.canvas && tab.draft.trim()) prepareProgram();
-    void app.submit(active, byok);
+    if (!demo && !tab.canvas && prompt.trim()) prepareProgram();
+    void app.submit(active, byok, prompt);
   }
 
   const [left, setLeft] = useState(false);
