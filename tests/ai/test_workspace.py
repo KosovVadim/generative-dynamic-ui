@@ -215,3 +215,18 @@ def test_program_streams_only_data_and_seeds_the_same_state():
     result = Program(opening=["A", "B"], source="return s.opening.join()").compile(catalog)
     assert json.loads(apply_team(None, result["messages"])["state"]["user"]["app"])["opening"] == ["A", "B"]
     assert workspace.preview(Program, {"source": "return 42"}, catalog) is None
+
+
+def test_program_preview_stops_before_guest_code_even_with_brackets_in_text():
+    from ai_engine.streaming import PreviewStream
+
+    frames = []
+    stream = PreviewStream(frames.append, lambda data: data.get("opening"), opening_only=True)
+    partial = '{"opening":["A ]'
+    stream.feed(partial, partial)
+    assert not stream.finished
+    delta = ' B","C"]'
+    stream.feed(partial + delta, delta)
+    assert frames[-1] == ["A ] B", "C"]
+    assert not stream.needs_snapshot(',"source":"return [')
+    assert stream.finished

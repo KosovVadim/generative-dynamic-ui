@@ -90,3 +90,22 @@ async def test_trip_retry_keeps_compact_contract():
     spec, = [e.payload for e in events if e.type == "a2ui_spec"]
     canvas = apply_messages({}, spec["messages"])
     assert canvas["state"]["user"]["plan"]["requestedNights"] == 6
+
+
+def test_first_complete_city_streams_before_the_day_plan():
+    from ai_engine.itinerary import preview
+    from ai_engine.streaming import PreviewStream
+    frames = []
+    catalog = get_catalog()
+    stream = PreviewStream(frames.append, lambda data: preview(data, catalog.catalog_id))
+    partial = '{"stops":[{"city":"Киото","country":"Япо'
+    stream.feed(partial, partial)
+    assert frames == []
+    delta = 'ния","article":"Kyo'
+    stream.feed(partial + delta, delta)
+    assert len(frames) == 1
+    assert "Киото · Япония" in str(frames[0])
+    assert "Kyo" not in str(frames[0])
+    checked = A2UIValidator(catalog).validate(dict(messages=frames), grounded_sources=[])
+    assert checked.valid, checked.errors
+    apply_messages({}, checked.sanitized_spec["messages"])

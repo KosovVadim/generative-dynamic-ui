@@ -1,5 +1,7 @@
 """Build disposable, independently validated previews from provider deltas."""
 from copy import deepcopy
+import json
+import re
 
 from pydantic_core import from_json
 
@@ -47,17 +49,25 @@ def surface_snapshot(messages):
 
 
 class PreviewStream:
-    def __init__(self, emit, build=None):
+    def __init__(self, emit, build=None, *, opening_only=False):
         self.emit = emit
         self.build = build
         self.last = None
         self.count = 0
+        self.opening_only = opening_only
+        self.finished = False
+
+    def needs_snapshot(self, delta):
+        # Avoid joining every token of a long response, particularly guest source.
+        return (self.emit is not None and not self.finished and self.count < 32
+                and (any(c in delta for c in "}][") or (self.build is not None and "," in delta)))
 
     def feed(self, content, delta):
-        if not self.emit or self.count >= 32:
+        if not self.needs_snapshot(delta):
             return
-        # A closed string in the initial array can arrive well before the closing bracket.
-        opening = self.build and "," in delta and '"opening"' in content[:64] and "]" not in content
+        # Partial JSON omits unfinished strings. Only completed fields reach the builder.
+        opening = self.build and "," in delta and (
+            ('"opening"' in content[:64] and "]" not in content) or '"stops"' in content[:64])
         if not opening and not any(c in delta for c in "}]["):
             return
         try:
@@ -67,6 +77,16 @@ class PreviewStream:
                 end = max(end, content.rfind(",") + 1)
             data = from_json(content[:end], allow_partial=True)
             if self.build:
+                if self.opening_only and "]" in delta:
+                    # A bracket inside a string must not stop the stream.
+                    start = re.match(r'\s*\{\s*"opening"\s*:\s*(?=\[)', content)
+                    if start:
+                        try:
+                            json.JSONDecoder().raw_decode(content, start.end())
+                        except ValueError:
+                            pass
+                        else:
+                            self.finished = True
                 snapshot = self.build(data)
             else:
                 snapshot = surface_snapshot(data.get("messages", []))

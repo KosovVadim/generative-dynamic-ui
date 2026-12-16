@@ -58,12 +58,12 @@ class Day(Record):
 
 
 class Destination(Record):
-    article: Title
-    reason: str = Field(min_length=1, max_length=100)
     city: Title
     country: Title
+    article: Title
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
+    reason: str = Field(min_length=1, max_length=100)
 
 
 class Stop(Destination):
@@ -231,7 +231,15 @@ def preview(data, catalog_id):
     """Only materialize received destinations and days. Costs require the final record."""
     nodes, covers, markers, entries = [], [], [], []
     for index, raw in enumerate(data.get("stops", [])[:6]):
-        if not isinstance(raw, dict) or "days" not in raw:
+        if not isinstance(raw, dict):
+            break
+        if "days" not in raw:
+            # A closed city/country pair is useful before coordinates, prose and day plans.
+            name, country = raw.get("city"), raw.get("country")
+            if all(isinstance(v, str) and v.strip() and len(v) <= 160 for v in (name, country)):
+                covers.append(f"city{index}")
+                nodes.append(dict(id=f"city{index}", component="Typography", variant="lead",
+                                  text=f"{name} · {country}"))
             break
         city = Destination.model_validate({key: raw[key] for key in Destination.model_fields})
         cover = city_asset(city.city) or photo_key(city, city.article)

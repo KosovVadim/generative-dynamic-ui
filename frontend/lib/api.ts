@@ -94,7 +94,13 @@ export class Api {
   }
 
   plugins = <T,>(path = "", data?: object) => this.request<T>("/api/plugins" + path, data ? "POST" : "GET", data);
-  catalog = () => this.request<CatalogSpec>("/api/catalog");
+  private catalogRequest?: Promise<CatalogSpec>;
+  catalog = () => {
+    // The startup preload and a quick first submission can overlap.
+    this.catalogRequest ??= this.request<CatalogSpec>("/api/catalog")
+      .finally(() => { this.catalogRequest = undefined; });
+    return this.catalogRequest;
+  };
   list = () => this.request<Pick<Workspace, "id" | "title" | "revision">[]>("/api/chats");
   create = (title: string) => this.request<Workspace>("/api/chats", "POST", { title });
 

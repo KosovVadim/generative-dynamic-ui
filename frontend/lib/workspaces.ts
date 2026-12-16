@@ -246,15 +246,22 @@ export function useWorkspaces(demo: boolean) {
         return;
       }
       await flush(id);
-      let remote = remoteIds.get(id);
-      if (!remote) {
-        const workspace = await api.create(prompt.slice(0, 100));
-        remote = workspace.id;
-        remoteIds.set(id, remote);
-        patch(id, { title: workspace.title, revision: workspace.revision });
-      }
-      if (!catalog) setCatalog(await api.catalog());
       if (job.cancelled) return;
+      const prepareChat = async () => {
+        const remote = remoteIds.get(id);
+        if (remote) return remote;
+        const workspace = await api.create(prompt.slice(0, 100));
+        remoteIds.set(id, workspace.id);
+        patch(id, { title: workspace.title, revision: workspace.revision });
+        return workspace.id;
+      };
+      // Wait for both even on failure so that a retry never races a late chat creation.
+      const [chatResult, catalogResult] = await Promise.allSettled([prepareChat(), catalog ?? api.catalog()]);
+      if (chatResult.status === "rejected") throw chatResult.reason;
+      if (catalogResult.status === "rejected") throw catalogResult.reason;
+      if (!catalog) setCatalog(catalogResult.value);
+      if (job.cancelled) return;
+      const remote = chatResult.value;
       const run = await api.turn(remote, ref.current.tabs[id].revision, prompt, byok, options);
       job.remote = run.run_id;
       if (job.cancelled) {

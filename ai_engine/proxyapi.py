@@ -1,11 +1,20 @@
 """ProxyAPI Responses transport. Credentials never leave the configured provider."""
 import json
+from functools import lru_cache
 
 import httpx
 
 from ai_engine.llm_client import LLMOutputParseError
 from ai_engine.streaming import PreviewStream
 from ai_engine.schemas import AnalysisResult
+
+
+@lru_cache(maxsize=1)
+def _analyst_schema():
+    schema = AnalysisResult.model_json_schema()
+    schema["properties"]["interaction"].pop("default", None)
+    schema["required"].append("interaction")
+    return schema
 
 
 class ProxyAPIClient:
@@ -24,10 +33,7 @@ class ProxyAPIClient:
     async def complete_json(self, role, system_prompt, user_prompt, max_tokens=1500,
                             on_message=None, response_schema=None, preview_builder=None):
         if role == "analyst":
-            response_schema = AnalysisResult.model_json_schema()
-            interaction = response_schema["properties"]["interaction"]
-            interaction.pop("default", None)
-            response_schema["required"].append("interaction")
+            response_schema = _analyst_schema()
         if not response_schema:
             raise ValueError("Missing response schema")
         body = {
@@ -38,7 +44,9 @@ class ProxyAPIClient:
             "stream": on_message is not None,
         }
         chunks, data = [], {}
-        preview = PreviewStream(on_message, preview_builder)
+        properties = response_schema.get("properties", {})
+        opening_only = "opening" in properties and "source" in properties
+        preview = PreviewStream(on_message, preview_builder, opening_only=opening_only)
         async with self.client.stream("POST", "https://api.proxyapi.ru/v1/responses", json=body) as response:
             response.raise_for_status()
             if "text/event-stream" in response.headers.get("content-type", ""):
@@ -49,7 +57,7 @@ class ProxyAPIClient:
                     kind = event.get("type")
                     if kind == "response.output_text.delta":
                         chunks.append(event["delta"])
-                        if on_message:
+                        if preview.needs_snapshot(event["delta"]):
                             preview.feed("".join(chunks), event["delta"])
                     elif kind in {"response.completed", "response.incomplete", "response.failed"}:
                         data = event["response"]
