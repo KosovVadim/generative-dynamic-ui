@@ -943,7 +943,8 @@ button img { pointer-events: none; }
   .task-handle { position:absolute; width:100px; height:26px; top:0; left:calc(50% - 50px); }
   .task-handle::after { content:""; display:block; margin:auto; width:38px; height:4px; background:#d7d8db; border-radius:9px; }
   .task-new { display:grid; place-items:center; width:38px; height:38px; background:white; border-radius:50%; box-shadow:0 4px 16px #151d2c08; }
-  .tabs-sheet header { flex-direction:column; gap:14px; padding:28px 16px 12px; }
+  .tabs-sheet header.sheet-compact { padding:32px 16px 12px; }
+  .tabs-sheet h3 { text-align:center; }
   .tabs-sheet .task-new { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:48px; border-radius:999px; font-size:16px; font-weight:700; letter-spacing:-.3px; transition:scale .2s var(--morph); }
   .task-scroll { overflow:auto; overscroll-behavior:contain; scrollbar-width:none; padding:0 16px calc(38px + env(safe-area-inset-bottom)); }
   .task-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
