@@ -22,6 +22,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
+html { -webkit-tap-highlight-color: transparent; }
 body { color: var(--ink); background: var(--canvas); font-family: "Mulish Variable", Arial, sans-serif; }
 button, input, select, textarea { font: inherit; }
 button { border: 0; color: inherit; background: none; padding: 0; cursor: pointer; }
@@ -890,7 +891,7 @@ button img { pointer-events: none; }
   position: absolute; left: 50%; bottom: 60px; width: 192px; height: 192px; margin-left: -96px;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   gap: 6px; padding: 0 5px 20px; border-radius: 38px; cursor: inherit; will-change: transform;
-  color: #212326; opacity: 0; -webkit-tap-highlight-color: transparent;
+  color: #212326; opacity: 0;
 }
 .scenario img { position: absolute; top: 9px; width: 92px; height: 96px; }
 .scenario b { font-size: 16px; font-weight: 760; letter-spacing: -.45px; line-height: 1.1; max-width: 95%; text-wrap: balance; }
