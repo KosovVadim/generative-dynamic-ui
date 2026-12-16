@@ -42,11 +42,17 @@ export function MobileHistory(props: Props) {
         })}
       </div>
       <h3>История</h3>
+      <HistoryRows {...props} />
+  </MobileSheet>;
+}
+
+export function HistoryRows(props: Pick<Props, "history" | "error" | "reopen" | "dismiss">) {
+  return <>
       {props.error && <p role="status">{props.error}</p>}
       {!props.history.length && !props.error && <p>Здесь появятся сохранённые задачи.</p>}
       {props.history.map(item => {
         const {src, style, label} = describeTask(item.title, item.id);
-        return <button className="task-row" key={item.id} onClick={async () => {
+        return <button className="task-row" title={item.title} key={item.id} onClick={async () => {
           if (await props.reopen(item.id)) props.dismiss();
         }}>
           <img src={src} style={style} alt="" loading="lazy" />
@@ -54,5 +60,5 @@ export function MobileHistory(props: Props) {
           <ChevronRight size={17} />
         </button>;
       })}
-  </MobileSheet>;
+  </>;
 }

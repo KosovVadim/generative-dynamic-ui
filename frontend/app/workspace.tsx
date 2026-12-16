@@ -12,7 +12,7 @@ import type { Source, WebReport } from "../lib/protocol";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
 import { Settings, useContextOptions } from "./settings";
 import { MobileSheet } from "./mobile-sheet";
-import { MobileHistory } from "./mobile-history";
+import { HistoryRows, MobileHistory } from "./mobile-history";
 import { Scenarios } from "./scenarios";
 import { AttachmentComposer, type Attachment } from "./attachments";
 
@@ -618,11 +618,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
       history={visibleHistory} error={app.historyError} identity={app.identity} dismiss={() => setLeft(false)}
       create={create} select={app.select} close={close} reopen={app.reopen} />
       : <aside className="side-panel left-panel" aria-label="История" inert={!left || focused}>
-      <h2>История</h2>
-      {app.historyError && <p role="status">{app.historyError}</p>}
-      {visibleHistory.length
-        ? <ul>{visibleHistory.map(item => <li key={item.id}><button onClick={() => { void app.reopen(item.id); }}>{item.title}</button></li>)}</ul>
-        : <p>Здесь появятся сохранённые задачи.</p>}
+      <HistoryRows history={visibleHistory} error={app.historyError} reopen={app.reopen} dismiss={() => setLeft(false)} />
     </aside>}
     <Settings mobile={mobile} visible={right && !focused} dismiss={() => setRight(false)}
       api={app.api} demo={demo} active={byok} apply={setByok} options={options} update={setOptions}
