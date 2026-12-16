@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ChevronRight, Plus } from "lucide-react";
 import type { Api } from "../lib/api";
 
@@ -6,23 +6,19 @@ export const sources = {
   calendar: {
     title: "Google Календарь",
     caption: "События и планы",
-    help: "Выберите встречи на ближайшую неделю или откройте файл .ics. Для повторяющихся встреч в файле показывается начало серии.",
+    help: "Выберите встречи на ближайшие семь дней.",
   },
   drive: {
     title: "Google Диск",
     caption: "Документы и файлы",
-    help: "Выберите текстовый документ .txt, .md или .csv. На телефоне откройте Диск в приложении «Файлы».",
+    help: "Выберите документ Google или текстовый файл на Диске.",
   },
   notion: {
     title: "Notion",
     caption: "Страницы и базы знаний",
     help: "Дайте Forma доступ в Notion, затем вставьте ссылку на нужную страницу. Forma запрашивает только её содержимое.",
   },
-  obsidian: {
-    title: "Obsidian",
-    caption: "Личные заметки",
-    help: "Выберите заметки Markdown из хранилища Obsidian. Файлы читаются на устройстве.",
-  },
+
 };
 type Source = keyof typeof sources;
 type Google = "drive" | "calendar";
@@ -138,34 +134,6 @@ async function readDrive(item: Item) {
     )
   ).text();
 }
-async function localFiles(files: File[], k: Source) {
-  if (files.length > 20 || files.reduce((n, f) => n + f.size, 0) > 5000000)
-    throw Error("Выберите до 20 файлов общим размером до 5 МБ.");
-  const content: Item[] = [];
-  for (const f of files) {
-    const text = await f.text();
-    if (k === "calendar") {
-      if (!/BEGIN:VCALENDAR/i.test(text)) throw Error("Выберите календарь .ics.");
-      const { default: ICAL } = await import("ical.js");
-      const calendar = new ICAL.Component(ICAL.parse(text));
-      for (const c of calendar.getAllSubcomponents("vevent")) {
-        const e = new ICAL.Event(c);
-        if (!c.hasProperty("dtstart") || c.getFirstPropertyValue("status") === "CANCELLED") continue;
-        const name =
-          (e.startDate.isDate ? e.startDate.toString() : dateLabel(e.startDate.toString())) +
-          " · " +
-          (e.summary || "Занято") +
-          (e.isRecurring() ? " (серия)" : "");
-        content.push({ id: String(content.length), name, text: name });
-      }
-    } else {
-      if (!/\.(md|markdown|txt|csv)$/i.test(f.name) || text.includes("\0"))
-        throw Error("Нужен текстовый файл .md, .txt или .csv.");
-      content.push({ id: String(content.length), name: f.name, text: f.name + "\n" + text });
-    }
-  }
-  return content;
-}
 function pageId(link: string) {
   const url = new URL(link);
   if (url.protocol !== "https:" || !/(^|\.)notion\.(so|site|com)$/.test(url.hostname)) throw Error();
@@ -180,13 +148,26 @@ const logos: Record<Source, string> = {
   calendar: "calendar.png",
   drive: "drive.png",
   notion: "notion.ico",
-  obsidian: "obsidian.svg",
+
 };
-export function SourceRows({ open, notion }: { open: (s: string) => void; notion: boolean }) {
+async function authorizeNotion(api: Api) {
+  const { url } = await api.plugins<{ url: string }>("/notion/start", {});
+  location.assign(url);
+}
+
+export function SourceRows({ open, notion, api, run, disabled, client }: {
+  open: (s: string) => void;
+  notion: boolean;
+  api: Api;
+  run: (action: () => Promise<void>) => Promise<void>;
+  disabled: boolean;
+  client?: string;
+}) {
   return (
     <>
       {(Object.keys(sources) as Source[]).map((k) => {
-        const connected = k === "notion" ? notion : k !== "obsidian" && valid(k);
+        const connected = k === "notion" ? notion : valid(k);
+        const available = k === "notion" || !!client;
         return (
           <div key={k} className="plug-row">
             <button onClick={() => open(k)}>
@@ -198,11 +179,22 @@ export function SourceRows({ open, notion }: { open: (s: string) => void; notion
               />
               <span>
                 {sources[k].title}
-                <small>{connected ? "Подключено" : sources[k].caption}</small>
+                <small>{connected ? "Подключено" : available ? sources[k].caption : "Временно недоступно"}</small>
               </span>
             </button>
-            <button aria-label={"Открыть " + sources[k].title} onClick={() => open(k)}>
-              {connected ? <Check size={20} /> : <Plus size={22} />}
+            <button
+              aria-label={(connected || !available ? "Открыть " : "Подключить ") + sources[k].title}
+              disabled={disabled}
+              onClick={() => {
+                if (connected || !available) return open(k);
+                void run(async () => {
+                  if (k === "notion") return authorizeNotion(api);
+                  if (client) await connect(k, client);
+                  open(k);
+                });
+              }}
+            >
+              {connected ? <Check size={20} /> : available ? <Plus size={22} /> : <ChevronRight size={18} />}
             </button>
           </div>
         );
@@ -265,6 +257,16 @@ export function SourceView({
     if (!list.length) warn("Нет доступных записей.");
     else if (list.length === 1 && list[0].text) show(list[0].text);
   }
+  useEffect(() => {
+    if (!googleKind || !valid(googleKind)) return;
+    let active = true;
+    wait(true);
+    loadGoogle(googleKind).then(
+      (list) => { if (active) fill(list); },
+      () => { if (active) warn("Не удалось загрузить список. Попробуйте ещё раз."); },
+    ).finally(() => { if (active) wait(false); });
+    return () => { active = false; };
+  }, [googleKind]);
   if (text !== null) {
     const prefix = sources[k].title + "\n";
     const combined = prefix + text.trim() + "\n\n" + (existing.trim() ? existing : "Задача: ");
@@ -317,8 +319,8 @@ export function SourceView({
     <>
       {error && <p role="alert">{error}</p>}
       <div className="plug-card">
-        {sources[k].help}
-        {googleKind && !client && <p>Сейчас доступен импорт из файла. Вход через Google пока не настроен.</p>}
+        {(!googleKind || client) && sources[k].help}
+        {googleKind && !client && <p>Вход через Google пока не настроен.</p>}
         {googleKind && client && (
           <>
             <p>
@@ -354,22 +356,6 @@ export function SourceView({
             )}
           </>
         )}
-        {k !== "notion" && (
-          <label className="pick-file">
-            {k === "calendar" ? "Открыть .ics" : k === "obsidian" ? "Выбрать заметки" : "Выбрать файлы"}
-            <input
-              type="file"
-              multiple
-              disabled={busy}
-              accept={k === "calendar" ? ".ics,text/calendar" : ".md,.markdown,.txt,.csv"}
-              onChange={(e) => {
-                const files = Array.from(e.target.files || []);
-                e.target.value = "";
-                if (files.length) void run(async () => fill(await localFiles(files, k)));
-              }}
-            />
-          </label>
-        )}
         {k === "notion" &&
           (!notion ? (
             <button
@@ -377,8 +363,7 @@ export function SourceView({
               disabled={busy || demo}
               onClick={() =>
                 run(async () => {
-                  const r = await api.plugins<{ url: string }>("/notion/start", {});
-                  location.assign(r.url);
+                  await authorizeNotion(api);
                 })
               }
             >

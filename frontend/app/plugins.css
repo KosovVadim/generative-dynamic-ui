@@ -108,21 +108,12 @@
 .plugins .plug-primary:active {
   scale: 0.97;
 }
-.plug-row img,
-.plug-mark {
+.plug-row img {
   width: 42px;
   height: 42px;
   flex: none;
 }
-.plug-mark {
-  background: #232428;
-  color: white;
-  border-radius: 15px;
-  display: grid;
-  place-items: center;
-  font-size: 23px;
-}
-.plug-row span:not(.plug-mark) {
+.plug-row span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -262,7 +253,6 @@
   object-fit: contain;
   padding: 4px;
 }
-.plugins label.pick-file,
 .context-back,
 .context-item {
   display: flex;
@@ -271,22 +261,6 @@
   min-height: 48px;
   width: 100%;
   font-weight: 700;
-}
-.plugins label.pick-file {
-  position: relative;
-  background: #f2f3f5;
-  border-radius: 99px;
-  cursor: pointer;
-  overflow: hidden;
-}
-.pick-file input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.pick-file:focus-within {
-  outline: 2px solid;
 }
 .context-item {
   justify-content: space-between;

@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronRight, Copy, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Copy, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Api } from "../lib/api";
 import { describeTask } from "../lib/task-icon";
@@ -24,11 +24,9 @@ type Grant = {
 type Inventory = {
   notion?: boolean;
   googleClient?: string;
-  connected: boolean;
   apps: Table[];
   grants: Grant[];
 };
-type Project = { name: string; id: string };
 type Props = {
   api: Api;
   demo: boolean;
@@ -68,12 +66,11 @@ function CopyValue({ label, value }: { label: string; value: string }) {
 export function Plugins({ api, demo, mobile, callback, dismiss, draft, existing }: Props) {
   const [mine, select] = useState(false);
   const [page, go] = useState(callback.split("-")[0]);
-  const [data, set] = useState<Inventory>({ connected: false, apps: [], grants: [] });
+  const [data, set] = useState<Inventory>({ apps: [], grants: [] });
   const [error, warn] = useState(
     callback.endsWith("-failed") ? "Подключение отменено или истекло. Попробуйте ещё раз." : "",
   );
   const [busy, wait] = useState(false);
-  const [projects, list] = useState<Project[]>([]);
   const [name, rename] = useState("");
   const [write, allow] = useState(false);
   const [secret, reveal] = useState("");
@@ -118,22 +115,15 @@ export function Plugins({ api, demo, mobile, callback, dismiss, draft, existing 
       live = false;
     };
   }, [api, demo]);
-  function connect() {
-    void run(async () => {
-      const result = await api.plugins<{ url: string }>("/zamysel/start", {});
-      location.assign(result.url);
-    });
-  }
   function back() {
     go("");
     warn("");
     reveal("");
     rename("");
     allow(false);
-    list([]);
   }
   const source = Object.hasOwn(sources, page) ? (page as keyof typeof sources) : undefined;
-  const title = source ? sources[source].title : (app?.title ?? (page === "zamysel" ? "Замысел" : "Плагины"));
+  const title = source ? sources[source].title : (app?.title ?? "Плагины");
   return (
     <MobileSheet
       visible
@@ -166,24 +156,7 @@ export function Plugins({ api, demo, mobile, callback, dismiss, draft, existing 
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Загрузка…</p>}
       <div key={page + mine} className="plug-body">
-        {!page && !mine && (
-          <div className="plug-row">
-            <button onClick={() => go("zamysel")}>
-              <span className="plug-mark">З</span>
-              <span>
-                Замысел<small>{data.connected ? "Подключён" : "Проекты и контекст"}</small>
-              </span>
-            </button>
-            <button
-              aria-label={data.connected ? "Открыть Замысел" : "Подключить Замысел"}
-              disabled={disabled}
-              onClick={data.connected ? () => go("zamysel") : connect}
-            >
-              {data.connected ? <Check size={21} /> : <Plus size={22} />}
-            </button>
-          </div>
-        )}
-        {!page && !mine && <SourceRows open={go} notion={!!data.notion} />}
+        {!page && !mine && !busy && <SourceRows api={api} run={run} disabled={disabled} client={data.googleClient} open={go} notion={!!data.notion} />}
         {source && (
           <SourceView
             existing={existing}
@@ -249,74 +222,6 @@ export function Plugins({ api, demo, mobile, callback, dismiss, draft, existing 
                   </button>
                 </div>
               ))}
-          </>
-        )}
-        {page === "zamysel" && (
-          <>
-            <div className="plug-card">
-              Перенесите описание проекта из Замысла в новую задачу.
-              <p>Forma читает список проектов и файл context.md. Вы увидите текст до отправки модели.</p>
-              {!data.connected ? (
-                <button className="plug-primary" disabled={disabled} onClick={connect}>
-                  Подключить Замысел
-                </button>
-              ) : (
-                <button
-                  className="plug-primary"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const items = await api.plugins<Project[]>("/zamysel/projects");
-                      list(items);
-                      if (!items.length) warn("Нет доступных проектов.");
-                    })
-                  }
-                >
-                  Выбрать проект
-                </button>
-              )}
-            </div>
-            {projects.map((p) => (
-              <div className="plug-row" key={p.id}>
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const doc = await api.plugins<{ text: string; truncated: boolean }>(
-                        "/zamysel/projects/" + encodeURIComponent(p.id),
-                      );
-                      draft(
-                        "Контекст проекта «" +
-                          p.name.slice(0, 100) +
-                          "» из Замысла" +
-                          (doc.truncated ? " (фрагмент)" : "") +
-                          "\n" +
-                          doc.text +
-                          "\n\nЗадача: ",
-                      );
-                    })
-                  }
-                >
-                  <span>{p.name}</span>
-                  <ChevronRight size={18} />
-                </button>
-              </div>
-            ))}
-            {data.connected && (
-              <button
-                className="plug-danger"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api.plugins("/zamysel/disconnect", {});
-                    list([]);
-                    await load();
-                  })
-                }
-              >
-                Отключить Замысел
-              </button>
-            )}
           </>
         )}
         {app && (

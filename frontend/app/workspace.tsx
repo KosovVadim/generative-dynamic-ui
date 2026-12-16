@@ -565,7 +565,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
 
   const [plugins, showPlugins] = useState("");
   useEffect(() => {
-    const callback = /^#((?:zamysel|notion)-(?:connected|failed))$/.exec(location.hash);
+    const callback = /^#(notion-(?:connected|failed))$/.exec(location.hash);
     if (callback) {
       showPlugins(callback[1]);
       history.replaceState(history.state, "", location.pathname + location.search);
