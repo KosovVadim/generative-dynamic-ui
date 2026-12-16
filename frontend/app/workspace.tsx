@@ -10,6 +10,7 @@ import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
 import type { Source, WebReport } from "../lib/protocol";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
+import { MobileHistory } from "./mobile-history";
 import { Scenarios } from "./scenarios";
 import { AttachmentComposer, type Attachment } from "./attachments";
 
@@ -561,7 +562,10 @@ export default function Workspace({ demo }: { demo: boolean }) {
   }
 
   function toggleLeft() {
-    if (!left) void app.loadHistory();
+    if (!left) {
+      if (mobile) setRight(false);
+      void app.loadHistory();
+    }
     setLeft(!left);
   }
 
@@ -591,23 +595,16 @@ export default function Workspace({ demo }: { demo: boolean }) {
       <Circle label="Настройки" icon="settings" pressed={right} onClick={() => setRight(!right)} />
     </header>
 
-    <aside className="side-panel left-panel" aria-label="История" inert={!left || focused}>
-      {mobile && <section className="mobile-task-list" aria-label="Открытые задачи">
-        <h2>Открытые задачи</h2>
-        <div className="mobile-task-grid">
-          {open.map(id => <div className="mobile-tile" key={id} data-active={id === active}>
-            <button onClick={() => { app.select(id); setLeft(false); }}>{tabs[id].title}</button>
-            <button aria-label={`Закрыть «${tabs[id].title}»`} onClick={() => close(id)}><X /></button>
-          </div>)}
-          <button className="mobile-tile mobile-add" aria-label="Новая вкладка" onClick={create}><Icon name="plus" /></button>
-        </div>
-      </section>}
+    {mobile ? <MobileHistory visible={left && !focused} tabs={open.map(id => tabs[id])} active={active}
+      history={visibleHistory} error={app.historyError} identity={app.identity} dismiss={() => setLeft(false)}
+      create={create} select={app.select} close={close} reopen={app.reopen} />
+      : <aside className="side-panel left-panel" aria-label="История" inert={!left || focused}>
       <h2>История</h2>
       {app.historyError && <p role="status">{app.historyError}</p>}
       {visibleHistory.length
-        ? <ul>{visibleHistory.map(item => <li key={item.id}><button onClick={() => { void app.reopen(item.id); if (mobile) setLeft(false); }}>{item.title}</button></li>)}</ul>
+        ? <ul>{visibleHistory.map(item => <li key={item.id}><button onClick={() => { void app.reopen(item.id); }}>{item.title}</button></li>)}</ul>
         : <p>Здесь появятся сохранённые задачи.</p>}
-    </aside>
+    </aside>}
     <aside className="side-panel right-panel" aria-label="Настройки" inert={!right || focused}>
       <h2>Настройки</h2>
       <label className="setting">Анимация<input type="checkbox" checked={motion} onChange={event => setMotion(event.currentTarget.checked)} /></label>

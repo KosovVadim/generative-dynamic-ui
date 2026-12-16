@@ -109,7 +109,7 @@ export function useWorkspaces(demo: boolean) {
     const local = [...remoteIds].find(([, remote]) => remote === id)?.[0] ?? id;
     if (ref.current.tabs[local] && (demo || ref.current.tabs[local].canvas || jobs.has(local))) {
       select(local);
-      return;
+      return true;
     }
     try {
       const live = await api.read(id);
@@ -118,8 +118,10 @@ export function useWorkspaces(demo: boolean) {
         ...state, open: state.open.includes(local) ? state.open : [...state.open, local], active: local,
         tabs: { ...state.tabs, [local]: { ...fresh(local), ...live, id: local, draft: state.tabs[local]?.draft ?? "" } },
       }));
+      return true;
     } catch (error) {
       setHistoryError(errorText(error));
+      return false;
     }
   }
 
@@ -348,6 +350,7 @@ export function useWorkspaces(demo: boolean) {
   return {
     store, catalog, history: demo ? Object.values(store.tabs).filter(tab => !store.open.includes(tab.id) && tab.submitted) : history,
     historyError, loadHistory, openNew, select, close, move, reopen, submit, cancel, edit, action, decide,
+    identity: (id: string) => remoteIds.get(id) ?? id,
     isOpen: (id: string) => store.open.some(local => local === id || remoteIds.get(local) === id),
     setDraft: (id: string, draft: string) => patch(id, { draft }),
     dismissError: (id: string) => patch(id, { error: "" }),
