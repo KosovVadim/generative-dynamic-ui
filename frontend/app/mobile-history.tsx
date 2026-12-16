@@ -1,4 +1,4 @@
-import { ChevronRight, Plus, X } from "lucide-react";
+import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { MobileSheet } from "./mobile-sheet";
 import { describeTask } from "../lib/task-icon";
 import type { Tab } from "../lib/workspaces";
@@ -25,7 +25,7 @@ export function MobileHistory(props: Props) {
         {props.tabs.map(tab => {
           const title = tab.submitted ? tab.title : tab.draft.trim() || tab.title;
           const {src, style, tint, label} = describeTask(title, props.identity(tab.id));
-          return <div key={tab.id} className="task-card" data-active={props.active === tab.id}
+          return <div key={tab.id} className="task-card"
             style={{backgroundImage: `radial-gradient(ellipse 76% 91% at 18% 0%, ${tint}, transparent)`}}>
             <button className="task-open" aria-current={props.active === tab.id} onClick={() => {
               props.select(tab.id);
@@ -33,7 +33,9 @@ export function MobileHistory(props: Props) {
             }}>
               <img src={src} style={style} alt="" draggable={false} />
               <b>{title}</b>
-              <small>{tab.busy ? "В работе" : !tab.submitted ? "Черновик" : label && title !== label ? label : "Вкладка"}</small>
+              <small>{tab.busy ? "В работе" : !tab.submitted ? "Черновик" : label && title !== label ? label : "Вкладка"}
+                {props.active === tab.id && <Check size={15} strokeWidth={2.5} aria-hidden="true" />}
+              </small>
             </button>
             <button className="task-close" aria-label={`Закрыть «${title}»`} onClick={() => props.close(tab.id)}><X size={16}/></button>
           </div>;
