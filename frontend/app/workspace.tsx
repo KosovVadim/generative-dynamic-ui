@@ -464,7 +464,7 @@ function Composer({ create, first, mobile, tab, change, send, cancel, files, add
           <span aria-hidden="true">Доработать</span>
         </button>}
       {mobile && !first && !tab.busy && !shown && <button type="button" className="circle mobile-new"
-        aria-label="Новая задача" onClick={create}><img src="/icons/new-thread.svg" alt="" /></button>}
+        aria-label="Новая задача" onClick={create}><Icon name="plus" /></button>}
       {sheet ? <MobileSheet hideTitle visible={shown} title="Чат с агентом" className="chat-sheet"
         dismiss={closeChat}>
         {form}
