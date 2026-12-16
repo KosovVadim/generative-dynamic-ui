@@ -229,7 +229,7 @@ button img { pointer-events: none; }
 .attachment-shell[data-attachments-open=true] .attachment-space { height: 126px; }
 .attachment-space[data-dragging=true] { transition: none; }
 .attachment-actions {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 29px 9px 10px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; padding: 29px 9px 10px;
   opacity: 0; transform: translateY(8px);
   transition: opacity 100ms, transform 100ms cubic-bezier(.22, 1, .36, 1);
 }

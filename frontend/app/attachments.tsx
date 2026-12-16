@@ -30,8 +30,8 @@ function AttachmentPreview({ file }: { file: File }) {
   </span>;
 }
 
-export function AttachmentComposer({ open, touch, onOpen, files, onAdd, onRemove, children }: {
-  open: boolean; touch: boolean; onOpen: (open: boolean) => void; files: Attachment[];
+export function AttachmentComposer({ openPlugins, open, touch, onOpen, files, onAdd, onRemove, children }: {
+  openPlugins?: () => void; open: boolean; touch: boolean; onOpen: (open: boolean) => void; files: Attachment[];
   onAdd: (files: File[]) => void; onRemove: (id: string) => void; children: ReactNode;
 }) {
   const id = useId();
@@ -193,7 +193,11 @@ export function AttachmentComposer({ open, touch, onOpen, files, onAdd, onRemove
             if (distance > 40 || (distance > 12 && velocity > 0.5)) close();
           }}
           onPointerCancel={() => { gesture.current = null; setDragHeight(undefined); }}><span /></button>
-        <div className="attachment-actions">{actions.map(option)}</div>
+        <div className="attachment-actions">{actions.map(option)}
+          {openPlugins && <button type="button" onClick={() => { close(); openPlugins(); }}>
+            <span><img src="/icons/tools.svg" alt="" draggable={false} /></span>Плагины
+          </button>}
+        </div>
       </div>}
       <input type="file" ref={photos} accept="image/*,video/*" multiple hidden onChange={picked} />
       <input type="file" ref={documents} multiple hidden onChange={picked} />

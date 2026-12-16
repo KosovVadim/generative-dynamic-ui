@@ -219,9 +219,7 @@
       translate 0.32s var(--morph);
   }
   .workbench:has(.composer-anchor[data-first="true"]) .tools-toggle {
-    top: calc(var(--edge-y) + env(safe-area-inset-top));
-    left: calc(var(--inset) + var(--round) + 10px);
-    bottom: auto;
+    display: none;
   }
   .workbench:has(.composer-anchor[data-chat="true"]) .tools-toggle {
     visibility: hidden;

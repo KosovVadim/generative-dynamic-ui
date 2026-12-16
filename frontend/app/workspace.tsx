@@ -216,8 +216,8 @@ type Recognition = {
 };
 const MAX_PROMPT_LINES = 9;
 
-function Composer({ create, first, mobile, tab, change, send, cancel, files, addFiles, removeFile }: {
-  create: () => void; first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: (prompt: string) => void; cancel: () => void;
+function Composer({ openPlugins, create, first, mobile, tab, change, send, cancel, files, addFiles, removeFile }: {
+  openPlugins: () => void; create: () => void; first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: (prompt: string) => void; cancel: () => void;
   files: Attachment[]; addFiles: (files: File[]) => void; removeFile: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -400,7 +400,7 @@ function Composer({ create, first, mobile, tab, change, send, cancel, files, add
           </div>}
         </div>}
         {sheet && (tab.error || voiceError) && <div className="chat-error" role="alert">{tab.error || voiceError}</div>}
-        <AttachmentComposer open={attachmentsOpen} touch={mobile} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
+        <AttachmentComposer openPlugins={first && mobile ? openPlugins : undefined} open={attachmentsOpen} touch={mobile} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <div className="composer-viewport">
             <textarea disabled={editing} ref={input} rows={1} value={tab.draft} aria-label={promptLabel}
               aria-describedby={tab.clarification && !tab.canvas ? `clarification-${tab.id}` : undefined}
@@ -564,6 +564,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
   }
 
   const [plugins, showPlugins] = useState("");
+  function openPlugins() { setLeft(false); setRight(false); showPlugins("open"); }
   useEffect(() => {
     const callback = /^#(notion-(?:connected|failed))$/.exec(location.hash);
     if (callback) {
@@ -701,7 +702,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
     </div>
 
     <Circle label="Плагины" icon="tools" className="tools-toggle" pressed={!!plugins}
-      onClick={() => {setLeft(false);setRight(false);showPlugins("open");}} />
+      onClick={openPlugins} />
     {plugins && <Plugins api={app.api} demo={demo} mobile={mobile} callback={plugins==="open"?"":plugins}
       dismiss={()=>showPlugins("")}
       existing={!tab.busy && !tab.submitted && !tab.canvas ? tab.draft : ""}
@@ -716,7 +717,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
     <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} stage={tab.editPrompt ? undefined : tab.generationStage}
       streaming={!!tab.preview && !tab.canvas && !!spec} ready={isProgram && !status ? undefined : tab.generationReady ?? 0} motion={motion} canvas={canvas} />
     {tab.busy && !tab.editPrompt && !mobile && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
-    <Composer create={create} key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
+    <Composer openPlugins={openPlugins} create={create} key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
         files={attachmentDrafts[active] ?? []} addFiles={addFiles} removeFile={removeFile}
         send={send} cancel={() => app.cancel(active)} />
 
