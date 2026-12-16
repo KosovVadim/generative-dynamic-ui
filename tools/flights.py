@@ -101,11 +101,18 @@ async def search_flights(params: FlightSearchParams) -> dict[str, Any]:
         }
 
     fetched_at = datetime.now(timezone.utc).isoformat()
+    # Never relabel a fixed fixture as inventory for a different route or currency.
+    if (params.origin.strip().casefold() not in {"москва", "moscow", "mow", "москва (mow)"}
+            or params.destination.strip().casefold() not in {"стамбул", "istanbul", "ist", "стамбул (ist)"}
+            or params.currency != "RUB" or params.cabin != "economy" or params.return_date):
+        return {
+            "status": "no_results", "options": [], "is_demo": True,
+            "params_version": params.params_version,
+            "message": "В демокаталоге нет такого варианта. Доступен маршрут Москва — Стамбул в одну сторону, эконом, RUB. Для других направлений проверьте сайт перевозчика.",
+        }
     options = []
     for item in _DEMO_ROUTES:
         row = dict(item)
-        row["origin"] = params.origin
-        row["destination"] = params.destination
         row["depart_date"] = params.depart_date
         row["currency"] = params.currency
         row["is_demo"] = True

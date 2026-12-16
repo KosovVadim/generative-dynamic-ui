@@ -40,6 +40,7 @@ const errors: Record<string, string> = {
   provider_limit: "Провайдер ограничил запросы или исчерпан баланс.",
   provider_model: "Провайдер отклонил запрос. Проверьте ID модели и поддержку JSON.",
   provider_unavailable: "Не удалось связаться с провайдером модели.",
+  search_unavailable: "Не удалось открыть базу знаний. Повторите поиск позже.",
   model_error: "Не удалось получить ответ от модели. Проверьте провайдера в настройках.",
   byok_endpoint_not_allowed: "Base URL должен вести на публичный HTTPS API. Проверьте адрес и DNS.",
   byok_unavailable: "На этом сервере личные ключи пока недоступны.",
@@ -136,7 +137,7 @@ export class Api {
   decide = (id: string, approve: boolean) => this.request("/api/decision", "POST", { id, choice: approve ? "approve" : "reject" });
 
   flights = (id: string, revision: number, component: string, date: string) =>
-    this.request<{ revision: number; a2ui?: Message[] }>(`/api/chats/${id}/actions/search_flights`, "POST", { revision, component_id: component, date });
+    this.request<{ revision: number; a2ui?: Message[]; tool?: {status: string} }>(`/api/chats/${id}/actions/search_flights`, "POST", { revision, component_id: component, date });
 
   stream(path: string, onEvent: (event: RunEvent) => void, signal: AbortSignal) {
     return new Promise<void>((resolve, reject) => {

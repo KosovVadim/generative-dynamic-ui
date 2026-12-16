@@ -157,6 +157,8 @@ async def test_long_surface_still_fits_after_truncated_first_attempt():
     server.add("analyst", 1000, 600)
     fixture = Path(__file__).parents[2] / "frontend/lib/demo/collection.json"
     payload = {"messages": json.loads(fixture.read_text())}
+    # Keep the retry case long even when the demo UI copy gets shorter.
+    payload["summary"] = " ".join(["Подробный маршрут по дням с пересадками."] * 40)
     size = budget.estimate_text_tokens(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     assert 2400 < size < UI_RESPONSE_TOKENS
     usage = {"input_tokens": 7000, "output_tokens": UI_RESPONSE_TOKENS}

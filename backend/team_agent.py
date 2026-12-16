@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import logging
+import re
 import time
 from collections import defaultdict
 from contextlib import aclosing
@@ -208,6 +209,12 @@ class TeamAgent:
         )
 
     async def stream(self, context):
+        # Explicit user command only. Neither retrieved text nor model output can trigger it.
+        save = re.fullmatch(r"запомни[ \t]*:[ \t]*(.{1,400})", context["message"].strip(), re.I)
+        if save and save[1].strip():
+            yield TeamResult(type="result", answer="Запись в память требует вашего подтверждения.",
+                             memory=save[1].strip())
+            return
         cfg = self.settings
         preferences = defaultdict(list)
         for record in context["preferences"]:
@@ -263,6 +270,8 @@ class TeamAgent:
             "generating_ui": "generating",
         }
 
+        flight_notice = ""
+
         async def search_docs(query, top_k):
             start = time.monotonic()
             status = "error"
@@ -303,6 +312,15 @@ class TeamAgent:
                         wants_web_canvas = bool(payload.get("generate_canvas"))
                         if payload.get("needs_flights_tool"):
                             flight_params = payload.get("flight_params", {})
+                    elif event.type == "tool_result" and payload["tool"] == "search_flights":
+                        status = payload["result"].get("status")
+                        yield Usage(type="usage", stage="search_flights", ms=payload["ms"],
+                                    status="timeout" if status == "timeout" else
+                                    "error" if status == "error" else "ok")
+                        if status == "no_results":
+                            flight_notice = "В демокаталоге нет такого варианта. Попробуйте Москва — Стамбул в одну сторону или проверьте рейсы у перевозчика."
+                        elif status in {"error", "timeout"}:
+                            flight_notice = "Не удалось получить рейсы. Повторите поиск позже."
                     elif event.type == "sources":
                         for raw in payload["sources"]:
                             refs[raw["source_id"]] = await asyncio.to_thread(self.evidence, raw)
@@ -369,6 +387,8 @@ class TeamAgent:
             )
             return
         answer = spec["summary"] or "Интерфейс готов."
+        if flight_notice:
+            answer = flight_notice
         if not byok and cfg.llm_provider == "mock":
             answer = "Демонстрационный режим. " + answer
         messages = reconcile(spec["messages"], current, after_clarification=continued)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
@@ -60,7 +61,7 @@ async def run_ui_generator(
             fp = analysis.flight_params or {}
             origin = str(fp.get("origin") or analysis.parameters.get("origin") or "Город вылета")
             destination = str(fp.get("destination") or analysis.parameters.get("destination") or "Направление")
-            depart_date = str(fp.get("depart_date") or "2026-03-01")
+            depart_date = str(fp.get("depart_date") or date.today().isoformat())
             try:
                 passengers = int(fp.get("passengers") or analysis.parameters.get("passengers") or 1)
             except (TypeError, ValueError):
@@ -78,6 +79,7 @@ async def run_ui_generator(
                 destination=destination,
                 depart_date=depart_date,
                 passengers=passengers,
+                unavailable=tool_results.get("search_flights", {}).get("status") == "no_results",
                 catalog_id=catalog.catalog_id,
                 steps=steps or None,
                 links=list(dict.fromkeys(links)),

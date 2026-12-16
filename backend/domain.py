@@ -87,7 +87,14 @@ class Budget:
     demo: bool = False
     input_limit: int = INPUT_TOKENS
 
+    flight_calls: int = 0
+
     def add(self, stage, inputs, outputs):
+        if stage == "search_flights":
+            self.flight_calls += 1
+            if self.flight_calls > 1:
+                raise Problem("budget_exceeded")
+            return
         if stage in ("search_docs", "search_web"):
             self.searches += 1
         else:

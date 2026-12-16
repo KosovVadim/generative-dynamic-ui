@@ -640,6 +640,7 @@ def flight_planner_canvas(
     depart_date: str,
     passengers: int,
     catalog_id: str,
+    unavailable: bool = False,
     steps: list[str] | None = None,
     links: list[str] | None = None,
 ) -> dict:
@@ -706,7 +707,8 @@ def flight_planner_canvas(
     components.extend([
         {"id": "offersTab", "component": "Column", "children": offers_children},
         {"id": "offersHeading", "component": "Typography", "variant": "lead",
-         "text": "Демо-каталог рейсов (нажмите «Найти рейсы» после смены даты)"},
+         "text": ("Таких рейсов в демокаталоге нет. Доступен маршрут Москва — Стамбул в одну сторону. Другие направления проверьте у перевозчика."
+                  if unavailable else "Демо-каталог рейсов (нажмите «Найти рейсы» после смены даты)")},
         {"id": "offersList", "component": "List", "children": {"path": "/server/offers", "componentId": "offerRow"}},
         {"id": "offerRow", "component": "Text", "text": {"@path": "title"}},
     ])

@@ -89,7 +89,7 @@ class Stage(Strict):
 
 class Usage(Strict):
     type: Literal["usage"]
-    stage: Literal["analyst", "search_docs", "ui_generator"]
+    stage: Literal["analyst", "search_docs", "search_flights", "ui_generator"]
     ms: int = Field(ge=0, le=3600000)
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)

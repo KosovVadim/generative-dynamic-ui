@@ -331,6 +331,12 @@ export function useWorkspaces(demo: boolean) {
       await flush(id);
       const tab = ref.current.tabs[id];
       const result = await api.flights(remote, tab.revision, event.sourceComponentId, event.context.date);
+      if (result.tool) {
+        patch(id, {error: result.tool.status === "no_results"
+          ? "В демокаталоге доступен только перелёт Москва — Стамбул в одну сторону. Проверьте другие рейсы у перевозчика."
+          : "Не удалось получить рейсы. Проверьте маршрут и повторите поиск."});
+        return;
+      }
       if (!result.a2ui?.length) throw new Error("invalid_ui");
       patch(id, { revision: result.revision, canvas: result.a2ui.reduce(apply, tab.canvas), epoch: tab.epoch + 1 });
     } catch (error) { patch(id, { error: errorText(error) }); }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict
 from pathlib import Path
 from typing import Protocol
@@ -23,6 +24,14 @@ class VectorRetriever(Protocol):
 
     def get_excerpt(self, doc_id: str, page: int | None = None, section: str | None = None) -> SourceRef | None:
         ...
+
+
+def _terms(text: str) -> set[str]:
+    # Hash collisions alone must not qualify a page as evidence. Allow inflected words.
+    return {word[:5] for word in re.findall(r"[a-zа-яё0-9]+", text.lower())
+            if (len(word) >= 4 or word.isdigit()) and word not in {
+                "какие", "какой", "есть", "можно", "нужно", "what", "with", "from", "that", "this", "does"
+            }}
 
 
 class LocalVectorRetriever:
@@ -79,11 +88,16 @@ class LocalVectorRetriever:
         ranked_indices = np.argsort(scores)[::-1]
 
         results: list[SourceRef] = []
-        for idx in ranked_indices[:top_k]:
+        terms = _terms(query)
+        for idx in ranked_indices:
+            if len(results) >= top_k:
+                break
             score = float(scores[idx])
             if score < min_score:
                 continue
             chunk = self.chunks[int(idx)]
+            if terms and terms.isdisjoint(_terms(chunk.text + " " + (chunk.section or ""))):
+                continue
             results.append(
                 SourceRef(
                     source_id=chunk.chunk_id,

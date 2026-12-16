@@ -53,9 +53,9 @@ def _parse_markdown(text: str) -> list[PageSegment]:
 def _parse_pdf(path: Path) -> list[PageSegment]:
     """Extract per-page text from PDF using PyMuPDF."""
     try:
-        import fitz  # type: ignore[import-untyped]
+        import pymupdf as fitz  # type: ignore[import-untyped]
     except ImportError as exc:
-        raise RuntimeError("PyMuPDF (fitz) is required to parse PDF files.") from exc
+        raise RuntimeError("PyMuPDF is required to parse PDF files.") from exc
 
     segments: list[PageSegment] = []
     with fitz.open(path) as doc:

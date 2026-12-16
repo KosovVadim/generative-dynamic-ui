@@ -1028,7 +1028,9 @@ def test_flight_request_with_unconfirmed_web_search_still_builds_interactive_fli
         assert canvas["surfaceId"] == "flights"
         kinds = {node["component"] for node in canvas["components"].values()}
         assert {"DateTimeInput", "Slider", "NumberInput", "ChoicePicker", "Switch", "Button", "Tabs"} <= kinds
-        assert len(canvas["state"]["server"]["offers"]) > 0
+        assert canvas["state"]["server"]["offers"] == []
+        assert "Стамбул" in canvas["components"]["offersHeading"]["text"]
+        assert "нет" in second[-1][1]["answer"]
 
 
 def test_turn_context_controls(client, agent):
@@ -1047,3 +1049,20 @@ def test_turn_context_controls(client, agent):
     assert len(agent.calls[-1]["preferences"]) == 2
     assert agent.calls[-1].get("use_documents", True)
     assert client.get("/api/knowledge").json() == []
+
+
+def test_explicit_memory_consent(config, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    config.agent_mode = "team"
+    with TestClient(create_app(config)) as c:
+        login(c)
+        for choice in ("reject", "approve"):
+            feed = events(c, start(c, chat(c), message="Запомни: предпочитаю прямые рейсы"))
+            action = next(body["action"] for name, body in feed if name == "confirmation_required")
+            assert action["payload"]["value"] == "предпочитаю прямые рейсы"
+            assert c.get("/api/memory").json() == []
+            assert decide(c, action["id"], choice).status_code == 200
+            if choice == "reject":
+                assert decide(c, action["id"], "approve").status_code == 409
+                assert not c.get("/api/memory").json()
+        assert c.get("/api/memory").json()[0]["value"] == "предпочитаю прямые рейсы"

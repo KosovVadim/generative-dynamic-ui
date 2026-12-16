@@ -153,8 +153,13 @@ async def run_agent_loop(
             flight_task = None
             if flights:
                 flight_args = dict(analysis.flight_params, params_version=request.params_version)
-                flight_task = asyncio.create_task(run_flight_search(
-                    flight_args, timeout_seconds=cfg.mcp_call_timeout_seconds))
+
+                async def timed_search():
+                    start = time.monotonic()
+                    result = await run_flight_search(flight_args, timeout_seconds=cfg.mcp_call_timeout_seconds)
+                    return result, round((time.monotonic() - start) * 1000)
+
+                flight_task = asyncio.create_task(timed_search())
             try:
                 if docs:
                     query_text = analysis.rag_queries[0]
@@ -171,10 +176,11 @@ async def run_agent_loop(
                     yield AgentEvent(trace_id=trace_id, type="sources",
                                      payload={"sources": [s.model_dump() for s in sources]})
                 if flight_task:
-                    flight_res = await flight_task
+                    flight_res, flight_ms = await flight_task
                     tool_results["search_flights"] = flight_res
                     yield AgentEvent(trace_id=trace_id, type="tool_result",
-                                     payload={"tool": "search_flights", "result": flight_res})
+                                     payload={"tool": "search_flights", "result": flight_res,
+                                              "ms": flight_ms})
             finally:
                 if flight_task and not flight_task.done():
                     flight_task.cancel()
