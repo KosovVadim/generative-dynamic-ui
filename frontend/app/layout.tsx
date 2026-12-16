@@ -1,11 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./composition.css";
 
 export const metadata: Metadata = {
-  title: "Generative Dynamic UI",
-  icons: { icon: "/icons/tools.svg" },
+  title: "Forma",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Forma", statusBarStyle: "black-translucent" },
+  icons: { icon: "/icons/tools.svg", apple: "/icons/forma-192.png" },
   description: "Интерактивные рабочие пространства",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f9f9f9",
+  viewportFit: "cover",
 };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
