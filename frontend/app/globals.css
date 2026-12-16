@@ -1016,3 +1016,30 @@ button img { pointer-events: none; }
   .settings-sheet .task-scroll { padding-bottom:calc(38px + env(safe-area-inset-bottom) + var(--mobile-keyboard,0px)); }
   .settings-sheet header h2 { font-size:clamp(20px,5.9vw,23px); }
 }
+
+@media (max-width:670px) {
+  .chat-sheet {
+    pointer-events:auto;
+    bottom:var(--mobile-keyboard,0px);
+    max-height:calc(100dvh - var(--mobile-keyboard,0px) - env(safe-area-inset-top) - 8px);
+  }
+  .chat-sheet .task-scroll {
+    display:flex; flex:1; min-height:0;
+    padding:0 10px max(12px,env(safe-area-inset-bottom));
+  }
+  .chat-sheet .composer-form {
+    position:static; width:100%; min-width:0; display:flex; flex-direction:column;
+    justify-content:flex-end; opacity:1; transform:none; transition:none;
+  }
+  .chat-sheet .attachment-shell { flex:none; }
+  .chat-sheet .edit-thread {
+    flex:1; min-height:0; max-height:none; padding:4px 6px 8px;
+    mask-image:linear-gradient(transparent,black 5px,black calc(100% - 9px),transparent);
+  }
+  .chat-sheet .edit-thread p { color:var(--ink); font-size:15px; line-height:1.42; }
+  .chat-sheet .chat-error { padding:8px 14px; color:var(--a2ui-error); font-size:13px; }
+  .composer-anchor:has(.chat-sheet[open]) ~ .error-toast { visibility:hidden; }
+  .composer-anchor[data-editing=true] .chat-sheet[open] {
+    box-shadow:inset 0 0 38px #ffda584a,0 -8px 48px #2329380c;
+  }
+}

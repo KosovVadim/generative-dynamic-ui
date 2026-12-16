@@ -11,6 +11,7 @@ import { demoCatalog } from "../lib/catalog";
 import type { Source, WebReport } from "../lib/protocol";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
 import { Settings, useContextOptions } from "./settings";
+import { MobileSheet } from "./mobile-sheet";
 import { MobileHistory } from "./mobile-history";
 import { Scenarios } from "./scenarios";
 import { AttachmentComposer, type Attachment } from "./attachments";
@@ -235,7 +236,9 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
   }, []);
   const editing = !!tab.editPrompt;
   const [dismissed, setDismissed] = useState<Tab["clarification"]>();
-  const shown = editing || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && (!tab.canvas || dismissed !== tab.clarification))));
+  const sheet = mobile && !!tab.canvas;
+  const [minimized, minimize] = useState(false);
+  const shown = (editing && !(sheet && minimized)) || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && (!tab.canvas || dismissed !== tab.clarification))));
   const thread = useRef<HTMLDivElement>(null);
   const wasEditing = useRef(false);
   const readyBeforeEdit = useRef(tab.generationReady);
@@ -254,11 +257,22 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
   }, [editing, mobile, tab.generationReady, tab.draft, tab.clarification, tab.error]);
   useLayoutEffect(() => {
     if (shown && thread.current) thread.current.scrollTop = editing || tab.edits?.length ? thread.current.scrollHeight : 0;
-  }, [shown, tab.edits, editing, tab.generationStage]);
+  }, [shown, tab.edits, editing, tab.generationStage, attachmentsOpen, sheet]);
+  useLayoutEffect(() => {
+    const log = thread.current;
+    if (!sheet || !shown || !log) return;
+    let height = log.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (log.scrollHeight - log.scrollTop <= height + 12) log.scrollTop = log.scrollHeight;
+      height = log.clientHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [sheet, shown, attachmentsOpen]);
   const promptLabel = tab.clarification ? "Ответьте на вопрос"
     : tab.web_report ? "Уточните запрос" : first ? "Опишите задачу" : "Что добавим?";
   useEffect(() => {
-    if (first || !shown || attachmentsOpen) return;
+    if (sheet || first || !shown || attachmentsOpen) return;
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Node && !box.current?.contains(event.target)) {
         input.current?.blur();
@@ -268,7 +282,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
     }
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
-  }, [first, shown, attachmentsOpen, tab.clarification]);
+  }, [sheet, first, shown, attachmentsOpen, tab.clarification]);
   useLayoutEffect(() => {
     const anchor = box.current;
     const field = input.current;
@@ -296,21 +310,25 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
       anchor.style.setProperty("--composer-grow-delay", extra > previous && lines > 1 ? "100ms" : "0ms");
       anchor.style.setProperty("--composer-extra-width", `${extra}px`);
       anchor.style.setProperty("--composer-text-width", `${width}px`);
-      anchor.style.setProperty("--composer-text-height", `${Math.min(MAX_PROMPT_LINES, lines) * lineHeight}px`);
-      field.dataset.scroll = String(lines > MAX_PROMPT_LINES);
-      if (lines <= MAX_PROMPT_LINES) field.scrollTop = 0;
+      const limit = sheet ? Math.max(1, Math.min(MAX_PROMPT_LINES,
+        Math.floor(((window.visualViewport?.height ?? window.innerHeight) - 225) / lineHeight))) : MAX_PROMPT_LINES;
+      anchor.style.setProperty("--composer-text-height", `${Math.min(limit, lines) * lineHeight}px`);
+      field.dataset.scroll = String(lines > limit);
+      if (lines <= limit) field.scrollTop = 0;
       else if (field.selectionStart === field.value.length) field.scrollTop = field.scrollHeight;
     }
 
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(baseWidth);
+    if (sheet) window.visualViewport?.addEventListener("resize", resize);
     document.fonts.addEventListener("loadingdone", resize);
     return () => {
       observer.disconnect();
+      window.visualViewport?.removeEventListener("resize", resize);
       document.fonts.removeEventListener("loadingdone", resize);
     };
-  }, [tab.draft, shown, mobile]);
+  }, [tab.draft, shown, mobile, sheet]);
   const open = (focus = false) => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     setExpanded(true);
@@ -349,49 +367,20 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
     setAttachmentsOpen(false);
     setExpanded(false);
     input.current?.blur();
+    minimize(false);
     send(prompt);
   }
 
-  return <>
-    <div className="attachment-backdrop" data-open={attachmentsOpen && mobile} aria-hidden="true" onClick={() => {
-      box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
-      setAttachmentsOpen(false);
-    }} />
-    <div ref={box} className="composer-anchor" data-editing={editing} data-chat={!!tab.canvas && shown} data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
-      onPointerEnter={event => { if (!mobile && !tab.busy && !first && event.pointerType === "mouse") open(); }}
-      onPointerLeave={() => {
-        if (!mobile && !first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
-          if (!box.current?.contains(document.activeElement) && !recording) setExpanded(false);
-        }, 160);
-      }}
-      onBlur={event => {
-        if (!first && !(attachmentsOpen && mobile) && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
-      }}
-      onKeyDown={event => {
-        if (!first && event.key === "Escape") {
-          input.current?.blur();
-          setDismissed(tab.clarification);
-          setExpanded(false);
-          if (mobile) requestAnimationFrame(() => editButton.current?.focus());
-        }
-      }}>
-      {(first || (tab.busy && !tab.submitted && !tab.canvas)) && <Scenarios mobile={mobile}
-        visible={first && !tab.draft && !attachmentsOpen && !files.length && !recording && !tab.clarification && !tab.error}
-        choose={submit} />}
-      <span className="composer-base" ref={base} aria-hidden="true" />
-      <div className="composer-measure" ref={measure} aria-hidden="true" />
-      <div className="composer-morph" />
-      <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
-        hidden={first || shown || tab.busy} onClick={() => open(true)} />
-      {mobile && !first && !editing && <button ref={editButton} type="button" className="circle mobile-edit"
-        aria-label={tab.busy ? "Остановить генерацию" : "Дополнительные правки"}
-        aria-expanded={tab.busy ? undefined : shown} inert={shown}
-        onClick={() => {
-          if (tab.busy) return cancel();
-          // Focus in the tap handler so iOS can open the keyboard.
-          flushSync(() => setExpanded(true));
-          input.current?.focus({ preventScroll: true });
-        }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
+  function closeChat() {
+    input.current?.blur();
+    recognition.current?.abort();
+    setAttachmentsOpen(false);
+    setDismissed(tab.clarification);
+    setExpanded(false);
+    minimize(editing);
+  }
+
+  const form = (
       <form className="composer-form" inert={!shown} onSubmit={event => { event.preventDefault(); submit(tab.draft); }}>
         {tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
           {tab.originalPrompt && <p className="edit-user">
@@ -409,6 +398,7 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
               tab.generationStage === "searching" ? "Ищу материалы…" : "Разбираю правку…"}</p>
           </div>}
         </div>}
+        {sheet && (tab.error || voiceError) && <div className="chat-error" role="alert">{tab.error || voiceError}</div>}
         <AttachmentComposer open={attachmentsOpen} touch={mobile} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <div className="composer-viewport">
             <textarea disabled={editing} ref={input} rows={1} value={tab.draft} aria-label={promptLabel}
@@ -428,7 +418,53 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
                 aria-pressed={recording} onClick={dictate}>{recording ? <StopCircle /> : <Icon name="mic" />}</button>}
         </AttachmentComposer>
       </form>
-      {voiceError && shown && <span className="voice-error" role="status">{voiceError}</span>}
+  );
+
+  return <>
+    <div className="attachment-backdrop" data-open={attachmentsOpen && mobile} aria-hidden="true" onClick={() => {
+      box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
+      setAttachmentsOpen(false);
+    }} />
+    <div ref={box} className="composer-anchor" data-editing={editing} data-chat={!!tab.canvas && shown} data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
+      onPointerEnter={event => { if (!mobile && !tab.busy && !first && event.pointerType === "mouse") open(); }}
+      onPointerLeave={() => {
+        if (!mobile && !first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
+          if (!box.current?.contains(document.activeElement) && !recording) setExpanded(false);
+        }, 160);
+      }}
+      onBlur={event => {
+        if (!sheet && !first && !(attachmentsOpen && mobile) && !event.currentTarget.contains(event.relatedTarget) && !recording) setExpanded(false);
+      }}
+      onKeyDown={event => {
+        if (!sheet && !first && event.key === "Escape") {
+          input.current?.blur();
+          setDismissed(tab.clarification);
+          setExpanded(false);
+          if (mobile) requestAnimationFrame(() => editButton.current?.focus());
+        }
+      }}>
+      {(first || (tab.busy && !tab.submitted && !tab.canvas)) && <Scenarios mobile={mobile}
+        visible={first && !tab.draft && !attachmentsOpen && !files.length && !recording && !tab.clarification && !tab.error}
+        choose={submit} />}
+      <span className="composer-base" ref={base} aria-hidden="true" />
+      <div className="composer-measure" ref={measure} aria-hidden="true" />
+      <div className="composer-morph" />
+      <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
+        hidden={first || shown || tab.busy} onClick={() => open(true)} />
+      {mobile && !first && (!editing || minimized) && <button ref={editButton} type="button" className="circle mobile-edit"
+        aria-label={tab.busy ? "Остановить генерацию" : "Дополнительные правки"}
+        aria-expanded={tab.busy ? undefined : shown} inert={shown}
+        onClick={() => {
+          if (tab.busy) return cancel();
+          // Focus in the tap handler so iOS can open the keyboard.
+          flushSync(() => setExpanded(true));
+          input.current?.focus({ preventScroll: true });
+        }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
+      {sheet ? <MobileSheet visible={shown} title="Чат с агентом" className="chat-sheet"
+        dismiss={closeChat} action={<button className="task-new" aria-label="Закрыть чат" onClick={closeChat}><X size={19}/></button>}>
+        {form}
+      </MobileSheet> : form}
+      {!sheet && voiceError && shown && <span className="voice-error" role="status">{voiceError}</span>}
     </div>
   </>;
 }
