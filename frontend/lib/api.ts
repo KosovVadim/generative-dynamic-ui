@@ -92,6 +92,7 @@ export class Api {
     throw new Error("401");
   }
 
+  plugins = <T,>(path = "", data?: object) => this.request<T>("/api/plugins" + path, data ? "POST" : "GET", data);
   catalog = () => this.request<CatalogSpec>("/api/catalog");
   list = () => this.request<Pick<Workspace, "id" | "title" | "revision">[]>("/api/chats");
   create = (title: string) => this.request<Workspace>("/api/chats", "POST", { title });

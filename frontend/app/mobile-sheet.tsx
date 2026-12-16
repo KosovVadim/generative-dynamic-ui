@@ -37,7 +37,9 @@ export function MobileSheet(props: {
 
   return <dialog ref={dialog} className={`task-sheet ${props.className ?? ""}`} aria-label={props.title}
     onCancel={e => { e.preventDefault(); props.dismiss(); }}
-    onClick={e => { if (e.target === e.currentTarget && e.clientY < e.currentTarget.getBoundingClientRect().top) props.dismiss(); }}>
+    onClick={e => { if (e.target !== e.currentTarget) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (e.clientY < rect.top || e.clientY > rect.bottom || e.clientX < rect.left || e.clientX > rect.right) props.dismiss(); }}>
     <header className={props.hideTitle ? "sheet-compact" : undefined} onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest(".task-new")) return;
       dragged.current = false;

@@ -1,0 +1,259 @@
+.workbench .tools-toggle {
+  pointer-events: auto;
+  display: grid;
+}
+.plugins {
+  color: #202226;
+  background: linear-gradient(170deg, #fafafb, #f2f3f5);
+  border: 0;
+  padding: 0;
+}
+.plugins header {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 60px 20px;
+}
+.plugins header h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 780;
+  letter-spacing: -0.7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugins header .task-new {
+  position: absolute;
+  left: 16px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: white;
+}
+.plugins .task-scroll {
+  font-size: 15px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.plugins .plug-switch {
+  display: flex;
+  position: relative;
+  background: #e9eaed;
+  border-radius: 99px;
+  padding: 4px;
+  margin-bottom: 18px;
+}
+.plug-switch::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc(50% - 4px);
+  background: white;
+  box-shadow: 0 2px 6px #1017260a;
+  border-radius: 99px;
+  transition: transform 0.32s var(--morph);
+}
+.plug-switch[data-mine="true"]::before {
+  transform: translateX(100%);
+}
+.plug-switch button {
+  position: relative;
+  flex: 1;
+  height: 40px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.25px;
+}
+.plug-switch button[aria-pressed="false"] {
+  color: #60636b;
+}
+.plug-row,
+.plug-card {
+  background: white;
+  border-radius: 24px;
+  margin-bottom: 12px;
+  box-shadow: 0 5px 20px #1f283408;
+}
+.plug-row {
+  display: flex;
+  align-items: center;
+  padding: 8px 10px 8px 16px;
+  border-radius: 999px;
+}
+.plug-row button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  height: 58px;
+  min-width: 0;
+  font-weight: 750;
+}
+.plug-row button:first-child {
+  flex: 1;
+}
+.plug-row button + button {
+  width: 48px;
+  justify-content: center;
+}
+.plug-row button:active,
+.plugins .plug-primary:active {
+  scale: 0.97;
+}
+.plug-row img,
+.plug-mark {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.plug-mark {
+  background: #232428;
+  color: white;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+}
+.plug-row span:not(.plug-mark) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.plug-row small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: #686b71;
+  margin-top: 3px;
+}
+.plug-row svg {
+  flex: none;
+}
+.plug-card {
+  padding: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.plugins .task-scroll p {
+  font-size: 14px;
+  color: #656872;
+  margin: 9px 5px 16px;
+  line-height: 1.4;
+}
+.plugins .plug-card p {
+  margin: 8px 0;
+}
+.plug-primary,
+.plug-danger {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border-radius: 99px;
+  font-weight: 700;
+  margin-top: 14px;
+}
+.plug-primary {
+  background: #222327;
+  color: white;
+}
+.plugins .plug-danger,
+.plugins .task-scroll [role="alert"] {
+  color: #aa3035;
+}
+.plugins button:disabled {
+  opacity: 0.5;
+}
+.plugins input:not([type="checkbox"]) {
+  min-width: 0;
+  padding: 12px;
+  width: 100%;
+  border: 0;
+  border-radius: 16px;
+  background: #f4f5f6;
+  font-size: 16px;
+}
+.plugins label {
+  display: block;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.plug-copy span {
+  display: flex;
+  margin-top: 6px;
+}
+.plug-copy button {
+  min-width: 44px;
+}
+@media (min-width: 671px) {
+  .plugins {
+    position: fixed;
+    margin: auto auto var(--edge-y) var(--inset);
+    width: min(415px, 94vw);
+    height: min(76dvh, 670px);
+    border-radius: 32px;
+    box-shadow: var(--shadow);
+  }
+  .plugins[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .plugins::backdrop {
+    background: #19222d14;
+    backdrop-filter: blur(3px);
+  }
+  .plugins .task-handle {
+    display: none;
+  }
+  .plugins .task-scroll {
+    padding: 0 16px 24px;
+  }
+  .plugins header {
+    padding-block: 24px;
+  }
+}
+@media (max-width: 670px) {
+  .workbench .tools-toggle {
+    bottom: var(--mobile-bottom);
+    transition:
+      opacity 0.2s,
+      translate 0.32s var(--morph);
+  }
+  .workbench:has(.composer-anchor[data-first="true"]) .tools-toggle {
+    top: calc(var(--edge-y) + env(safe-area-inset-top));
+    left: calc(var(--inset) + var(--round) + 10px);
+    bottom: auto;
+  }
+  .workbench:has(.composer-anchor[data-chat="true"]) .tools-toggle {
+    visibility: hidden;
+  }
+  .workbench[data-reading]:not(:has(:focus-visible)) :is(.tools-toggle, .chrome) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .workbench[data-reading]:not(:has(:focus-visible)) .tools-toggle {
+    translate: 0 90px;
+  }
+  .workbench[data-reading]:not(:has(:focus-visible)) .chrome {
+    transform: translateY(-110%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plugins .plug-body {
+    animation: plug-in 0.24s ease-out;
+  }
+  @keyframes plug-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+}

@@ -21,6 +21,7 @@ from .config import Settings
 from .contracts import Cancel, Decision, Edit, FlightClick, Key, NewChat, Proposal, Turn
 from .database import Database
 from .domain import Problem
+from .plugins import install_plugins
 from .runs import Runs, log, logger
 from .service import Workbench
 from .tables import profiles
@@ -67,7 +68,9 @@ def create_app(settings=None, agent=None):
     @api.middleware("http")
     async def protect(request: Request, call_next):
         if request.method in ("POST", "PATCH"):
-            if request.headers.get("origin") != cfg.frontend_origin:
+            if request.headers.get("origin") != cfg.frontend_origin and not (
+                request.url.path == "/api/mcp" and "origin" not in request.headers
+            ):
                 return JSONResponse({"error": "invalid_origin"}, 403)
             if request.headers.get("content-type", "").split(";")[0] != "application/json":
                 return JSONResponse({"error": "json_required"}, 415)
@@ -105,6 +108,7 @@ def create_app(settings=None, agent=None):
         return owner
 
     User = Annotated[str, Depends(identity)]
+    install_plugins(api, db, identity, cfg)
 
     @api.get("/health")
     async def health():

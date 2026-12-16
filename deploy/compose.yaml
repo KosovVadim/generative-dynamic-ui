@@ -64,6 +64,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://forma:${POSTGRES_PASSWORD}@db:5432/forma
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://212.193.164.87}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://forma.212-193-164-87.sslip.io}
       SECURE_COOKIE: ${SECURE_COOKIE:-false}
       TEAM_MCP_URL: http://mcp:8001/mcp
       MCP_SERVER_URL: http://mcp:8001/mcp

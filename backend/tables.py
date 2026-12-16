@@ -65,3 +65,14 @@ actions = sa.Table(
     sa.Column("expires", sa.BigInteger, nullable=False, index=True),
     sa.Column("status", sa.String(16), nullable=False),
 )
+
+plugin_access = sa.Table(
+    "plugin_access",
+    metadata,
+    identifier(),
+    owner(),
+    sa.Column("kind", sa.String(16), nullable=False),
+    sa.Column("secret_hash", sa.String(64), unique=True),
+    sa.Column("expires", sa.BigInteger, nullable=False),
+    sa.Column("payload", document, nullable=False),
+)

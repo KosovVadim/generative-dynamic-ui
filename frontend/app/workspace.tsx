@@ -12,6 +12,7 @@ import type { Source, WebReport } from "../lib/protocol";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
 import { Settings, useContextOptions } from "./settings";
 import { MobileSheet } from "./mobile-sheet";
+import { Plugins } from "./plugins";
 import { MobileHistory } from "./mobile-history";
 import { Scenarios } from "./scenarios";
 import { AttachmentComposer, type Attachment } from "./attachments";
@@ -562,6 +563,15 @@ export default function Workspace({ demo }: { demo: boolean }) {
     void app.submit(active, byok, prompt, options);
   }
 
+  const [plugins, showPlugins] = useState("");
+  useEffect(() => {
+    const callback = /^#zamysel-(connected|failed)$/.exec(location.hash);
+    if (callback) {
+      showPlugins(callback[1]);
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+  }, []);
+  useEffect(() => { if (mobile) setFocused(false); }, [mobile]);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const [options, setOptions] = useContextOptions();
@@ -690,9 +700,12 @@ export default function Workspace({ demo }: { demo: boolean }) {
       ))}
     </div>
 
-    <span className="circle tools-toggle" aria-hidden="true"><Icon name="tools" /></span>
-    <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
-      onClick={() => setFocused(value => !value)} />
+    <Circle label="Плагины" icon="tools" className="tools-toggle" pressed={!!plugins}
+      onClick={() => {setLeft(false);setRight(false);showPlugins("open");}} />
+    {plugins && <Plugins api={app.api} demo={demo} mobile={mobile} callback={plugins==="open"?"":plugins}
+      dismiss={()=>showPlugins("")} draft={text=>{const id=create();app.setDraft(id,text);showPlugins("");}}/>}
+    {!mobile && <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
+      onClick={() => setFocused(value => !value)} />}
 
     <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} stage={tab.editPrompt ? undefined : tab.generationStage}
       streaming={!!tab.preview && !tab.canvas && !!spec} ready={isProgram && !status ? undefined : tab.generationReady ?? 0} motion={motion} canvas={canvas} />
