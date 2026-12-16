@@ -215,8 +215,8 @@ type Recognition = {
 };
 const MAX_PROMPT_LINES = 9;
 
-function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, removeFile }: {
-  first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: (prompt: string) => void; cancel: () => void;
+function Composer({ create, first, mobile, tab, change, send, cancel, files, addFiles, removeFile }: {
+  create: () => void; first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: (prompt: string) => void; cancel: () => void;
   files: Attachment[]; addFiles: (files: File[]) => void; removeFile: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -452,14 +452,19 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
       <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
         hidden={first || shown || tab.busy} onClick={() => open(true)} />
       {mobile && !first && (!editing || minimized) && <button ref={editButton} type="button" className="circle mobile-edit"
-        aria-label={tab.busy ? "Остановить генерацию" : "Дополнительные правки"}
+        aria-label={tab.busy ? "Остановить генерацию" : "Доработать"}
         aria-expanded={tab.busy ? undefined : shown} inert={shown}
         onClick={() => {
           if (tab.busy) return cancel();
           // Focus in the tap handler so iOS can open the keyboard.
           flushSync(() => setExpanded(true));
           input.current?.focus({ preventScroll: true });
-        }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
+        }}>
+          <span aria-hidden="true"><StopCircle />Остановить</span>
+          <span aria-hidden="true">Доработать</span>
+        </button>}
+      {mobile && !first && !tab.busy && !shown && <button type="button" className="circle mobile-new"
+        aria-label="Новая задача" onClick={create}><img src="/icons/new-thread.svg" alt="" /></button>}
       {sheet ? <MobileSheet hideTitle visible={shown} title="Чат с агентом" className="chat-sheet"
         dismiss={closeChat}>
         {form}
@@ -569,6 +574,31 @@ export default function Workspace({ demo }: { demo: boolean }) {
     return () => media.removeEventListener("change", sync);
   }, []);
   const canvas = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = workbench.current;
+    const scroller = canvas.current?.querySelector<HTMLElement>(".canvas-task:not([hidden]) .canvas-scroll");
+    if (!mobile || !root || !scroller || focused || tab.busy) return;
+    let anchor = scroller.scrollTop;
+    const followScroll = () => {
+      const end = scroller.scrollHeight - scroller.clientHeight;
+      const y = Math.max(0, Math.min(scroller.scrollTop, end));
+      // Track the turning point so a slow reversal responds without jitter.
+      const hidden = root.hasAttribute("data-reading");
+      anchor = hidden ? Math.max(anchor, y) : Math.min(anchor, y);
+      if (y <= 12 || y >= end - 2 || y < anchor - 9) {
+        root.removeAttribute("data-reading");
+      } else if (y > anchor + 24) {
+        root.setAttribute("data-reading", "");
+      } else return;
+      anchor = y;
+    };
+    scroller.addEventListener("scroll", followScroll, {passive: true});
+    return () => {
+      scroller.removeEventListener("scroll", followScroll);
+      root.removeAttribute("data-reading");
+    };
+  }, [active, mobile, focused, tab.busy, !!tab.canvas, !!tab.answer, !!tab.clarification]);
+
   const [attachmentDrafts, setAttachmentDrafts] = useState<Record<string, Attachment[]>>({});
   const spec = demo ? demoSpec : app.catalog;
   const visibleHistory = app.history.filter(item => !app.isOpen(item.id));
@@ -665,7 +695,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
     <GenerationFeedback key={`ready-${active}`} busy={!!tab.busy} stage={tab.editPrompt ? undefined : tab.generationStage}
       streaming={!!tab.preview && !tab.canvas && !!spec} ready={isProgram && !status ? undefined : tab.generationReady ?? 0} motion={motion} canvas={canvas} />
     {tab.busy && !tab.editPrompt && !mobile && <button type="button" className="cancel-run" aria-label="Остановить генерацию" onClick={() => app.cancel(active)}><StopCircle /></button>}
-    <Composer key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
+    <Composer create={create} key={active} mobile={mobile} first={!tab.busy && !tab.canvas && !tab.submitted && (mobile || !focused)} tab={tab} change={value => app.setDraft(active, value)}
         files={attachmentDrafts[active] ?? []} addFiles={addFiles} removeFile={removeFile}
         send={send} cancel={() => app.cancel(active)} />
 

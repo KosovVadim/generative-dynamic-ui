@@ -459,18 +459,31 @@ button img { pointer-events: none; }
     transform: translateX(-50%);
   }
   .composer-anchor[data-generating=true] { --mobile-keyboard: 0px; }
-  .mobile-edit {
-    display: grid;
-    position: absolute;
-    right: 6px;
-    bottom: 0;
-    pointer-events: auto;
-    transition: opacity 180ms, transform var(--duration) var(--morph);
+  .mobile-edit, .mobile-new {
+    display:grid; position:absolute; bottom:0; pointer-events:auto;
+    transition:opacity .2s, translate .32s var(--morph), transform .2s;
   }
-  .mobile-edit svg { width: 25px; height: 25px; }
-  .mobile-edit img { width: 30px; height: 30px; }
+  .mobile-new { right:4px; }
+  .mobile-new img { width:23px; height:23px; }
+  .mobile-edit {
+    left:50%; margin-left:-76px; width:152px; border-radius:99px;
+    font-size:15px; font-weight:700; letter-spacing:-.3px;
+  }
+  .mobile-edit span {
+    grid-area:1/1; display:flex; align-items:center; gap:7px;
+    transition:opacity .2s, filter .25s, translate .3s var(--morph);
+  }
+  .mobile-edit svg { width:20px; height:20px; }
+  [data-generating=true] .mobile-edit span:last-child,
+  [data-generating=false] .mobile-edit span:first-child { opacity:0; filter:blur(4px); translate:0 5px; }
   .composer-anchor[data-open=true] .mobile-edit,
-  .workbench[data-focus=true] .composer-anchor[data-generating=false] .mobile-edit { opacity: 0; pointer-events: none; visibility: hidden; }
+  .workbench[data-focus=true] .composer-anchor[data-generating=false] :is(.mobile-edit,.mobile-new) {
+    opacity:0; pointer-events:none; visibility:hidden;
+  }
+  .focus-toggle { transition:opacity .2s, translate .32s var(--morph), transform .2s; }
+  .workbench[data-reading]:not(:has(:focus-visible)) :is(.focus-toggle,.mobile-edit,.mobile-new) {
+    opacity:0; translate:0 90px; pointer-events:none;
+  }
   .composer-form { transform: translateY(14px) scale(.92); transform-origin: right bottom; }
   .composer-anchor[data-generating=true] .composer-form { transform: translateY(38px) scale(.97); }
   .composer-viewport { margin-block: calc((48px - var(--composer-line)) / 2); }
