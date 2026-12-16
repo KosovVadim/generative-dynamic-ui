@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Api } from "../lib/api";
 import { describeTask } from "../lib/task-icon";
 import { MobileSheet } from "./mobile-sheet";
+import { SourceRows, SourceView, sources } from "./personal-context";
 import "./plugins.css";
 
 type Table = {
@@ -20,7 +21,13 @@ type Grant = {
   expires: number;
   fingerprint: string;
 };
-type Inventory = { connected: boolean; apps: Table[]; grants: Grant[] };
+type Inventory = {
+  notion?: boolean;
+  googleClient?: string;
+  connected: boolean;
+  apps: Table[];
+  grants: Grant[];
+};
 type Project = { name: string; id: string };
 type Props = {
   api: Api;
@@ -28,7 +35,8 @@ type Props = {
   mobile: boolean;
   callback: string;
   dismiss: () => void;
-  draft: (text: string) => void;
+  existing: string;
+  draft: (text: string, append?: boolean) => void;
 };
 
 function CopyValue({ label, value }: { label: string; value: string }) {
@@ -57,12 +65,12 @@ function CopyValue({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function Plugins({ api, demo, mobile, callback, dismiss, draft }: Props) {
+export function Plugins({ api, demo, mobile, callback, dismiss, draft, existing }: Props) {
   const [mine, select] = useState(false);
-  const [page, go] = useState(callback ? "zamysel" : "");
+  const [page, go] = useState(callback.split("-")[0]);
   const [data, set] = useState<Inventory>({ connected: false, apps: [], grants: [] });
   const [error, warn] = useState(
-    callback === "failed" ? "Подключение отменено или истекло. Попробуйте ещё раз." : "",
+    callback.endsWith("-failed") ? "Подключение отменено или истекло. Попробуйте ещё раз." : "",
   );
   const [busy, wait] = useState(false);
   const [projects, list] = useState<Project[]>([]);
@@ -124,7 +132,8 @@ export function Plugins({ api, demo, mobile, callback, dismiss, draft }: Props) 
     allow(false);
     list([]);
   }
-  const title = app?.title ?? (page === "zamysel" ? "Замысел" : "Плагины");
+  const source = Object.hasOwn(sources, page) ? (page as keyof typeof sources) : undefined;
+  const title = source ? sources[source].title : (app?.title ?? (page === "zamysel" ? "Замысел" : "Плагины"));
   return (
     <MobileSheet
       visible
@@ -173,6 +182,19 @@ export function Plugins({ api, demo, mobile, callback, dismiss, draft }: Props) 
               {data.connected ? <Check size={21} /> : <Plus size={22} />}
             </button>
           </div>
+        )}
+        {!page && !mine && <SourceRows open={go} notion={!!data.notion} />}
+        {source && (
+          <SourceView
+            existing={existing}
+            kind={source}
+            api={api}
+            client={data.googleClient}
+            notion={!!data.notion}
+            refresh={load}
+            draft={draft}
+            demo={demo}
+          />
         )}
         {!page && mine && (
           <>

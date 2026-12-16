@@ -565,7 +565,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
 
   const [plugins, showPlugins] = useState("");
   useEffect(() => {
-    const callback = /^#zamysel-(connected|failed)$/.exec(location.hash);
+    const callback = /^#((?:zamysel|notion)-(?:connected|failed))$/.exec(location.hash);
     if (callback) {
       showPlugins(callback[1]);
       history.replaceState(history.state, "", location.pathname + location.search);
@@ -703,7 +703,13 @@ export default function Workspace({ demo }: { demo: boolean }) {
     <Circle label="Плагины" icon="tools" className="tools-toggle" pressed={!!plugins}
       onClick={() => {setLeft(false);setRight(false);showPlugins("open");}} />
     {plugins && <Plugins api={app.api} demo={demo} mobile={mobile} callback={plugins==="open"?"":plugins}
-      dismiss={()=>showPlugins("")} draft={text=>{const id=create();app.setDraft(id,text);showPlugins("");}}/>}
+      dismiss={()=>showPlugins("")}
+      existing={!tab.busy && !tab.submitted && !tab.canvas ? tab.draft : ""}
+      draft={(text, append) => {
+        const id = append && !tab.busy && !tab.submitted && !tab.canvas ? active : create();
+        app.setDraft(id, text);
+        showPlugins("");
+      }}/>}
     {!mobile && <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
       onClick={() => setFocused(value => !value)} />}
 

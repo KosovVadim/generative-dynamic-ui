@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./forma.sqlite"
     frontend_origin: str = "http://localhost:3000"
     public_origin: str | None = None
+    google_client_id: str = ""
     secure_cookie: bool = False
     agent_url: HttpUrl | None = None
     agent_mode: Literal["team", "http"] = "team"

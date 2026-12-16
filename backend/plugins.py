@@ -16,7 +16,7 @@ from .domain import Problem, bounded
 from .service import save_canvas, uid
 from .tables import chats
 from .tables import plugin_access as access
-from .zamysel import install_zamysel
+from .zamysel import install_integrations
 
 
 def digest(s):
@@ -94,7 +94,7 @@ class Grant(BaseModel):
 
 def install_plugins(api, db, identity, cfg):
     user = Depends(identity)
-    install_zamysel(api, db, identity, cfg)
+    install_integrations(api, db, identity, cfg)
 
     @api.get("/api/plugins")
     async def inventory(owner=user):
@@ -106,11 +106,14 @@ def install_plugins(api, db, identity, cfg):
             )
             grants = []
             connected = False
+            notion = False
             for row in records.mappings():
                 if row.kind == "grant":
                     grants.append(dict(id=row.id, expires=row.expires, **row.payload))
                 elif row.kind == "zamysel":
                     connected = True
+                elif row.kind == "notion":
+                    notion = True
             apps = []
             result = await repo.conn.stream(
                 sa.select(chats.c.id, chats.c.title, chats.c.canvas)
@@ -129,7 +132,13 @@ def install_plugins(api, db, identity, cfg):
                             "fingerprint": data[3],
                         }
                     )
-            return {"apps": apps, "grants": grants, "connected": connected}
+            return {
+                "apps": apps,
+                "grants": grants,
+                "connected": connected,
+                "notion": notion,
+                "googleClient": cfg.google_client_id,
+            }
 
     @api.post("/api/plugins/grants")
     async def grant(spec: Grant, owner=user):

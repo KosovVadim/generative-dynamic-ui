@@ -37,6 +37,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://forma:${POSTGRES_PASSWORD}@db:5432/forma
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       AGENT_URL: ${AGENT_URL:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       AI_STAR_API_KEY: ${AI_STAR_API_KEY:-}

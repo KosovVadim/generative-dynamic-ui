@@ -230,3 +230,65 @@ def test_lists(kind):
     assert stamp != inspect(canvas)[3]
     canvas["components"]["root"]["items"]["@path"] = "/private/items"
     assert inspect(canvas) is None
+
+
+def test_notion_isolated(browser, monkeypatch):
+    import base64
+
+    from backend import zamysel
+
+    base = "/api/plugins/notion/"
+
+    async def provider(path, body, headers=None):
+        if path == "/register":
+            return {"client_id": "notion-client"}
+        if path == "/token":
+            if "token" in body:
+                return {}
+            assert body["client_id"] == "notion-client"
+            assert (
+                base64.urlsafe_b64encode(
+                    hashlib.sha256(body["code_verifier"].encode()).digest()
+                )
+                .decode()
+                .rstrip("=")
+                == query["code_challenge"][0]
+            )
+            return {
+                "access_token": "private",
+                "refresh_token": "private2",
+                "expires_in": 3600,
+            }
+        assert headers["Authorization"] == "Bearer private"
+        if body["method"] == "initialize":
+            return {"id": 1, "result": {"protocolVersion": "2025-11-25"}}
+        if body["method"] == "notifications/initialized":
+            return {}
+        assert body["params"] == {"name": "notion-fetch", "arguments": {"id": "a" * 32}}
+        return {
+            "id": 2,
+            "result": {"content": [{"type": "text", "text": '{"text":"Заметка"}'}]},
+        }
+
+    monkeypatch.setattr(zamysel, "notion_post", provider)
+    target = urlparse(browser.post(base + "start", json={}).json()["url"])
+    assert target.hostname == "mcp.notion.com"
+    query = parse_qs(target.query)
+    args = {"state": query["state"][0], "code": "code"}
+    assert browser.post("/api/plugins/zamysel/finish", json=args).status_code == 403
+    assert browser.post(base + "finish", json=args).status_code == 200
+    assert browser.post(base + "finish", json=args).status_code == 403
+    assert browser.get("/api/plugins").json()["notion"]
+    assert not browser.get("/api/plugins").json()["connected"]
+    assert (
+        browser.post(
+            base + "page", json={"page_id": "https://invalid.example"}
+        ).status_code
+        == 422
+    )
+    assert (
+        browser.post(base + "page", json={"page_id": "a" * 32}).json()["text"]
+        == "Заметка"
+    )
+    assert browser.post(base + "disconnect", json={}).status_code == 200
+    assert not browser.get("/api/plugins").json()["notion"]
