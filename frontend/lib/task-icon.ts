@@ -2,6 +2,8 @@ export const taskIcons = [
   "travel", "exam", "home", "project", "english",
   "wallet", "calendar", "music", "fitness", "code",
   "book", "camera", "shopping", "timer", "idea",
+  "health", "cooking", "places", "contacts", "analytics",
+  "palette", "car", "science", "video", "nature",
 ] as const;
 
 export type TaskIcon = typeof taskIcons[number];
