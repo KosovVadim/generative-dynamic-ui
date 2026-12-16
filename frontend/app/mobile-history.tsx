@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { MobileSheet } from "./mobile-sheet";
 import { describeTask } from "../lib/task-icon";
 import type { Tab } from "../lib/workspaces";
@@ -19,40 +19,34 @@ type Props = {
 };
 
 export function MobileHistory(props: Props) {
-  return <MobileSheet hideTitle className="tabs-sheet" visible={props.visible} dismiss={props.dismiss} title="Вкладки"
+  return <MobileSheet hideTitle className="tabs-sheet" visible={props.visible} dismiss={props.dismiss} title="Галерея задач"
     action={<button className="task-new" onClick={props.create}><Plus size={20} aria-hidden="true" />Новая задача</button>}>
       <div className="task-grid">
-        {props.tabs.map(tab => {
-          const title = tab.submitted ? tab.title : tab.draft.trim() || tab.title;
-          const {src, style, tint, label} = describeTask(title, props.identity(tab.id));
-          return <div key={tab.id} className="task-card"
+        {[
+          ...[...props.tabs].reverse().map(tab => ({
+            id: tab.id, tab, title: tab.submitted ? tab.title : tab.draft.trim() || tab.title,
+          })),
+          ...props.history.map(item => ({ ...item, tab: undefined })),
+        ].map(({id, tab, title}) => {
+          const {src, style, tint, label} = describeTask(title, tab ? props.identity(id) : id);
+          const current = !!tab && props.active === id;
+          return <div key={id} className="task-card"
             style={{backgroundImage: `radial-gradient(ellipse 76% 91% at 18% 0%, ${tint}, transparent)`}}>
-            <button className="task-open" aria-current={props.active === tab.id} onClick={() => {
-              props.select(tab.id);
+            <button className="task-open" aria-current={current} onClick={async () => {
+              if (tab) props.select(id);
+              else if (!await props.reopen(id)) return;
               props.dismiss();
             }}>
-              <img src={src} style={style} alt="" draggable={false} />
+              <img src={src} style={style} alt="" draggable={false} loading="lazy" />
               <b>{title}</b>
-              <small>{tab.busy ? "В работе" : !tab.submitted ? "Черновик" : label && title !== label ? label : "Вкладка"}
-                {props.active === tab.id && <Check size={15} strokeWidth={2.5} aria-hidden="true" />}
+              <small>{tab?.busy ? "В работе" : tab && !tab.submitted ? "Черновик" : label && title !== label ? label : "Задача"}
+                {current && <Check size={15} strokeWidth={2.5} aria-hidden="true" />}
               </small>
             </button>
-            <button className="task-close" aria-label={`Закрыть «${title}»`} onClick={() => props.close(tab.id)}><X size={16}/></button>
+            {tab && !tab.submitted && !tab.busy && <button className="task-close" aria-label={`Закрыть «${title}»`} onClick={() => props.close(id)}><X size={16}/></button>}
           </div>;
         })}
       </div>
-      <h3>История</h3>
       {props.error && <p role="status">{props.error}</p>}
-      {!props.history.length && !props.error && <p>Здесь появятся сохранённые задачи.</p>}
-      {props.history.map(item => {
-        const {src, style, label} = describeTask(item.title, item.id);
-        return <button className="task-row" key={item.id} onClick={async () => {
-          if (await props.reopen(item.id)) props.dismiss();
-        }}>
-          <img src={src} style={style} alt="" loading="lazy" />
-          <span><b>{item.title}</b>{label && label !== item.title && <small>{label}</small>}</span>
-          <ChevronRight size={17} />
-        </button>;
-      })}
   </MobileSheet>;
 }

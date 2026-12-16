@@ -1,7 +1,7 @@
 "use client";
 
 import { ProgramStatus, prepareProgram } from "../lib/program-start";
-import { ArrowUp, Check, StopCircle, X } from "lucide-react";
+import { ArrowUp, Check, LayoutGrid, StopCircle, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
@@ -639,7 +639,9 @@ export default function Workspace({ demo }: { demo: boolean }) {
 
   return <main ref={workbench} className="workbench" data-focus={focused} data-motion={motion} data-left={left && !focused} data-right={right && !focused}>
     <header className="chrome" inert={focused}>
-      <Circle label="История" icon="history" pressed={left} onClick={toggleLeft} />
+      <Circle label={mobile ? "Галерея задач" : "История"} icon={mobile ? undefined : "history"} pressed={left} onClick={toggleLeft}>
+        {mobile && <LayoutGrid style={{width:24,height:24}} strokeWidth={1.8} />}
+      </Circle>
       <TabBar ids={open} tabs={tabs} active={active} select={app.select} close={close} add={create} move={app.move} />
       <Circle label="Настройки" icon="settings" pressed={right} onClick={() => { if (mobile) setLeft(false); setRight(!right); }} />
     </header>
