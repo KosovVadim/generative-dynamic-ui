@@ -26,6 +26,7 @@ function render(html: string, revision: number, send: (action: string, fields: R
     const tag = node.tagName;
     const a = Object.fromEntries(node.attrs.map(x => [x.name, x.value]));
     const props: Record<string, unknown> = {key};
+    if ("data-scope" in a && ["div", "article", "section", "button"].includes(tag)) props["data-scope"] = "";
     if (tag === "details") props.key = "details-" + disclosure++;
     if (tag === "button" || tag === "select") {
       if (a["aria-label"]) props["aria-label"] = a["aria-label"].slice(0, 100);
@@ -33,7 +34,7 @@ function render(html: string, revision: number, send: (action: string, fields: R
       props["data-action"] = a["data-action"];
       const extra: Record<string,string> = Object.create(null);
       for (const [name, value] of Object.entries(a)) {
-        if (/^data-[a-z0-9_]+$/.test(name) && name !== "data-action") extra[name.slice(5)] = value;
+        if (/^data-[a-z0-9_]+$/.test(name) && name !== "data-action" && name !== "data-scope") extra[name.slice(5)] = value;
       }
       if (tag === "button" && a.name && a.value !== undefined) extra[a.name] = a.value;
       props["data-fields"] = JSON.stringify(extra);
@@ -104,13 +105,15 @@ function render(html: string, revision: number, send: (action: string, fields: R
   return parseFragment(html).childNodes.map((node, i) => visit(node, i, 0));
 }
 
-function readFields(root: Element, trigger: HTMLElement, draft: Record<string,string> = {}) {
+function readFields(root: Element, trigger: HTMLElement) {
   const fields: Record<string,string> = Object.create(null);
-  for (const el of root.querySelectorAll<HTMLInputElement>("[data-field]")) {
+  const scope = trigger.closest("[data-scope]");
+  for (const el of (scope ?? root).querySelectorAll<HTMLInputElement>("[data-field]")) {
+    if (el.closest("[data-scope]") !== scope) continue;
     if (el.type === "radio" && !el.checked) continue;
     fields[el.dataset.field!] = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
   }
-  Object.assign(fields, draft, JSON.parse(trigger.dataset.fields ?? "{}"));
+  Object.assign(fields, JSON.parse(trigger.dataset.fields ?? "{}"));
   if (trigger instanceof HTMLSelectElement) fields.val = trigger.value;
   return fields;
 }
@@ -133,11 +136,15 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
     setWarning("");
     let snapshot = current.current.state;
     let refresh = false;
+    let previousHtml = "";
+    let pending = "";
+    let ineffective = "";
     let busy = false, timer = 0, revision = 0;
     const fail = () => { w.terminate(); clearTimeout(timer); setFailed(true); };
     w.onerror = fail;
     run.current = (action, fields) => {
       if (busy) { if (!action) refresh = true; return; }
+      pending = action;
       busy = true;
       timer = window.setTimeout(fail, 6000);
       w.postMessage({source, state: snapshot, action,
@@ -149,6 +156,14 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
       busy = false;
       if (!data) return fail();
       try {
+        // A silent no-op must not discard drafts or pretend an edit was saved.
+        if (pending && data.state === snapshot && data.html === previousHtml) {
+          if (pending === ineffective) setWarning("Ничего не изменилось. Проверьте введённые данные или уточните действие в чате.");
+          if (refresh) { refresh = false; run.current?.("", {}); }
+          return;
+        }
+        previousHtml = data.html;
+        setWarning("");
         const rejected = data.state === snapshot && /class\s*=\s*["'][^"']*\berror\b/i.test(data.html);
         const content = render(data.html, ++revision, (a, f) => run.current?.(a, {...changed.current, ...f}), rejected ? changed.current : undefined);
         snapshot = data.state;
@@ -172,7 +187,10 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
               busy = false;
               try {
                 if (!trial) throw Error();
-                render(trial.html, 0, () => {});
+                if (trial.state === snapshot && trial.html === data.html) {
+                  // An untouched form may legitimately do nothing. Confirm on a real click.
+                  ineffective = button.dataset.action ?? "";
+                } else render(trial.html, 0, () => {});
               } catch {
                 setWarning("Не удалось проверить действие «" +
                   (button.textContent?.trim() || button.getAttribute("aria-label") || "Кнопка").slice(0, 60) +
@@ -214,15 +232,15 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
     }
   }} onChange={event => {
     const el = event.target as HTMLInputElement | HTMLSelectElement;
-    if (el.dataset.field) changed.current[el.dataset.field] = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+    if (el.dataset.field && !el.closest("[data-scope]")) changed.current[el.dataset.field] = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
     if (el instanceof HTMLSelectElement && el.dataset.action) {
-      run.current?.(el.dataset.action, readFields(event.currentTarget, el, changed.current));
+      run.current?.(el.dataset.action, readFields(event.currentTarget, el));
     }
   }} onClick={event => {
     const button = (event.target as Element).closest("button");
     const action = button?.dataset.action;
     if (!button || !action) return;
-    run.current?.(action, readFields(event.currentTarget, button, changed.current));
+    run.current?.(action, readFields(event.currentTarget, button));
   }}>
     {warning && <p role="alert" className="fp-error">{warning}</p>}
     {!checked && <p role="status" className="fp-muted">Открываю приложение…</p>}
