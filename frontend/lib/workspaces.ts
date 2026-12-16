@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ActionPayload } from "@a2ui/web_core";
-import { Api, errorText, type BYOK } from "./api";
+import { Api, errorText, type BYOK, type ContextOptions } from "./api";
 import { getExample, getSample } from "./demo";
 import { apply, type Canvas, type CatalogSpec, type Model, type Proposal, type Workspace } from "./protocol";
 
@@ -227,7 +227,7 @@ export function useWorkspaces(demo: boolean) {
     entry.timer = setTimeout(() => { void flush(id).catch(() => undefined); }, 420);
   }
 
-  async function submit(id: string, byok: BYOK | undefined, text: string) {
+  async function submit(id: string, byok: BYOK | undefined, text: string, options: ContextOptions) {
     const prompt = text.trim();
     if (!prompt || jobs.has(id)) return;
     const job: Job = { controller: new AbortController() };
@@ -255,7 +255,7 @@ export function useWorkspaces(demo: boolean) {
       }
       if (!catalog) setCatalog(await api.catalog());
       if (job.cancelled) return;
-      const run = await api.turn(remote, ref.current.tabs[id].revision, prompt, byok);
+      const run = await api.turn(remote, ref.current.tabs[id].revision, prompt, byok, options);
       job.remote = run.run_id;
       if (job.cancelled) {
         await api.cancel(run.run_id);
@@ -348,7 +348,7 @@ export function useWorkspaces(demo: boolean) {
   }
 
   return {
-    store, catalog, history: demo ? Object.values(store.tabs).filter(tab => !store.open.includes(tab.id) && tab.submitted) : history,
+    api, store, catalog, history: demo ? Object.values(store.tabs).filter(tab => !store.open.includes(tab.id) && tab.submitted) : history,
     historyError, loadHistory, openNew, select, close, move, reopen, submit, cancel, edit, action, decide,
     identity: (id: string) => remoteIds.get(id) ?? id,
     isOpen: (id: string) => store.open.some(local => local === id || remoteIds.get(local) === id),

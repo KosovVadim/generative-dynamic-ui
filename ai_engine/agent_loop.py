@@ -141,7 +141,7 @@ async def run_agent_loop(
             # Step 2: Bounded tool calls (RAG via MCP/retriever + optional flights)
             sources: list[SourceRef] = []
             used_web = "web_search" in tool_results
-            docs = not used_web and bool(analysis.rag_queries) and cfg.max_agent_steps > 0
+            docs = request.use_documents and not used_web and bool(analysis.rag_queries) and cfg.max_agent_steps > 0
             flights = analysis.needs_flights_tool and cfg.max_agent_steps > int(docs)
             if docs:
                 yield AgentEvent(trace_id=trace_id, type="status", payload={"stage": "retrieving_docs"})

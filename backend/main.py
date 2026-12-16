@@ -155,6 +155,17 @@ def create_app(settings=None, agent=None):
     async def edit(owner: User, chat_id: Key, body: Edit):
         return await work.edit(owner, chat_id, body)
 
+    @api.get("/api/knowledge")
+    async def knowledge(owner: User):
+        # Expose only labels for bundled guides present in the active document registry.
+        guides = {
+            "event_budget_guide": "Бюджет мероприятий",
+            "flight_tariffs_rules": "Авиатарифы, багаж и пересадки",
+            "team_workload_guide": "Нагрузка команды",
+        }
+        registry = getattr(agent, "originals", {})
+        return [label for key, label in guides.items() if key in registry]
+
     @api.get("/api/memory")
     async def memory(owner: User):
         return await work.list(owner, "memory")

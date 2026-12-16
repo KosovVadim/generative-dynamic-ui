@@ -42,6 +42,7 @@ class AgentRequest(BaseModel):
     session_id: str
     user_id: str = "demo-user"
     query: str = Field(min_length=1, max_length=4000)
+    use_documents: bool = True
     preferences: dict[str, Any] = Field(default_factory=dict)
     history: list[dict[str,str]] = Field(default_factory=list)
     previous_clarification: Clarification | None = None

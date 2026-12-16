@@ -1029,3 +1029,21 @@ def test_flight_request_with_unconfirmed_web_search_still_builds_interactive_fli
         kinds = {node["component"] for node in canvas["components"].values()}
         assert {"DateTimeInput", "Slider", "NumberInput", "ChoicePicker", "Switch", "Button", "Tabs"} <= kinds
         assert len(canvas["state"]["server"]["offers"]) > 0
+
+
+def test_turn_context_controls(client, agent):
+    for category in ("general", "instructions"):
+        action = propose(client, "save_memory", category=category, value=category)
+        assert decide(client, action).status_code == 200
+    agent.events = [{"type": "result", "answer": "ok"}]
+    response = client.post("/api/turn", json={
+        "chat_id": chat(client), "revision": 0, "request_id": "filtered", "message": "test",
+        "use_memory": False, "use_documents": False,
+    })
+    events(client, response.json())
+    assert agent.calls[-1]["preferences"] == [{"category": "instructions", "value": "instructions"}]
+    assert agent.calls[-1]["use_documents"] is False
+    events(client, start(client, chat(client)))
+    assert len(agent.calls[-1]["preferences"]) == 2
+    assert agent.calls[-1].get("use_documents", True)
+    assert client.get("/api/knowledge").json() == []

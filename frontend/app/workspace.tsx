@@ -10,6 +10,7 @@ import { demoCatalogId } from "../lib/demo";
 import { demoCatalog } from "../lib/catalog";
 import type { Source, WebReport } from "../lib/protocol";
 import { useWorkspaces, type Tab } from "../lib/workspaces";
+import { Settings, useContextOptions } from "./settings";
 import { MobileHistory } from "./mobile-history";
 import { Scenarios } from "./scenarios";
 import { AttachmentComposer, type Attachment } from "./attachments";
@@ -475,33 +476,7 @@ function GenerationFeedback({ busy, ready, motion, canvas, stage, streaming }: {
   </>;
 }
 
-function ProviderSettings({ active, apply }: { active?: BYOK; apply: (settings?: BYOK) => void }) {
-  const [baseUrl, setBaseUrl] = useState(active?.base_url ?? "");
-  const [model, setModel] = useState(active?.model ?? "");
-  const [key, setKey] = useState("");
-  const canApply = baseUrl.trim().startsWith("https://") && key.trim().length >= 8
-    && /^[a-zA-Z0-9._:/-]+$/.test(model.trim());
 
-  return <form className="provider-settings" onSubmit={event => {
-    event.preventDefault();
-    if (!canApply) return;
-    apply({ base_url: baseUrl.trim(), model: model.trim(), api_key: key.trim() });
-    setKey("");
-  }}>
-    <h3>Модель генерации</h3>
-    <p role="status">{active ? `${active.base_url} · ${active.model}` : "Серверный провайдер"}</p>
-    <label>Base URL<input type="url" required autoComplete="url" maxLength={300}
-      value={baseUrl} placeholder="https://api.deepseek.com/v1" onChange={e => {
-        setBaseUrl(e.target.value);
-        setKey("");
-      }} /></label>
-    <label>ID модели<input value={model} placeholder="deepseek-chat" maxLength={160} required onChange={e => setModel(e.target.value)} /></label>
-    <label>API-ключ<input type="password" autoComplete="off" value={key} maxLength={512} required onChange={e => setKey(e.target.value)} /></label>
-    <p>Ключ действует в этой вкладке до перезагрузки. Запросы передаются на указанный адрес.</p>
-    <button type="submit" disabled={!canApply}>Использовать ключ</button>
-    {active && <button type="button" onClick={() => { apply(); setKey(""); }}>Вернуть серверного провайдера</button>}
-  </form>;
-}
 
 export default function Workspace({ demo }: { demo: boolean }) {
   const app = useWorkspaces(demo);
@@ -543,12 +518,20 @@ export default function Workspace({ demo }: { demo: boolean }) {
       setRight(false);
     }
     if (!demo && !tab.canvas && prompt.trim()) prepareProgram();
-    void app.submit(active, byok, prompt);
+    void app.submit(active, byok, prompt, options);
   }
 
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
+  const [options, setOptions] = useContextOptions();
   const [motion, setMotion] = useState(true);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setMotion(!media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const canvas = useRef<HTMLDivElement>(null);
   const [attachmentDrafts, setAttachmentDrafts] = useState<Record<string, Attachment[]>>({});
   const spec = demo ? demoSpec : app.catalog;
@@ -592,7 +575,7 @@ export default function Workspace({ demo }: { demo: boolean }) {
     <header className="chrome" inert={focused}>
       <Circle label="История" icon="history" pressed={left} onClick={toggleLeft} />
       <TabBar ids={open} tabs={tabs} active={active} select={app.select} close={close} add={create} move={app.move} />
-      <Circle label="Настройки" icon="settings" pressed={right} onClick={() => setRight(!right)} />
+      <Circle label="Настройки" icon="settings" pressed={right} onClick={() => { if (mobile) setLeft(false); setRight(!right); }} />
     </header>
 
     {mobile ? <MobileHistory visible={left && !focused} tabs={open.map(id => tabs[id])} active={active}
@@ -605,15 +588,12 @@ export default function Workspace({ demo }: { demo: boolean }) {
         ? <ul>{visibleHistory.map(item => <li key={item.id}><button onClick={() => { void app.reopen(item.id); }}>{item.title}</button></li>)}</ul>
         : <p>Здесь появятся сохранённые задачи.</p>}
     </aside>}
-    <aside className="side-panel right-panel" aria-label="Настройки" inert={!right || focused}>
-      <h2>Настройки</h2>
-      <label className="setting">Анимация<input type="checkbox" checked={motion} onChange={event => setMotion(event.currentTarget.checked)} /></label>
-      {!demo && <ProviderSettings active={byok} apply={setByok} />}
-      {tab.sources?.some(sourceLink) && <><h2>Источники</h2><ul>{tab.sources.map(source => {
-        const path = sourceLink(source);
-        return path ? <li key={path}><a href={path} target="_blank" rel="noreferrer">{source.title}</a></li> : null;
-      })}</ul></>}
-    </aside>
+    <Settings mobile={mobile} visible={right && !focused} dismiss={() => setRight(false)}
+      api={app.api} demo={demo} active={byok} apply={setByok} options={options} update={setOptions}
+      sources={(tab.sources ?? []).flatMap(source => {
+        const url = sourceLink(source);
+        return url ? [{title: source.title, url}] : [];
+      })} />
 
     <div className="canvas" ref={canvas}>
       {Object.values(tabs).filter(item => item.canvas || item.id === active).map(item => (

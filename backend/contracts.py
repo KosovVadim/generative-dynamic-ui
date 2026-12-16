@@ -42,6 +42,8 @@ class BYOK(Strict):
 
 
 class Turn(Strict):
+    use_memory: bool = True
+    use_documents: bool = True
     chat_id: Key
     request_id: Key
     revision: Revision

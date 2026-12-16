@@ -186,9 +186,12 @@ class Workbench:
                 "preferences": [
                     {"category": p["category"], "value": p["value"]}
                     for p in await repo.list("memory")
+                    if turn.use_memory or p["category"] == "instructions"
                 ],
                 "canvas": chat["canvas"],
             }
+            if not turn.use_documents:
+                context["use_documents"] = False
             if history and history[-1].get("clarification"):
                 latest = history[-1]
                 context["previous_clarification"] = latest["clarification"]

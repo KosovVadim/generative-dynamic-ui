@@ -19,6 +19,9 @@ export type RunEvent = {
   web_report?: WebReport;
 };
 
+export type MemoryItem = { id: string; category: string; value: string; revision: number };
+export type ContextOptions = { use_memory: boolean; use_documents: boolean };
+
 export type BYOK = {
   base_url: string;
   model: string;
@@ -115,8 +118,18 @@ export class Api {
   save = (id: string, revision: number, user: Model) =>
     this.request<{ revision: number }>(`/api/chats/${id}/canvas`, "PATCH", { revision, state: { user } });
 
-  turn = (id: string, revision: number, message: string, byok?: BYOK) =>
-    this.request<Run>("/api/turn", "POST", { chat_id: id, revision, request_id: crypto.randomUUID(), message, byok });
+  memory = () => this.request<MemoryItem[]>("/api/memory");
+  knowledge = () => this.request<string[]>("/api/knowledge");
+  async changeMemory(category: string, value: string | null, item?: MemoryItem) {
+    const { id } = await this.request<{id: string}>("/api/actions", "POST", {
+      kind: value === null ? "delete_memory" : "save_memory", category,
+      target: item?.id, revision: item?.revision ?? 0, value,
+    });
+    await this.decide(id, true);
+  }
+
+  turn = (id: string, revision: number, message: string, byok?: BYOK, options?: ContextOptions) =>
+    this.request<Run>("/api/turn", "POST", { chat_id: id, revision, request_id: crypto.randomUUID(), message, byok, ...options });
 
   cancel = (runId: string) => this.request("/api/cancel", "POST", { run_id: runId });
   decide = (id: string, approve: boolean) => this.request("/api/decision", "POST", { id, choice: approve ? "approve" : "reject" });
