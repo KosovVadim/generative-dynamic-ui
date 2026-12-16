@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "reac
 export function MobileSheet(props: {
   visible: boolean;
   title: string;
+  hideTitle?: boolean;
   className?: string;
   dismiss: () => void;
   action?: ReactNode;
@@ -37,7 +38,7 @@ export function MobileSheet(props: {
   return <dialog ref={dialog} className={`task-sheet ${props.className ?? ""}`} aria-label={props.title}
     onCancel={e => { e.preventDefault(); props.dismiss(); }}
     onClick={e => { if (e.target === e.currentTarget && e.clientY < e.currentTarget.getBoundingClientRect().top) props.dismiss(); }}>
-    <header onPointerDown={e => {
+    <header className={props.hideTitle ? "sheet-compact" : undefined} onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest(".task-new")) return;
       dragged.current = false;
       start.current = e.clientY;
@@ -47,7 +48,7 @@ export function MobileSheet(props: {
       if (start.current !== null && e.isPrimary) dialog.current!.style.translate = "0 " + Math.max(0, e.clientY - start.current) + "px";
     }} onPointerUp={release} onPointerCancel={release}>
       <button className="task-handle" aria-label="Скрыть панель" onClick={e => { if (!e.detail || !dragged.current) props.dismiss(); }} />
-      <h2>{props.title}</h2>
+      {!props.hideTitle && <h2>{props.title}</h2>}
       {props.action}
     </header>
     <div className="task-scroll" ref={list}>

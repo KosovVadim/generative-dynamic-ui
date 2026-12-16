@@ -19,7 +19,7 @@ type Props = {
 };
 
 export function MobileHistory(props: Props) {
-  return <MobileSheet visible={props.visible} dismiss={props.dismiss} title="Открытые вкладки"
+  return <MobileSheet hideTitle visible={props.visible} dismiss={props.dismiss} title="Открытые вкладки"
     action={<button className="task-new" aria-label="Новая вкладка" onClick={props.create}><Plus size={22} /></button>}>
       <div className="task-grid">
         {props.tabs.map(tab => {

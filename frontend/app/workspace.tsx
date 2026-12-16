@@ -460,8 +460,8 @@ function Composer({ first, mobile, tab, change, send, cancel, files, addFiles, r
           flushSync(() => setExpanded(true));
           input.current?.focus({ preventScroll: true });
         }}>{tab.busy ? <StopCircle /> : <img src="/icons/mysl-edit.svg" alt="" />}</button>}
-      {sheet ? <MobileSheet visible={shown} title="Чат с агентом" className="chat-sheet"
-        dismiss={closeChat} action={<button className="task-new" aria-label="Закрыть чат" onClick={closeChat}><X size={19}/></button>}>
+      {sheet ? <MobileSheet hideTitle visible={shown} title="Чат с агентом" className="chat-sheet"
+        dismiss={closeChat}>
         {form}
       </MobileSheet> : form}
       {!sheet && voiceError && shown && <span className="voice-error" role="status">{voiceError}</span>}
