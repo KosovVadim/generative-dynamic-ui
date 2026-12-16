@@ -257,27 +257,10 @@
     }
   }
 }
-.plugins .mark-calendar {
-  background: white;
-  border: 6px solid #4285f4;
-  border-bottom-color: #34a853;
-  border-right-color: #fbbc04;
-  color: #3266da;
-  border-radius: 10px;
-  font-size: 18px;
-}
-.plugins .mark-drive,
-.plugins .mark-obsidian {
-  background: transparent;
-}
-.plugins .mark-notion {
-  background: white;
-  color: #161616;
-  border: 2px solid;
-  border-radius: 9px;
-  font:
-    bold 28px Georgia,
-    serif;
+.plug-row .integration-logo {
+  box-sizing: border-box;
+  object-fit: contain;
+  padding: 4px;
 }
 .plugins label.pick-file,
 .context-back,

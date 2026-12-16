@@ -175,29 +175,13 @@ function pageId(link: string) {
   if (!id) throw Error();
   return id[0];
 }
-function Mark({ kind }: { kind: Source }) {
-  return (
-    <span aria-hidden className={"plug-mark mark-" + kind}>
-      {kind === "calendar" ? (
-        "31"
-      ) : kind === "notion" ? (
-        "N"
-      ) : kind === "drive" ? (
-        <svg width="34" height="31" viewBox="0 0 34 31">
-          <path d="M1 21L12 2H22L11 21Z" fill="#1ba768" />
-          <path d="M12 2H22L33 21H23Z" fill="#fbbc04" />
-          <path d="M1 21H33L28 29H6Z" fill="#4285f4" />
-        </svg>
-      ) : (
-        <svg width="30" height="34" viewBox="0 0 30 34">
-          <path fill="#7445df" d="M16 1L27 9L24 30L12 33L2 22L6 11Z" />
-          <path fill="#a886fc" d="M16 1L27 9L14 15L2 22L6 11Z" />
-          <path fill="#5233ab" d="M14 15L24 30L12 33Z" />
-        </svg>
-      )}
-    </span>
-  );
-}
+// Original service assets, served locally to avoid third-party requests.
+const logos: Record<Source, string> = {
+  calendar: "calendar.png",
+  drive: "drive.png",
+  notion: "notion.ico",
+  obsidian: "obsidian.svg",
+};
 export function SourceRows({ open, notion }: { open: (s: string) => void; notion: boolean }) {
   return (
     <>
@@ -206,7 +190,12 @@ export function SourceRows({ open, notion }: { open: (s: string) => void; notion
         return (
           <div key={k} className="plug-row">
             <button onClick={() => open(k)}>
-              <Mark kind={k} />
+              <img
+                className="integration-logo"
+                src={`/integrations/${logos[k]}`}
+                alt=""
+                draggable={false}
+              />
               <span>
                 {sources[k].title}
                 <small>{connected ? "Подключено" : sources[k].caption}</small>
