@@ -19,8 +19,8 @@ type Props = {
 };
 
 export function MobileHistory(props: Props) {
-  return <MobileSheet hideTitle visible={props.visible} dismiss={props.dismiss} title="Открытые вкладки"
-    action={<button className="task-new" aria-label="Новая вкладка" onClick={props.create}><Plus size={22} /></button>}>
+  return <MobileSheet className="tabs-sheet" visible={props.visible} dismiss={props.dismiss} title="Вкладки"
+    action={<button className="task-new" onClick={props.create}><Plus size={20} aria-hidden="true" />Новая задача</button>}>
       <div className="task-grid">
         {props.tabs.map(tab => {
           const title = tab.submitted ? tab.title : tab.draft.trim() || tab.title;
@@ -42,17 +42,11 @@ export function MobileHistory(props: Props) {
         })}
       </div>
       <h3>История</h3>
-      <HistoryRows {...props} />
-  </MobileSheet>;
-}
-
-export function HistoryRows(props: Pick<Props, "history" | "error" | "reopen" | "dismiss">) {
-  return <>
       {props.error && <p role="status">{props.error}</p>}
       {!props.history.length && !props.error && <p>Здесь появятся сохранённые задачи.</p>}
       {props.history.map(item => {
         const {src, style, label} = describeTask(item.title, item.id);
-        return <button className="task-row" title={item.title} key={item.id} onClick={async () => {
+        return <button className="task-row" key={item.id} onClick={async () => {
           if (await props.reopen(item.id)) props.dismiss();
         }}>
           <img src={src} style={style} alt="" loading="lazy" />
@@ -60,5 +54,5 @@ export function HistoryRows(props: Pick<Props, "history" | "error" | "reopen" | 
           <ChevronRight size={17} />
         </button>;
       })}
-  </>;
+  </MobileSheet>;
 }
