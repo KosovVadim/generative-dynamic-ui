@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+<defs>
+ <linearGradient id="color2" x1="0" y1=".1" x2=".66" y2="1">
+<stop stop-color="#bfdcff">
+</stop>
+<stop offset=".25" stop-color="#718cff">
+</stop>
+<stop offset=".76" stop-color="#4431cd">
+</stop>
+<stop offset="1" stop-color="#718cff">
+</stop>
+</linearGradient>
+ <linearGradient id="focus2" x2=".76" y2=".55">
+<stop stop-color="white">
+</stop>
+<stop offset=".19" stop-color="white">
+</stop>
+<stop offset=".64" stop-color="black">
+</stop>
+</linearGradient>
+ <mask id="soft2">
+<rect width="120" height="120" fill="url(#focus2)">
+</rect>
+</mask>
+ <linearGradient id="sharp2" x2=".76" y2=".55">
+<stop stop-color="black">
+</stop>
+<stop offset=".17" stop-color="black">
+</stop>
+<stop offset=".51" stop-color="white">
+</stop>
+</linearGradient>
+ <mask id="hard2">
+<rect width="120" height="120" fill="url(#sharp2)">
+</rect>
+</mask>
+ <filter id="mist2" x="-40%" y="-40%" width="180%" height="180%">
+<feGaussianBlur stdDeviation="4.1">
+</feGaussianBlur>
+</filter>
+ <filter id="dust2" color-interpolation-filters="sRGB">
+<feTurbulence baseFrequency=".77" numOctaves="3" seed="6">
+</feTurbulence>
+<feColorMatrix type="saturate" values="0">
+</feColorMatrix>
+<feComponentTransfer>
+<feFuncA type="linear" slope=".17">
+</feFuncA>
+</feComponentTransfer>
+<feComposite in2="SourceGraphic" operator="in">
+</feComposite>
+<feBlend in2="SourceGraphic" mode="normal">
+</feBlend>
+</filter>
+ </defs>
+<g transform="rotate(12 60 60)">
+ <path fill-rule="evenodd" d="M15 33Q15 15 33 15H87Q105 15 105 33V87Q105 105 87 105H33Q15 105 15 87ZM36 28a8 8 0 1 1 -.1 0ZM84 28a8 8 0 1 1 -.1 0ZM60 52a8 8 0 1 1 -.1 0ZM36 76a8 8 0 1 1 -.1 0ZM84 76a8 8 0 1 1 -.1 0Z" fill="url(#color2)" mask="url(#soft2)" filter="url(#mist2)">
+</path>
+ <g mask="url(#hard2)">
+<path fill-rule="evenodd" d="M15 33Q15 15 33 15H87Q105 15 105 33V87Q105 105 87 105H33Q15 105 15 87ZM36 28a8 8 0 1 1 -.1 0ZM84 28a8 8 0 1 1 -.1 0ZM60 52a8 8 0 1 1 -.1 0ZM36 76a8 8 0 1 1 -.1 0ZM84 76a8 8 0 1 1 -.1 0Z" fill="url(#color2)" filter="url(#dust2)" stroke="#bfdcff" stroke-width="1.2">
+</path>
+</g>
+</g>
+</svg>

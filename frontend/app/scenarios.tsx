@@ -1,14 +1,37 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-const scenarios = [
+const catalog = [
   ["english", "Тренажёр английского", "Диалоги в поездке", "Создай тренажёр английского с диалогами для поездки"],
   ["exam", "Тренажёр ЕГЭ", "Профильная математика", "Сделай тренажёр ЕГЭ по профильной математике с проверкой ответов"],
   ["travel", "Спланируй путешествие", "Прага и Вена · 6 дней", "Спланируй поездку в Прагу и Вену на 6 дней"],
   ["home", "Расставь мебель", "На плане квартиры", "Помоги расставить мебель на плане квартиры. Хочу двигать её прямо на плане"],
   ["project", "Доска задач", "Сроки и статусы", "Собери доску задач со сроками и статусами. Хочу переносить задачи между колонками"],
+  ["football", "Расставь игроков", "Футбол · 11 на поле", "Сделай тактическую доску для футбола. Нарисуй вертикальное зелёное поле с разметкой и воротами, ширина 360 и высота 520. Игроки — крупные фишки диаметром 40 с читаемыми номерами. Расставь 11 игроков с номерами по схеме 4-3-3, включая вратаря. Хочу перетаскивать каждого прямо по полю пальцем или мышью, переключаться на 4-4-2 и сбрасывать расстановку."],
+  ["receipt", "Раздели чек", "Ужин на троих", "Раздели чек после ужина. Аня заплатила за всех. Пицца 1200 на Аню, Макса и Дашу, кофе 300 только Максу, салат 450 Даше. Хочу менять участников каждого блюда, добавлять позиции и сразу видеть, кто сколько переводит Ане."],
+  ["cinema", "Кинодуэль", "8 фильмов · 1 победитель", "Сделай дуэль фильмов на вечер. Подбери 8 фильмов разных жанров. Покажи только первые два с годом и коротким описанием. После выбора убери оба фильма из начала очереди и верни победителя в конец. Так за 7 выборов останется один фильм. Дай отменять последний выбор."],
+  ["pixel", "Рисуй пикселями", "Холст 8 × 8", "Сделай пиксельный редактор 8 на 8. Начни с красного сердца на светлом фоне. Выбираю цвет из палитры и касаюсь клеток, чтобы их закрасить. Добавь ластик и отмену последнего штриха."],
+  ["coffee", "Завари кофе", "Рецепт для воронки", "Собери мой блокнот рецептов кофе для воронки. Начни с 18 г кофе, 288 г воды и четырёх вливаний. Меняю массу кофе и пропорцию, вижу вес воды на каждом шаге и показания весов нарастающим итогом. Хочу сохранять рецепты с оценкой вкуса."],
+  ["habit", "Трекер привычек", "Неделя по дням", "Сделай недельный трекер привычек. Прогулка, чтение, зарядка. Хочу отмечать каждый день касанием, видеть прогресс по каждой привычке, добавлять свои и листать недели без потери отметок."],
+  ["luggage", "Собери чемодан", "Четыре дня у моря", "Сделай интерактивный список вещей на четыре дня у моря. Раздели по категориям и заполни 12 вещами. Хочу отмечать собранное, добавлять своё, скрывать упакованное и видеть, сколько ещё осталось собрать."],
+  ["score", "Счёт матча", "Настольный теннис", "Сделай табло для настольного тенниса до двух выигранных партий. Очки добавляются нажатием на крупный счёт игрока. Партия до 11 с преимуществом в два очка. Покажи подающего, дай отменить последнее очко и начать новый матч."],
+  ["cards", "Учи испанский", "Карточки для кафе", "Собери колоду из 12 испанских фраз для заказа в кафе. Показывай одну фразу за раз, по нажатию открывай перевод. Знакомые убирай из очереди, сложные возвращай в конец. Покажи остаток и дай повторить колоду."],
+  ["dice", "Выбери занятие", "Идеи для вечера", "Сделай генератор идей для вечера вдвоём. Придумай 12 разных занятий дома и на улице с примерной ценой на двоих. Выбираю место и бюджет, получаю одну подходящую идею за раз без повторов, сохраняю понравившиеся."],
 ] as const;
 
-const count = scenarios.length;
+function shuffled() {
+  const result = [...catalog];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+const iconScale: Partial<Record<typeof catalog[number][0], number>> = {
+  english: .87, exam: .85, travel: .93, home: .87, project: .86,
+};
+
+const count = catalog.length;
 const wrap = (n: number) => ((n % count) + count) % count;
 const distance = (n: number) => wrap(n + count / 2) - count / 2;
 const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n));
@@ -17,7 +40,10 @@ export function Scenarios({ mobile, visible, choose }: {
   mobile: boolean; visible: boolean; choose: (prompt: string) => void;
 }) {
   const rail = useRef<HTMLDivElement>(null);
-  const position = useRef(2);
+  // Shuffle after hydration, once per new composer. Typing and resizing keep the order.
+  const [scenarios, setScenarios] = useState<readonly typeof catalog[number][]>(catalog);
+  useLayoutEffect(() => { setScenarios(shuffled()); }, []);
+  const position = useRef(0);
   const onChoose = useRef(choose);
   useLayoutEffect(() => { onChoose.current = choose; });
 
@@ -34,6 +60,12 @@ export function Scenarios({ mobile, visible, choose }: {
     function draw() {
       cards.forEach((card, index) => {
         const d = distance(index - pos), a = Math.abs(d), k = Math.min(1, a);
+        const offscreen = a >= 2.5;
+        if (card.hidden !== offscreen) card.hidden = offscreen;
+        if (offscreen) {
+          card.tabIndex = -1;
+          return;
+        }
         const x = step * d * (1 - .023 * a * a);
         const y = (mobile ? 19 : 21) * a ** 1.85;
         const scale = (1 - .085 * a - .02 * a * a) * (1 - .036 * press * (1 - k));
@@ -42,7 +74,7 @@ export function Scenarios({ mobile, visible, choose }: {
         card.style.zIndex = String(100 - Math.round(a * 30));
         card.tabIndex = index === wrap(Math.round(pos)) ? 0 : -1;
         const icon = card.firstElementChild as HTMLElement;
-        icon.style.transform = `translate(${-d * 4}px,${-3 * k}px) rotate(${-d * 4 + clamp(velocity * 1.2, 6)}deg) scale(${[.87,.85,.93,.87,.86][index]})`;
+        icon.style.transform = `translate(${-d * 4}px,${-3 * k}px) rotate(${-d * 4 + clamp(velocity * 1.2, 6)}deg) scale(${iconScale[scenarios[index][0]] ?? .88})`;
       });
     }
     function wake() {
@@ -128,6 +160,12 @@ export function Scenarios({ mobile, visible, choose }: {
       if (!["ArrowLeft","ArrowRight"].includes(e.key)) return;
       e.preventDefault();
       goal = Math.round(goal) + (e.key === "ArrowRight" ? 1 : -1);
+      // Rapid keyboard repeats can outrun the spring and target a hidden card.
+      if (cards[wrap(goal)].hidden) {
+        pos = goal;
+        velocity = 0;
+        draw();
+      }
       cards[wrap(goal)].focus({ preventScroll: true });
       wake();
     }, options);
@@ -142,7 +180,7 @@ export function Scenarios({ mobile, visible, choose }: {
       clearTimeout(wheelTimer);
       position.current = wrap(Math.round(pos));
     };
-  }, [mobile, visible]);
+  }, [mobile, visible, scenarios]);
 
   return <div ref={rail} role="region" aria-label="Быстрые сценарии" className="scenarios" inert={!visible}>
     {scenarios.map(([id, title, caption]) =>

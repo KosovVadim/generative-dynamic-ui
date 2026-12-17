@@ -1,4 +1,6 @@
 export const taskIcons = [
+  "football", "receipt", "cinema", "pixel", "coffee",
+  "habit", "luggage", "score", "cards", "dice",
   "travel", "exam", "home", "project", "english",
   "wallet", "calendar", "music", "fitness", "code",
   "book", "camera", "shopping", "timer", "idea",
@@ -33,6 +35,16 @@ export function taskIconProperties(icon: TaskIcon, taskId: string) {
 
 // Presentation only. Never route generation based on these matches.
 const topics: Record<TaskIcon, [string, RegExp, string]> = {
+  football: ["Футбол", /футбол|тактическ.{1,5} дос|расставь игроков|soccer/, "#c6f9dd"],
+  receipt: ["Общий счёт", /раздели.{0,4} (чек|сч[её]т)|дел[её]ж чека|кто кому должен/, "#cff6ff"],
+  cinema: ["Кино", /кинодуэл|дуэл.{1,4} фильм|выб.{1,5} фильм/, "#ffdcf0"],
+  pixel: ["Пиксель-арт", /пиксел|pixel art/, "#ffdae5"],
+  coffee: ["Кофе", /завари.{0,5} кофе|рецепт.{0,5} кофе|эспрессо/, "#ffe3cb"],
+  habit: ["Привычки", /привыч|habit/, "#e6fbc4"],
+  luggage: ["Багаж", /чемодан|ручн.{1,3} клад|багаж/, "#ffedbc"],
+  score: ["Матч", /теннис|сч[её]т матча|спортивное табло/, "#ffdcd1"],
+  cards: ["Карточки", /колод.{1,3} из|флеш.?карт|испанск.{1,5} фраз|flashcard/, "#eee1ff"],
+  dice: ["Досуг", /идей для вечера|чем заняться вечером|жеребь[её]вк/, "#dfe4ff"],
   travel: ["Поездки", /поездк|поехать|путешеств|маршрут|отпуск|праг[аеу]|travel|trip|куда съездить/, "#ceeaff"],
   exam: ["Учёба", /егэ|огэ|экзамен|математик|урок|учёб|учеб|exam/, "#ffe5d4"],
   home: ["Интерьер", /мебел|квартир|ремонт|интерьер|планировк/, "#cff4e7"],
