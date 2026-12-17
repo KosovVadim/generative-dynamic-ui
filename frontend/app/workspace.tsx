@@ -232,7 +232,7 @@ function Question({ tab, change, submit }: {
       {(tab.questionsLeft ?? 0) > 1 && <small className="ask-progress">Осталось вопросов · {tab.questionsLeft}</small>}
       <h2 aria-live="polite">{question}</h2>
       {multiple && options.length > 1 && <small>Можно выбрать несколько</small>}
-      {options.map(label => <button key={label} type="button" aria-pressed={picked.includes(label)}
+      {options.slice(0, 3).map(label => <button key={label} type="button" aria-pressed={picked.includes(label)}
         onClick={() => toggle(label)}>
         <span data-multi={!!multiple}>{picked.includes(label) && <Check size={14} />}</span>{label}
       </button>)}
@@ -272,7 +272,8 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
   const editing = !!tab.editPrompt;
   const [dismissed, setDismissed] = useState<Tab["clarification"]>();
   const asking = !!tab.clarification && !tab.busy;
-  const sheet = mobile && (!!tab.canvas || asking);
+  const standalone = asking && !tab.canvas;
+  const sheet = mobile && !!tab.canvas;
   const [minimized, minimize] = useState(false);
   const shown = (editing && !(sheet && minimized)) || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && dismissed !== tab.clarification)));
   const thread = useRef<HTMLDivElement>(null);
@@ -308,7 +309,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
   const promptLabel = tab.clarification ? "Ответьте на вопрос"
     : tab.web_report ? "Уточните запрос" : first ? "Опишите задачу" : "Что добавим?";
   useEffect(() => {
-    if (sheet || first || !shown || attachmentsOpen) return;
+    if (standalone || sheet || first || !shown || attachmentsOpen) return;
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Node && !box.current?.contains(event.target)) {
         input.current?.blur();
@@ -318,7 +319,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
     }
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
-  }, [sheet, first, shown, attachmentsOpen, tab.clarification]);
+  }, [standalone, sheet, first, shown, attachmentsOpen, tab.clarification]);
   useLayoutEffect(() => {
     const anchor = box.current;
     const field = input.current;
@@ -417,11 +418,11 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
   }
 
   const form = (
-      <form className="composer-form" inert={!shown} onSubmit={event => {
+      <form className="composer-form" inert={!standalone && !shown} onSubmit={event => {
         event.preventDefault();
         submit(asking ? String(new FormData(event.currentTarget).get("answer") ?? "") : tab.draft);
       }}>
-        {(asking || tab.canvas) && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
+        {tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
           {tab.originalPrompt && <p className="edit-user">
             <span className="original-label">Исходный запрос</span>
             {tab.originalPrompt}
@@ -460,6 +461,8 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
         </AttachmentComposer>}
       </form>
   );
+
+  if (standalone) return <div ref={box} className="start-question">{form}</div>;
 
   return <>
     <div className="attachment-backdrop" data-open={attachmentsOpen && mobile} aria-hidden="true" onClick={() => {

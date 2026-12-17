@@ -384,7 +384,7 @@ def clarification_for(request: AgentRequest, analysis: AnalysisResult) -> tuple[
                 options.append(label)
                 seen.add(label.casefold())
     return Clarification(
-        plan=plan, question=question, options=options,
+        plan=plan, question=question, options=options[:3],
         multiple=bool(options and candidate and candidate.multiple),
     ), ClarificationState(
         goal=previous.goal if previous else request.query,

@@ -452,11 +452,11 @@ def test_choice_question_and_delegation_continue_pending_task():
 
     request = AgentRequest(session_id="test", query="Помоги составить программу")
     question = Clarification(plan="Составлю программу.", question="Какие темы включить?",
-                             options=["Дизайн", "дизайн", "Музыка", "Свой вариант"], multiple=True)
+                             options=["Дизайн", "дизайн", "Музыка", "Свой вариант", "Кино", "Театр"], multiple=True)
     analysis = AnalysisResult(domain="custom", intent="Программа", missing_fields=["topics"],
                               clarification=question)
     asked, state = clarification_for(request, analysis)
-    assert asked.options == ["Дизайн", "Музыка"] and asked.multiple
+    assert asked.options == ["Дизайн", "Музыка", "Кино"] and asked.multiple
     reply = AgentRequest(session_id="test", query="Реши за меня", previous_clarification=asked,
                          clarification_state=state)
     resumed = continue_analysis(reply, analysis)
