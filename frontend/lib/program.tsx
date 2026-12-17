@@ -69,8 +69,14 @@ function render(html: string, revision: number, send: (action: string, fields: R
     if (/^#[0-9a-f]{6}$/i.test(a["data-color"] ?? "")) style.color = a["data-color"];
     if (/^#[0-9a-f]{6}$/i.test(a["data-bg"] ?? "")) style.backgroundColor = a["data-bg"];
     if (classes.includes("grid") && /^(?:[2-9]|1[0-6])$/.test(a["data-columns"] ?? "")) {
-      style.gridTemplateColumns = "repeat(" + a["data-columns"] + ", minmax(32px,1fr))";
-      style.overflowX = "auto";
+      // Collections can reflow. Preserve row/column coordinates for button matrices.
+      const cards = node.childNodes.some(child => "tagName" in child && child.tagName === "article");
+      const count = a["data-columns"];
+      style.gridTemplateColumns = cards
+        ? "repeat(auto-fit,minmax(min(100%,max(144px,calc((100% + 12px) / " + count + " - 12px))),1fr))"
+        : "repeat(" + count + ", minmax(32px,1fr))";
+      if (cards) style.gap = "12px";
+      else style.overflowX = "auto";
     }
     props.style = style;
     if (classes.includes("board")) props.key = "board-" + board++;

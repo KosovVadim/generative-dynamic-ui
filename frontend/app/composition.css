@@ -727,3 +727,7 @@
     transition: fill 160ms ease, stroke 160ms ease, opacity 160ms ease;
   }
 }
+
+/* Keep small diagram labels legible without changing SVG pointer coordinates. */
+.forma-program .fp-detail { max-width:100%; min-width:0; }
+.forma-program .fp-detail svg.fp-scene { min-width:600px; max-height:none; }

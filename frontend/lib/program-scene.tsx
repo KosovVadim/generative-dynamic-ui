@@ -8,8 +8,52 @@ const pointList = (s: string) => s.trim().split(/[\s,]+/);
 type ElementNode = DefaultTreeAdapterMap["element"];
 type Send = (action: string, fields: Record<string, string>) => void;
 
+// Only reposition standalone, labelled buttons. Never alter paths, linked
+// diagrams, draggable geometry or the coordinates sent with the action.
+function separateButtons(root: ElementNode) {
+  const offsets = new Map<ElementNode, [number, number]>();
+  const nodes = root.childNodes.filter((n): n is ElementNode => "tagName" in n);
+  const attr = (node: ElementNode, key: string) => node.attrs.find(a => a.name === key)?.value;
+  const [x,y,w,h] = pointList(attr(root,"viewBox") ?? "").map(Number);
+  if (!(w > 0 && h > 0) || nodes.length > 150) return offsets;
+  const circles: {node: ElementNode; group: boolean; cx: number; cy: number; r: number}[] = [];
+  for (const node of nodes) {
+    if (attr(node,"transform") || attr(node,"data-drag")) return offsets;
+    if (node.tagName === "text") continue;
+    const group = node.tagName === "g" && !!attr(node,"data-action");
+    const parts = group ? node.childNodes.filter((n): n is ElementNode => "tagName" in n) : [node];
+    if (parts[0]?.tagName !== "circle" || (group && (parts.length !== 2 ||
+      parts[1].tagName !== "text" || parts.some(p => attr(p,"transform") || attr(p,"data-drag"))))) return offsets;
+    const [cx,cy,r] = ["cx","cy","r"].map(k => Number(attr(parts[0],k)));
+    if (![cx,cy,r].every(Number.isFinite) || r <= 0) return offsets;
+    circles.push({node,group,cx,cy,r});
+  }
+  for (const a of circles) {
+    if (!a.group || offsets.has(a.node)) continue;
+    const b = circles.find(c => c !== a && c.group && !offsets.has(c.node) &&
+      Math.hypot(c.cx-a.cx,c.cy-a.cy) < a.r+c.r);
+    if (!b) continue;
+    const gap = (a.r+b.r+6)/2;
+    const dx = Math.abs(a.cx-b.cx) < Math.abs(a.cy-b.cy) ? gap : 0;
+    const dy = dx ? 0 : gap;
+    const clear = (item: typeof a, sign: number) => {
+      const px = item.cx + sign*dx, py = item.cy + sign*dy;
+      return px-item.r >= x && px+item.r <= x+w && py-item.r >= y && py+item.r <= y+h &&
+        circles.every(c => c === a || c === b || Math.hypot(c.cx-px,c.cy-py) >= item.r+c.r);
+    };
+    if (clear(a,-1) && clear(b,1)) {
+      offsets.set(a.node,[-dx,-dy]);
+      offsets.set(b.node,[dx,dy]);
+      a.cx -= dx; a.cy -= dy; b.cx += dx; b.cy += dy;
+    }
+  }
+  return offsets;
+}
+
 // Build a new tree. Never forward markup, styles, URLs, event handlers or namespaces.
 export function scene(root: ElementNode, key: number, send: Send, consume: () => boolean) {
+  const offsets = separateButtons(root);
+  let dense = false, controls = 0;
   function shape(node: ElementNode, i: number, depth: number): ReactNode {
     if (!consume() || depth > 16) throw Error();
     const tag = node.tagName;
@@ -27,6 +71,7 @@ export function scene(root: ElementNode, key: number, send: Send, consume: () =>
       if (name === "text-anchor" && ["start","middle","end"].includes(value)) props.textAnchor = value;
       if (name === "transform" && /^translate\([-\d.]+[ ,]+[-\d.]+\)$/.test(value)) props.transform = value;
     }
+    if (tag === "text" && Number(props.fontSize) < 14) dense = true;
     if (!depth) {
       const v = pointList(attrs.viewBox ?? "");
       props.viewBox = v.length === 4 && v.every(number) && +v[2] > 0 && +v[3] > 0 ? v.join(" ") : "0 0 600 360";
@@ -34,6 +79,9 @@ export function scene(root: ElementNode, key: number, send: Send, consume: () =>
       props.onPointerDown = start;
       props["aria-label"] = attrs["aria-label"]?.slice(0,120);
     } else if (attrs["data-drag"] || attrs["data-action"]) {
+      const shift = offsets.get(node);
+      controls++;
+      if (shift) props.transform = "translate(" + shift.join(" ") + ")";
       props["data-drag"] = attrs["data-drag"];
       props["data-action"] = attrs["data-action"];
       props["data-id"] = attrs["data-id"] ?? "";
@@ -80,5 +128,6 @@ export function scene(root: ElementNode, key: number, send: Send, consume: () =>
     svg.addEventListener("pointercancel",end);
     svg.addEventListener("lostpointercapture",end);
   }
-  return shape(root,key,0);
+  const diagram = shape(root,key,0);
+  return dense && controls > 5 ? <div key={key} className="fp-scroll fp-detail">{diagram}</div> : diagram;
 }

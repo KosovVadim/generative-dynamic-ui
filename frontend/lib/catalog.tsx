@@ -203,6 +203,9 @@ function local<T extends z.ZodRawShape, R extends "string" | "number" | "boolean
 const itemScalar = z.union([z.string().max(4096), z.number(), z.boolean(), z.null()]);
 // The SDK resolves bindings inside a record before invoking the local action.
 const itemExpression = z.record(z.union([itemScalar, C.DataBinding, C.FunctionCall]));
+// SDK validators such as required return { valid, ... }, not a boolean.
+const condition = z.union([z.boolean(), z.object({ valid: z.boolean() })])
+  .transform(value => typeof value === "boolean" ? value : value.valid);
 const functions = [
   local("collectionLabel","string",{
     collection:z.unknown(), items:z.unknown().optional(), compact:z.string().optional(), kind:z.enum(["units","count","group","total","next","hint"]),
@@ -226,7 +229,7 @@ const functions = [
     const x = first[safeField(a.field)], y = second[safeField(a.field)];
     return (a.order === "asc" ? 1 : -1) * (typeof x === "number" && typeof y === "number" ? x - y : str(x).localeCompare(str(y), "ru", { numeric: true }));
   })),
-  local("chooseText", "string", { condition: z.boolean(), whenTrue: z.string(), whenFalse: z.string() }, a => a.condition ? a.whenTrue : a.whenFalse),
+  local("chooseText", "string", { condition, whenTrue: z.string(), whenFalse: z.string() }, a => a.condition ? a.whenTrue : a.whenFalse),
   local("equals", "boolean", { left: z.unknown(), right: z.unknown() }, a => a.left === a.right),
   local("arithmetic", "number", { op: z.enum(["add", "subtract", "multiply", "divide", "min", "max"]), left: z.number(), right: z.number() }, a => {
     const l = displayNumber(a.left), r = displayNumber(a.right);
@@ -269,7 +272,7 @@ const functions = [
     const snapshot = initial.get(c.dataModel);
     if (snapshot && targetPath(a.target)) writable(c, a.target, readPath(snapshot, a.target));
   }),
-  local("applyAssignments", "void", { steps: z.array(z.object({ target: z.string(), value: z.unknown(), when: z.boolean().optional() })).max(8) }, (a, c) => {
+  local("applyAssignments", "void", { steps: z.array(z.object({ target: z.string(), value: z.unknown(), when: condition.optional() })).max(8) }, (a, c) => {
     if (a.steps.some(step => !targetPath(step.target))) return;
     const user = structuredClone(c.dataModel.get("/user") ?? {}) as Model;
     for (const step of a.steps.filter(step => step.when !== false)) {
