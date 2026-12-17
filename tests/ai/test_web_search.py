@@ -443,3 +443,22 @@ def test_interactive_plan_and_flight_canvases_pass_full_a2ui_validation():
     )
     cleaned = continue_analysis(req, a)
     assert cleaned.missing_fields == [] and cleaned.clarification is None
+
+
+def test_choice_question_and_delegation_continue_pending_task():
+    from ai_engine.clarification import clarification_for, continue_analysis
+    from ai_engine.schemas import AgentRequest, AnalysisResult
+    from shared.clarification import Clarification
+
+    request = AgentRequest(session_id="test", query="Помоги составить программу")
+    question = Clarification(plan="Составлю программу.", question="Какие темы включить?",
+                             options=["Дизайн", "дизайн", "Музыка", "Свой вариант"], multiple=True)
+    analysis = AnalysisResult(domain="custom", intent="Программа", missing_fields=["topics"],
+                              clarification=question)
+    asked, state = clarification_for(request, analysis)
+    assert asked.options == ["Дизайн", "Музыка"] and asked.multiple
+    reply = AgentRequest(session_id="test", query="Реши за меня", previous_clarification=asked,
+                         clarification_state=state)
+    resumed = continue_analysis(reply, analysis)
+    assert resumed.continues_task and not resumed.missing_fields
+    assert "topics" in resumed.deferred_fields

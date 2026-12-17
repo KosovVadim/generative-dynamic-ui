@@ -235,14 +235,14 @@ export function useWorkspaces(demo: boolean) {
     const current = ref.current.tabs[id];
     const editing = !!current.canvas;
     const edits = current.edits ?? [];
-    const reply = (text: string) => current.originalPrompt || editing
+    const reply = (text: string, originalQuestion?: string) => current.originalPrompt || editing
       ? { edits: [...edits, { prompt, reply: text }] }
-      : { originalPrompt: prompt };
+      : { originalPrompt: prompt, originalQuestion };
     patch(id, { editPrompt: editing ? prompt : undefined, busy: true, generationStage: "analyzing", draft: "", error: "", proposal: undefined });
     try {
       if (demo) {
         await new Promise(resolve => setTimeout(resolve, 1350));
-        if (!job.cancelled) patch(id, tab => ({ ...reply("Готово"), canvas: getSample(prompt), showGuide: true, title: tab.submitted ? tab.title : prompt, submitted: true, epoch: tab.epoch + 1, generationReady: (tab.generationReady ?? 0) + 1 }));
+        if (!job.cancelled) patch(id, tab => ({ ...reply("Готово"), clarification: undefined, canvas: getSample(prompt), showGuide: true, title: tab.submitted ? tab.title : prompt, submitted: true, epoch: tab.epoch + 1, generationReady: (tab.generationReady ?? 0) + 1 }));
         return;
       }
       await flush(id);
@@ -288,7 +288,7 @@ export function useWorkspaces(demo: boolean) {
         } else if (event.stage === "completed") {
           patch(id, tab => ({
             ...(!job.cancelled && reply(event.clarification?.question || event.answer?.trim() ||
-              (changed ? "Готово" : "Изменений нет"))),
+              (changed ? "Готово" : "Изменений нет"), event.clarification?.question)),
             canvas: complete,
             showGuide: !tab.canvas && changed && !job.cancelled,
             revision: event.revision ?? tab.revision,
@@ -296,6 +296,7 @@ export function useWorkspaces(demo: boolean) {
             submitted: true,
             answer: event.answer ?? tab.answer,
             clarification: event.clarification,
+            questionsLeft: event.questions_left,
             web_report: event.answer ? event.web_report : tab.web_report,
             epoch: tab.epoch + Number(changed),
             generationReady: changed && complete && !job.cancelled ? (tab.generationReady ?? 0) + 1 : tab.generationReady,

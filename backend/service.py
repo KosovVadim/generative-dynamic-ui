@@ -215,6 +215,7 @@ class Workbench:
             if result.clarification:
                 entry["clarification"] = result.clarification.model_dump()
                 if isinstance(result, TeamResult) and result.clarification_state:
+                    entry["questions_left"] = len(result.clarification_state.missing_fields)
                     entry["clarification_state"] = bounded(result.clarification_state.model_dump(mode="json"))
             if isinstance(result, TeamResult) and result.web_report is not None:
                 entry["web_report"] = result.web_report.model_dump()
@@ -238,6 +239,8 @@ class Workbench:
             }
             if result.clarification:
                 response["clarification"] = entry["clarification"]
+                if "questions_left" in entry:
+                    response["questions_left"] = entry["questions_left"]
             if "web_report" in entry:
                 response["web_report"] = entry["web_report"]
             if result.memory:

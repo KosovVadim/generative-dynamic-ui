@@ -36,6 +36,7 @@ NEW_TASK_COMMAND = re.compile(
     re.IGNORECASE,
 )
 FLEXIBLE_REPLY = {
+    "реши за меня",
     "не знаю", "бюджет не знаю", "пока не знаю", "пропустить", "не определился", "не определилась",
     "сложно сказать", "затрудняюсь ответить",
 }
@@ -351,7 +352,7 @@ def clarification_for(request: AgentRequest, analysis: AnalysisResult) -> tuple[
             previous and [field] != previous.missing_fields[:1]
             and inferred and canonical_target in {"budget", "interests", "period"} and inferred != canonical_target
         )
-        if not question or len(analysis.missing_fields) > 1 or has_budget_key or wrong_topic:
+        if not question or (len(analysis.missing_fields) > 1 and not (candidate and candidate.options)) or has_budget_key or wrong_topic:
             question = FIELD_QUESTIONS.get(field, question)
         if field == "budget" and not BUDGET_QUESTION.search(question):
             question = FIELD_QUESTIONS[field]
@@ -374,7 +375,18 @@ def clarification_for(request: AgentRequest, analysis: AnalysisResult) -> tuple[
     if not plan:
         plan = last_question.plan if last_question else "Учту ваш ответ и подготовлю следующий шаг."
 
-    return Clarification(plan=plan, question=question), ClarificationState(
+    options = []
+    if candidate and question == sanitize_text(candidate.question).strip():
+        seen = {"реши за меня", "свой вариант"}
+        for label in candidate.options:
+            label = sanitize_text(label).strip()
+            if label and label.casefold() not in seen:
+                options.append(label)
+                seen.add(label.casefold())
+    return Clarification(
+        plan=plan, question=question, options=options,
+        multiple=bool(options and candidate and candidate.multiple),
+    ), ClarificationState(
         goal=previous.goal if previous else request.query,
         intent=analysis.intent,
         parameters=analysis.parameters,

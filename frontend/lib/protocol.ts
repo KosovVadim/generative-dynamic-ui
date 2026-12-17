@@ -26,7 +26,7 @@ export type WebReport = {
   }[];
 };
 export type Proposal = { id: string; kind: string; target: string; payload?: Model };
-export type Clarification = { plan: string; question: string };
+export type Clarification = { plan: string; question: string; options?: string[]; multiple?: boolean };
 export type Workspace = {
   id: string;
   title: string;
@@ -37,6 +37,8 @@ export type Workspace = {
   clarification?: Clarification;
   web_report?: WebReport;
   originalPrompt?: string;
+  originalQuestion?: string;
+  questionsLeft?: number;
   edits?: { prompt: string; reply: string }[];
   submitted?: boolean;
 };

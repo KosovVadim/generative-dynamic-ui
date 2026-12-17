@@ -344,7 +344,9 @@ class TeamAgent:
                     elif event.type == "clarification":
                         state = payload["state"]
                         clarification_state = ClarificationState.model_validate(state)
-                        clarification = Clarification(plan=payload["plan"], question=payload["question"])
+                        clarification = Clarification.model_validate({
+                            key: payload[key] for key in Clarification.model_fields if key in payload
+                        })
                     elif event.type == "error":
                         failure = {
                             "timeout": "timeout",

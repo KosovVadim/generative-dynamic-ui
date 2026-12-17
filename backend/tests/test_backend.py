@@ -571,6 +571,7 @@ def test_team_clarification_resumes_and_preserves_manual_canvas_edits(config, mo
     clarification = {
         "plan": "Добавлю на холст чек-лист для выбранного города.",
         "question": "В каком городе отмечаете?",
+        "options": ["Томск", "Омск", "Казань"],
     }
     reset = {
         "id": "reset", "component": "Button", "child": "reset_label",
@@ -630,6 +631,7 @@ def test_team_clarification_resumes_and_preserves_manual_canvas_edits(config, mo
         feed = events(c, start(c, key, 2, "ask", "Сначала уточни город, потом дополни план"))
         assert [name for name, _ in feed] == ["started", "analyzing", "completed"]
         assert [role for role, _ in model.calls] == ["analyst", "ui_generator", "analyst"]
+        assert feed[-1][1]["questions_left"] == 1
         assert feed[-1][1]["clarification"] == clarification
         saved = c.get(url).json()
         assert saved["history"][-1]["clarification"] == clarification

@@ -216,6 +216,40 @@ type Recognition = {
 };
 const MAX_PROMPT_LINES = 9;
 
+function Question({ tab, change, submit }: {
+  tab: Tab; change: (text: string) => void; submit: (answer: string) => void;
+}) {
+  const { question, options = [], multiple } = tab.clarification!;
+  const [picked, pick] = useState<string[]>([]);
+  const answer = [...picked, tab.draft.trim()].filter(Boolean).join(", ");
+  function toggle(label: string) {
+    if (!multiple) change("");
+    pick(previous => previous.includes(label) ? previous.filter(v => v !== label)
+      : multiple ? [...previous, label] : [label]);
+  }
+  return <section className="ask-card" aria-label="Уточнение">
+    <div className="ask-scroll">
+      {(tab.questionsLeft ?? 0) > 1 && <small className="ask-progress">Осталось вопросов · {tab.questionsLeft}</small>}
+      <h2 aria-live="polite">{question}</h2>
+      {multiple && options.length > 1 && <small>Можно выбрать несколько</small>}
+      {options.map(label => <button key={label} type="button" aria-pressed={picked.includes(label)}
+        onClick={() => toggle(label)}>
+        <span data-multi={!!multiple}>{picked.includes(label) && <Check size={14} />}</span>{label}
+      </button>)}
+      <input placeholder={options.length ? "Свой вариант" : "Ваш ответ"} aria-label="Свой вариант"
+        value={tab.draft} onChange={event => {
+          if (!multiple) pick([]);
+          change(event.target.value);
+        }} />
+    </div>
+    <div className="ask-actions">
+      <button type="button" onClick={() => submit("Реши за меня")}>Реши за меня</button>
+      <input type="hidden" name="answer" value={answer} />
+      <button type="submit" disabled={!answer}>Продолжить</button>
+    </div>
+  </section>;
+}
+
 function Composer({ openPlugins, create, first, mobile, tab, change, send, cancel, files, addFiles, removeFile }: {
   openPlugins: () => void; create: () => void; first: boolean; mobile: boolean; tab: Tab; change: (value: string) => void; send: (prompt: string) => void; cancel: () => void;
   files: Attachment[]; addFiles: (files: File[]) => void; removeFile: (id: string) => void;
@@ -237,9 +271,10 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
   }, []);
   const editing = !!tab.editPrompt;
   const [dismissed, setDismissed] = useState<Tab["clarification"]>();
-  const sheet = mobile && !!tab.canvas;
+  const asking = !!tab.clarification && !tab.busy;
+  const sheet = mobile && (!!tab.canvas || asking);
   const [minimized, minimize] = useState(false);
-  const shown = (editing && !(sheet && minimized)) || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && (!tab.canvas || dismissed !== tab.clarification))));
+  const shown = (editing && !(sheet && minimized)) || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && dismissed !== tab.clarification)));
   const thread = useRef<HTMLDivElement>(null);
   const wasEditing = useRef(false);
   const readyBeforeEdit = useRef(tab.generationReady);
@@ -329,7 +364,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
       window.visualViewport?.removeEventListener("resize", resize);
       document.fonts.removeEventListener("loadingdone", resize);
     };
-  }, [tab.draft, shown, mobile, sheet]);
+  }, [tab.draft, shown, mobile, sheet, asking]);
   const open = (focus = false) => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     setExpanded(true);
@@ -382,17 +417,21 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
   }
 
   const form = (
-      <form className="composer-form" inert={!shown} onSubmit={event => { event.preventDefault(); submit(tab.draft); }}>
-        {tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
+      <form className="composer-form" inert={!shown} onSubmit={event => {
+        event.preventDefault();
+        submit(asking ? String(new FormData(event.currentTarget).get("answer") ?? "") : tab.draft);
+      }}>
+        {(asking || tab.canvas) && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
           {tab.originalPrompt && <p className="edit-user">
             <span className="original-label">Исходный запрос</span>
             {tab.originalPrompt}
           </p>}
+          {tab.originalQuestion && (!asking || !!tab.edits?.length) && <p>{tab.originalQuestion}</p>}
           {tab.edits?.map(({ prompt, reply }, index) => <div key={index + prompt}>
             <p className="edit-user">{prompt}</p>
-            {reply && <p>{reply}</p>}
+            {reply && !(asking && index === tab.edits!.length - 1) && <p>{reply}</p>}
           </div>)}
-          {!editing && tab.clarification && !tab.edits?.length && <p>{tab.clarification.question}</p>}
+
           {editing && <div>
             <p className="edit-user">{tab.editPrompt}</p>
             <p key={tab.generationStage}>{tab.generationStage === "generating" ? "Вношу правки…" :
@@ -400,10 +439,11 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
           </div>}
         </div>}
         {sheet && (tab.error || voiceError) && <div className="chat-error" role="alert">{tab.error || voiceError}</div>}
+        {asking ? <Question key={tab.revision} tab={tab} submit={submit} change={change} /> :
         <AttachmentComposer openPlugins={first && mobile ? openPlugins : undefined} open={attachmentsOpen} touch={mobile} onOpen={setAttachmentsOpen} files={files} onAdd={addFiles} onRemove={removeFile}>
           <div className="composer-viewport">
             <textarea disabled={editing} ref={input} rows={1} value={tab.draft} aria-label={promptLabel}
-              aria-describedby={tab.clarification && !tab.canvas ? `clarification-${tab.id}` : undefined}
+
               placeholder={editing ? "Можно остановить правку" : promptLabel} maxLength={4000} autoComplete="off"
               onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
@@ -417,7 +457,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
             ? <button className="composer-end send" type="submit" aria-label="Отправить"><ArrowUp /></button>
             : <button className="composer-end" type="button" aria-label={recording ? "Остановить запись" : "Голосовой ввод"}
                 aria-pressed={recording} onClick={dictate}>{recording ? <StopCircle /> : <Icon name="mic" />}</button>}
-        </AttachmentComposer>
+        </AttachmentComposer>}
       </form>
   );
 
@@ -426,7 +466,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
       box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
       setAttachmentsOpen(false);
     }} />
-    <div ref={box} className="composer-anchor" data-editing={editing} data-chat={!!tab.canvas && shown} data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
+    <div ref={box} className="composer-anchor" data-editing={editing} data-chat={(asking || !!tab.canvas) && shown} data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
       onPointerEnter={event => { if (!mobile && !tab.busy && !first && event.pointerType === "mouse") open(); }}
       onPointerLeave={() => {
         if (!mobile && !first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
@@ -452,8 +492,10 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
       <div className="composer-morph" />
       <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
         hidden={first || shown || tab.busy} onClick={() => open(true)} />
+      {asking && !shown && !mobile && <button className="resume-question" type="button"
+        onClick={() => open()}>Ответить на вопрос</button>}
       {mobile && !first && (!editing || minimized) && <button ref={editButton} type="button" className="circle mobile-edit"
-        aria-label={tab.busy ? "Остановить генерацию" : "Доработать"}
+        aria-label={tab.busy ? "Остановить генерацию" : asking ? "Ответить" : "Доработать"}
         aria-expanded={tab.busy ? undefined : shown} inert={shown}
         onClick={() => {
           if (tab.busy) return cancel();
@@ -462,7 +504,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
           input.current?.focus({ preventScroll: true });
         }}>
           <span aria-hidden="true"><StopCircle />Остановить</span>
-          <span aria-hidden="true">Доработать</span>
+          <span aria-hidden="true">{asking ? "Ответить" : "Доработать"}</span>
         </button>}
       {mobile && !first && !tab.busy && !shown && <button type="button" className="circle mobile-new"
         aria-label="Новая задача" onClick={create}><Icon name="plus" /></button>}
@@ -679,10 +721,6 @@ export default function Workspace({ demo }: { demo: boolean }) {
         <section key={item.id} id={`panel-${item.id}`} aria-label={item.title} role="tabpanel" hidden={item.id !== active}
           className="canvas-task" aria-busy={!!item.busy}>
           {(item.canvas || item.preview || item.clarification || item.answer) && <div className="canvas-scroll">
-            {!item.busy && !item.canvas && item.clarification && <div className="clarification" role="status" id={`clarification-${item.id}`}>
-              <p>{item.clarification.plan}</p>
-              <p><strong>{item.clarification.question}</strong></p>
-            </div>}
             {!item.busy && item.web_report && !item.canvas && <WebResults report={item.web_report} sources={item.sources ?? []} />}
             {!item.busy && !item.canvas && !item.clarification && !item.web_report && item.answer && <p className="clarification">{item.answer}</p>}
             {(item.canvas || item.preview) && spec && <div className="canvas-content" data-loading={!!item.canvas && !!item.busy}>
