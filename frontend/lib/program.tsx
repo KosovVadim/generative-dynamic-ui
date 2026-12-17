@@ -174,7 +174,7 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
           setView(<div ref={root => {
             if (!root || started) return;
             started = true;
-            const selector = "button[data-action]:enabled";
+            const selector = "button[data-action]:enabled:not([aria-pressed=true])";
             const button = root.querySelector<HTMLButtonElement>(selector + ".fp-primary") ??
               root.querySelector<HTMLButtonElement>(selector);
             if (!button?.dataset.action) { setChecked(true); return; }

@@ -53,9 +53,11 @@ async def run_analyst(
             system += workspace.ROUTING
         system += (
             "\nReturn the smallest complete handoff. Give domain, interaction and one short intent. "
-            "Omit empty/default fields. Include all applicable constraints, blocking inputs, tool arguments, "
+            "Always emit rag_queries. Requests about local documents require a nonempty search query "
+            "even when web search is forbidden. Omit other empty/default fields. "
+            "Include all applicable constraints, blocking inputs, tool arguments, "
             "resolved/deferred keys and continuation flags. The builder sees the original request. "
-            "Do not generate example records, exercises, content or implementation in this step. "
+            "Leave generated examples, content and implementation to the builder unless the MCP schema requires rows. "
             "Keep supplied records and exact quantities. For program, overnight_itinerary or compact "
             "plans omit suggested_components; their compilers choose components."
         )

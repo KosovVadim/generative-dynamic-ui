@@ -136,3 +136,24 @@ async def test_completed_output_repairs_lost_stream_delta():
         result, _ = await client.complete_json("ui_generator", "system", "user",
                                                response_schema={"type": "object"}, on_message=lambda _: None)
         assert result == payload()
+
+
+async def test_grounding_contract_only_allows_included_documents():
+    from ai_engine.proxyapi import _analyst_schema
+    from ai_engine.schemas import SourceRef
+
+    assert "rag_queries" in _analyst_schema()["required"]
+    client = AsyncMock(supports_schema=True)
+    client.complete_json.return_value = (payload(), {"input_tokens": 9000, "output_tokens": 800})
+    for sid in ("real", "another"):
+        sources = [SourceRef(source_id="excluded", doc_id="a", title="A", excerpt="abc " * 40000),
+                   SourceRef(source_id=sid, doc_id="b", title="B", page=2, excerpt="proof")]
+        await run_ui_generator(
+            AgentRequest(session_id="test", query="Read local documents [excluded] (a, page 1)"),
+            AnalysisResult(domain="custom", intent="list", suggested_components=["CheckBox"]),
+            get_catalog(), sources, {}, client, TokenBudgetManager(max_input_tokens=42000),
+        )
+        call = client.complete_json.await_args.kwargs
+        citations = call["response_schema"]["properties"]["citations"]
+        assert citations["items"]["properties"]["source_id"]["enum"] == [sid]
+        assert "proof" in call["user_prompt"]

@@ -58,6 +58,7 @@ def build_ui_generator_user_message(
     sources: list[SourceRef],
     tool_results: dict[str, Any],
     max_context_tokens: int,
+    included_sources: list[str] | None = None,
 ) -> str:
     """Assemble UI Generator context within remaining token budget."""
     # The analyst's domain is a design hint. Mixed tasks need the same catalog as validation.
@@ -104,6 +105,8 @@ def build_ui_generator_user_message(
             tentative = "\n\n".join(sections + ["\n".join(rag_lines + [candidate])])
             if count_tokens(tentative) <= max_context_tokens:
                 rag_lines.append(candidate)
+                if included_sources is not None:
+                    included_sources.append(src.source_id)
         if len(rag_lines) > 1:
             sections.append("\n".join(rag_lines))
 

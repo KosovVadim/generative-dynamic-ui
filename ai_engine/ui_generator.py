@@ -122,6 +122,12 @@ async def run_ui_generator(
                                                  feedback=validation_feedback, rejected_source=rejected_source)
         catalog = projected_catalog(catalog, analysis, request)
         schema = ui_schema(catalog, creating=not request.current_ui_spec)
+        if sources:
+            system_prompt += (
+                "\nUse the supplied document excerpts for factual claims. Cite the exact source_id of "
+                "each excerpt used in citations, with its supporting fact in note. The host links the "
+                "original page or section. Never invent links. Say what is missing if unsupported."
+            )
         options["response_schema"] = schema
         # Count schema tokens on both calls. Reserve room for feedback and tokenizer drift.
         if not validation_feedback and budget.remaining_calls() > 1:
@@ -174,6 +180,7 @@ async def run_ui_generator(
     if validation_feedback:
         feedback = _repair_feedback(validation_feedback)
     max_context = available - sys_tokens - budget.estimate_text_tokens(feedback) - 100
+    visible_ids: list[str] = []
     user_msg = build_ui_generator_user_message(
         request=request,
         analysis=analysis,
@@ -181,7 +188,16 @@ async def run_ui_generator(
         sources=sources,
         tool_results=tool_results,
         max_context_tokens=max_context,
+        included_sources=visible_ids,
     )
+    if schema_cost and sources:
+        # Restrict references to excerpts that actually fit the context for this call.
+        citations = schema["properties"]["citations"]
+        if visible_ids:
+            citations["items"]["properties"]["source_id"] = {"type": "string", "enum": visible_ids}
+            sys_tokens += budget.estimate_text_tokens(json.dumps(visible_ids))
+        else:
+            citations["maxItems"] = 0
     if rejected_messages and validation_feedback:
         draft = wrap_untrusted("rejected_messages", json.dumps(
             rejected_messages, ensure_ascii=False, separators=(",", ":")))

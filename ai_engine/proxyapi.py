@@ -13,7 +13,11 @@ from ai_engine.schemas import AnalysisResult
 def _analyst_schema():
     schema = AnalysisResult.model_json_schema()
     schema["properties"]["interaction"].pop("default", None)
-    schema["required"].append("interaction")
+    schema["required"].extend(["interaction", "rag_queries"])
+    schema["properties"]["rag_queries"]["description"] = (
+        "One concise retrieval query for requested local documents or knowledge base. "
+        "Use [] only when no document lookup is needed."
+    )
     return schema
 
 
