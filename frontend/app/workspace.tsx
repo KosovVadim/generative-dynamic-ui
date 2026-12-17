@@ -611,7 +611,11 @@ export default function Workspace({ demo }: { demo: boolean }) {
       setLeft(false);
       setRight(false);
     }
-    if (!demo && !tab.canvas && prompt.trim()) prepareProgram();
+    if (!demo && !tab.canvas && prompt.trim()) {
+      prepareProgram();
+      // Fetch the renderer while the model is working, before the first preview.
+      void import("../lib/surface").catch(() => {});
+    }
     void app.submit(active, byok, prompt, options);
   }
 
