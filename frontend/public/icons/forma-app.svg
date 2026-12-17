@@ -1,11 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
   <defs>
-    <path id="piece" transform="translate(-89 -1791.5)" d="M149.084 1822.6C152.555 1824.6 153.745 1829.04 151.74 1832.51L140.854 1851.37C138.85 1854.84 134.411 1856.03 130.94 1854.02L126.804 1851.63C126.553 1851.49 126.563 1851.12 126.809 1850.96C127.68 1850.42 128.433 1849.65 128.983 1848.7C130.787 1845.58 129.717 1841.58 126.592 1839.78C123.468 1837.98 119.473 1839.05 117.67 1842.17C117.12 1843.12 116.837 1844.16 116.799 1845.18C116.788 1845.47 116.471 1845.67 116.22 1845.52L112.084 1843.14C108.613 1841.13 107.424 1836.69 109.428 1833.22L112.178 1828.46C112.323 1828.21 112.129 1827.89 111.839 1827.88C110.811 1827.84 109.778 1827.56 108.825 1827.01C105.701 1825.2 104.631 1821.21 106.434 1818.08C108.238 1814.96 112.233 1813.89 115.357 1815.69C116.31 1816.24 117.071 1817 117.619 1817.87C117.773 1818.11 118.144 1818.12 118.29 1817.87L120.314 1814.37C122.318 1810.89 126.757 1809.7 130.228 1811.71L149.084 1822.6Z"/>
-    <linearGradient id="graphite" gradientUnits="userSpaceOnUse" x1="17" y1="15" x2="59" y2="61">
-      <stop stop-color="#d3d4d6"/>
-      <stop offset=".32" stop-color="#818389"/>
-      <stop offset=".74" stop-color="#1b1d20"/>
-      <stop offset="1" stop-color="#595b61"/>
+    <path id="piece" d="M17 24 L31 21 L30 15 L38 10 L47 13 L50 20 L62 18
+      L65 31 L72 34 L73 42 L67 48 L62 47 L64 62 L46 68 L42 59
+      L34 56 L27 62 L28 69 L19 68 L11 50 L20 45 L20 39 L13 35 Z"/>
+    <linearGradient id="emerald" gradientUnits="userSpaceOnUse" x1="17" y1="15" x2="59" y2="61">
+      <stop stop-color="#c7ffb2"/>
+      <stop offset=".25" stop-color="#3edc86"/>
+      <stop offset=".76" stop-color="#009465"/>
+      <stop offset="1" stop-color="#3edc86"/>
     </linearGradient>
     <linearGradient id="soft-light" gradientUnits="userSpaceOnUse" x1="17" y1="18" x2="51" y2="45">
       <stop stop-color="white"/>
@@ -24,7 +26,7 @@
       <rect width="80" height="80" fill="url(#sharp-light)"/>
     </mask>
     <filter id="blur" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.25"/>
+      <feGaussianBlur stdDeviation="1.8"/>
     </filter>
     <filter id="grain" color-interpolation-filters="sRGB">
       <feTurbulence baseFrequency=".8" numOctaves="3" seed="6"/>
@@ -35,7 +37,7 @@
     </filter>
   </defs>
   <rect width="80" height="80" fill="#f9f9f9"/>
-  <g fill="url(#graphite)">
+  <g fill="url(#emerald)">
     <g mask="url(#soft)"><use href="#piece" filter="url(#blur)"/></g>
     <g mask="url(#sharp)"><use href="#piece" filter="url(#grain)"/></g>
   </g>
