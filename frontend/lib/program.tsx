@@ -140,6 +140,8 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
     try { w = takeProgramWorker(); } catch { setFailed(true); return; }
     setChecked(false);
     setWarning("");
+    const screen = window.matchMedia("(max-width: 670px)");
+    const layout = () => screen.matches ? "compact" : "wide";
     let snapshot = current.current.state;
     let refresh = false;
     let previousHtml = "";
@@ -154,7 +156,8 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
       busy = true;
       timer = window.setTimeout(fail, 6000);
       w.postMessage({source, state: snapshot, action,
-        fields: selection.current === undefined ? fields : {...fields, selectedId: selection.current}});
+        fields: {...fields, formaLayout: layout(),
+          ...(selection.current === undefined ? {} : {selectedId: selection.current})}});
 
     };
     w.onmessage = ({data}) => {
@@ -207,7 +210,7 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
             };
             const fields = readFields(root, button);
             if (selection.current !== undefined) fields.selectedId = selection.current;
-            w.postMessage({source, state: snapshot, action: button.dataset.action, fields});
+            w.postMessage({source, state: snapshot, action: button.dataset.action, fields: {...fields, formaLayout: layout()}});
           }}>{content}</div>);
         } else setView(<div>{content}</div>);
         if (revision > 1 && data.state !== current.current.state) current.current.save(data.state);
@@ -216,7 +219,12 @@ export function Program({source, state, save, selectedId}: {selectedId?: string;
     };
     setFailed(false);
     run.current("", {});
-    return () => { clearTimeout(timer); w.terminate(); run.current = null; };
+    const redraw = () => run.current?.("", {});
+    if (source.includes("formaLayout")) screen.addEventListener("change", redraw);
+    return () => {
+      screen.removeEventListener("change", redraw);
+      clearTimeout(timer); w.terminate(); run.current = null;
+    };
   }, [source]);
   useEffect(() => {
     if (selection.current === selectedId) return;

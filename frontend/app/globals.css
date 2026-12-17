@@ -1115,3 +1115,7 @@ button img { pointer-events: none; }
   }
   .start-question .ask-card { max-height:calc(100dvh - var(--mobile-keyboard, 0px) - var(--mobile-bottom) - 78px); }
 }
+.edit-thread .adapt-layout {
+  align-self:center; padding:11px 16px; border-radius:99px; font-size:14px;
+  background:var(--paper); color:var(--ink); box-shadow:0 2px 14px #15181b0a;
+}

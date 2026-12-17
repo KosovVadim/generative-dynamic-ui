@@ -225,6 +225,7 @@ class TeamAgent:
             session_id=context["chat_id"],
             user_id=context["profile_id"],
             preferences=dict(preferences),
+            display=context.get("display"),
             use_documents=context.get("use_documents", True),
             params_version=context["revision"],
             history=context["history"],

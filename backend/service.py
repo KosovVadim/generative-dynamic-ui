@@ -190,6 +190,8 @@ class Workbench:
                 ],
                 "canvas": chat["canvas"],
             }
+            if turn.display:
+                context["display"] = turn.display.model_dump()
             if not turn.use_documents:
                 context["use_documents"] = False
             if history and history[-1].get("clarification"):
@@ -212,6 +214,8 @@ class Workbench:
                 "metrics": metrics,
                 "created": int(time.time()),
             }
+            if result.a2ui and turn.display:
+                entry["layout"] = turn.display.layout
             if result.clarification:
                 entry["clarification"] = result.clarification.model_dump()
                 if isinstance(result, TeamResult) and result.clarification_state:
@@ -237,6 +241,8 @@ class Workbench:
                 "sources": sources,
                 "a2ui": result.a2ui,
             }
+            if "layout" in entry:
+                response["layout"] = entry["layout"]
             if result.clarification:
                 response["clarification"] = entry["clarification"]
                 if "questions_left" in entry:

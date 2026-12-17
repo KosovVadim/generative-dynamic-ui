@@ -433,6 +433,13 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
             {reply && !(asking && index === tab.edits!.length - 1) && <p>{reply}</p>}
           </div>)}
 
+          {!editing && !asking && !tab.draft && tab.generatedLayout &&
+            tab.generatedLayout !== (mobile ? "compact" : "wide") &&
+            <button type="button" className="adapt-layout" onClick={() => {
+              change("Адаптируй компоновку под " + (mobile ? "телефон" : "широкий экран") +
+                ". Сохрани все данные, функции и текущее состояние.");
+              input.current?.focus();
+            }}>Адаптировать под {mobile ? "телефон" : "широкий экран"}</button>}
           {editing && <div>
             <p className="edit-user">{tab.editPrompt}</p>
             <p key={tab.generationStage}>{tab.generationStage === "generating" ? "Вношу правки…" :

@@ -731,3 +731,5 @@
 /* Keep small diagram labels legible without changing SVG pointer coordinates. */
 .forma-program .fp-detail { max-width:100%; min-width:0; }
 .forma-program .fp-detail svg.fp-scene { min-width:600px; max-height:none; }
+/* A caption above a tappable shape must not intercept its pointer events. */
+.fp-scene text:not([data-action], [data-drag], [data-action] *, [data-drag] *) { pointer-events:none; }

@@ -36,6 +36,7 @@ export type Workspace = {
   answer?: string;
   clarification?: Clarification;
   web_report?: WebReport;
+  generatedLayout?: "compact" | "wide";
   originalPrompt?: string;
   originalQuestion?: string;
   questionsLeft?: number;

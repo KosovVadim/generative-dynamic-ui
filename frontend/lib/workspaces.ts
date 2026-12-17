@@ -290,6 +290,7 @@ export function useWorkspaces(demo: boolean) {
             ...(!job.cancelled && reply(event.clarification?.question || event.answer?.trim() ||
               (changed ? "Готово" : "Изменений нет"), event.clarification?.question)),
             canvas: complete,
+            generatedLayout: event.layout ?? tab.generatedLayout,
             showGuide: !tab.canvas && changed && !job.cancelled,
             revision: event.revision ?? tab.revision,
             sources: event.clarification ? sources : event.sources ?? sources,

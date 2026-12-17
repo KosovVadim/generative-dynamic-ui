@@ -22,6 +22,27 @@ from ai_engine.web_research import flight_planner_canvas, generate_web_plan
 from shared.generation_limits import UI_RESPONSE_TOKENS
 
 
+def display_instructions(request: AgentRequest) -> str:
+    display = request.display
+    if not display:
+        return ""
+    layout = (
+        "Design mobile first. Put the result and main action within thumb reach. Stack controls and "
+        "details, use short labels and one card per row. Avoid sideways scrolling, tiny text and hover. "
+        "Use a portrait viewBox for diagrams and wrap groups into rows with generous hit areas."
+        if display.layout == "compact" else
+        "Design for wide screens. Place related controls beside the live result when useful. "
+        "Keep reading widths comfortable and allow columns to stack."
+    )
+    return (
+        "\n" + display.brief() + " " + layout +
+        " Preserve all requested functions, data and initial content. For CodeBlock, f.formaLayout "
+        "is 'compact' or 'wide' on every render. Use it for layout only when geometry or navigation "
+        "needs to change. Use one shared state and handlers. Never reset data on resize. "
+        "A2UI outside CodeBlock uses responsive Layout, not JS."
+    )
+
+
 class RejectedProgram(LLMOutputParseError):
     """Keep the draft within the same turn, separate from diagnostic messages."""
 
@@ -99,7 +120,7 @@ async def run_ui_generator(
                                                "parameters": {k: v for k, v in analysis.parameters.items()
                                                               if k not in ("mcp", "fields")}})
         domain = ""
-    system_prompt = build_ui_system_prompt(domain)
+    system_prompt = build_ui_system_prompt(domain) + display_instructions(request)
     if "web_search" in tool_results:
         system_prompt += (
             "\nUse the verified web findings to build the requested plan. Use only these findings for claims "
@@ -294,7 +315,7 @@ async def _generate_itinerary(request, analysis, catalog, client, budget, feedba
 
 async def _generate_workspace(request, analysis, catalog, client, budget, model, on_message, *, feedback=None, rejected_source=None):
     schema = model.model_json_schema()
-    system = workspace.instructions(model)
+    system = workspace.instructions(model) + display_instructions(request)
     if feedback:
         system += "\nCheck first render with empty state and a second render with JSON state. Use local function declarations only, never assign functions to s. Fix invalid syntax or mismatched actions. Use plain data-action verbs with data-id and data-val read via f.id and f.val. Return a shorter complete JS body with a final return. Use single-quoted HTML attributes."
     prompt = build_analyst_user_message(request) + wrap_untrusted("analysis", analysis.model_dump_json(exclude_defaults=True))

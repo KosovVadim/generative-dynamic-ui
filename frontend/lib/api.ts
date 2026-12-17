@@ -1,10 +1,23 @@
 import type { CatalogSpec, Clarification, Message, Model, Proposal, Source, WebReport, Workspace } from "./protocol";
 
+type LayoutMode = "compact" | "wide";
+
+function displayContext() {
+  const panel = document.querySelector<HTMLElement>(".canvas-task:not([hidden])");
+  const width = panel?.clientWidth || document.documentElement.clientWidth;
+  return {
+    width: Math.max(1, Math.min(1000, width) - 8),
+    layout: matchMedia("(max-width: 670px)").matches ? "compact" : "wide",
+    pointer: matchMedia("(pointer: coarse)").matches ? "touch" : "fine",
+  };
+}
+
 type ChatResponse = Workspace & {
-  history?: { message: string; sources?: Source[]; answer?: string; clarification?: Clarification; questions_left?: number; web_report?: WebReport }[];
+  history?: { layout?: LayoutMode; message: string; sources?: Source[]; answer?: string; clarification?: Clarification; questions_left?: number; web_report?: WebReport }[];
 };
 type Run = { run_id: string; events: string };
 export type RunEvent = {
+  layout?: LayoutMode;
   stage: "started" | "analyzing" | "searching" | "generating" | "preview" | "a2ui" |
     "sources" | "confirmation_required" | "completed" | "cancelled" | "error";
   a2ui?: Message[];
@@ -110,6 +123,7 @@ export class Api {
     const latest = history?.at(-1);
     return {
       ...chat,
+      generatedLayout: history?.findLast(turn => turn.layout)?.layout,
       originalPrompt: history?.[0]?.message,
       originalQuestion: history?.[0]?.clarification?.question,
       edits: history?.slice(1).map(turn => ({
@@ -140,7 +154,7 @@ export class Api {
   }
 
   turn = (id: string, revision: number, message: string, byok?: BYOK, options?: ContextOptions) =>
-    this.request<Run>("/api/turn", "POST", { chat_id: id, revision, request_id: crypto.randomUUID(), message, byok, ...options });
+    this.request<Run>("/api/turn", "POST", { chat_id: id, revision, request_id: crypto.randomUUID(), message, byok, display: displayContext(), ...options });
 
   cancel = (runId: string) => this.request("/api/cancel", "POST", { run_id: runId });
   decide = (id: string, approve: boolean) => this.request("/api/decision", "POST", { id, choice: approve ? "approve" : "reject" });

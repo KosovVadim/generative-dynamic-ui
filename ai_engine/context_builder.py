@@ -23,6 +23,8 @@ def build_analyst_user_message(request: AgentRequest) -> str:
         "User request overrides preferences:",
         wrap_untrusted("user_query", request.query),
     ]
+    if request.display:
+        parts.append(request.display.brief())
     if request.preferences:
         parts.append("Saved user preferences (apply only if not overridden by query):")
         parts.append(wrap_untrusted("user_preferences", json.dumps(request.preferences, ensure_ascii=False)))

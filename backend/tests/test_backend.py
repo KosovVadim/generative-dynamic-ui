@@ -1043,9 +1043,11 @@ def test_turn_context_controls(client, agent):
     response = client.post("/api/turn", json={
         "chat_id": chat(client), "revision": 0, "request_id": "filtered", "message": "test",
         "use_memory": False, "use_documents": False,
+        "display": {"width": 358, "layout": "compact", "pointer": "touch"},
     })
     events(client, response.json())
     assert agent.calls[-1]["preferences"] == [{"category": "instructions", "value": "instructions"}]
+    assert agent.calls[-1]["display"] == {"width": 358, "layout": "compact", "pointer": "touch"}
     assert agent.calls[-1]["use_documents"] is False
     events(client, start(client, chat(client)))
     assert len(agent.calls[-1]["preferences"]) == 2

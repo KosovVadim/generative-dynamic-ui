@@ -36,6 +36,17 @@ class ClarificationState(BaseModel):
     generate_canvas: bool = False
 
 
+class DisplayContext(BaseModel):
+    model_config = {"extra": "forbid", "strict": True}
+
+    width: int = Field(ge=1, le=1000)
+    layout: Literal["compact", "wide"]
+    pointer: Literal["touch", "fine"]
+
+    def brief(self) -> str:
+        return f"Current display: {self.layout}, {self.width} CSS px of usable canvas, {self.pointer} input."
+
+
 class AgentRequest(BaseModel):
     """Input request from Backend/CLI to the Agent Loop."""
 
@@ -43,6 +54,7 @@ class AgentRequest(BaseModel):
     user_id: str = "demo-user"
     query: str = Field(min_length=1, max_length=4000)
     use_documents: bool = True
+    display: DisplayContext | None = None
     preferences: dict[str, Any] = Field(default_factory=dict)
     history: list[dict[str,str]] = Field(default_factory=list)
     previous_clarification: Clarification | None = None

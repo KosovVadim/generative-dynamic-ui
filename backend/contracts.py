@@ -12,7 +12,7 @@ from pydantic import (
     model_validator,
 )
 
-from ai_engine.schemas import ClarificationState
+from ai_engine.schemas import ClarificationState, DisplayContext
 from ai_engine.web_research import WebReport
 from shared.clarification import Clarification
 from tools.web_search import WebPage
@@ -42,6 +42,7 @@ class BYOK(Strict):
 
 
 class Turn(Strict):
+    display: DisplayContext | None = None
     use_memory: bool = True
     use_documents: bool = True
     chat_id: Key
