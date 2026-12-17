@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: "Forma",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Forma", statusBarStyle: "black-translucent" },
-  icons: { icon: "/icons/forma-app.svg", apple: "/icons/forma-192.png?v=3" },
+  icons: { icon: "/icons/forma-app.svg", apple: "/icons/forma-192.png?v=4" },
   description: "Интерактивные рабочие пространства",
 };
 
