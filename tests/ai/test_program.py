@@ -94,3 +94,14 @@ def test_optional_native_companions(subjects):
     assert canvas["components"]["root"]["component"] == "Layout"
     assert ("photos" in canvas["components"]) == ("article" in subjects[0])
     assert ("map" in canvas["components"]) == ("lat" in subjects[0])
+
+
+@pytest.mark.asyncio
+async def test_numeric_choice_cannot_equal_string_column():
+    from ai_engine.program import check_syntax
+
+    source = "const data=[['X','Y'],['A','B']];s.i=Number(f.val);const ok=s.i===data[k][1];"
+    with pytest.raises(ValueError, match="Numeric selection"):
+        await check_syntax(source)
+    await check_syntax(source.replace("s.i===", "options[s.i]==="))
+    await check_syntax(source.replace("'B'", "1"))

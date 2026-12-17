@@ -67,7 +67,29 @@ class Program(Record):
         return dict(messages=[dict(version="1.0", createSurface=surface)], summary="", citations=[])
 
 
+def _check_numeric_selection(source: str) -> None:
+    # Only infer types for a leading literal matrix of strings and an immediate
+    # comparison. Never evaluate guest expressions or guess mixed column types.
+    table = re.match(r"\s*const\s+(\w+)\s*=\s*\[\s*\[", source)
+    if not table:
+        return
+    name = re.escape(table[1])
+    mismatch = re.search(
+        r"\b(s\.\w+)\s*=\s*Number\(\s*f\.\w+\s*\)\s*;\s*"
+        r"(?:(?:const|let)\s+\w+\s*=\s*)?\1\s*===\s*"
+        + name + r"\s*\[\w+\]\s*\[\d+\](?=\s*[;,)])", source,
+    )
+    if not mismatch:
+        return
+    literal = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
+    row = rf"\[\s*{literal}(?:\s*,\s*{literal})*\s*\]"
+    matrix = re.match(rf"\[\s*{row}(?:\s*,\s*{row})*\s*\]\s*;", source[source.index("["):])
+    if matrix and not re.search(name + r"\[[^\n;]+?\]\s*=(?!=)", source[:mismatch.start()]):
+        raise ValueError("Numeric selection compared to text. Compare the selected option text to the stored string.")
+
+
 async def check_syntax(source: str) -> None:
+    _check_numeric_selection(source)
     # State crosses a JSON boundary on every click. Methods cannot survive it.
     if re.search(r"(?m)^[ \t]*s\.[A-Za-z_$][\w$]*\s*=\s*(?:function\b|(?:\([^()\n]*\)|[\w$]+)\s*=>)", source):
         raise ValueError("Keep functions outside JSON state")
@@ -120,11 +142,6 @@ Examples of effects, not layouts to copy:
 - Starting a new evaluation reuses the cases and freezes the previous results. Flag a regression only after a previous pass and a current failure. Show pending until comparison is possible.
 Pick the effect that matters in this request. Test it mentally with two successive actions, a rejected action and reopening. Keep these checks private.
 """ + INTERACTIONS + """Design the repeated task like a specialist app. Imagine the user coming back tomorrow. Open on the thing they work on, ready to act. Preserve supplied data. Use the user's language. Omit the app title, tutorials, KPI headers and redundant captions. One clear next action. Use short verbs.
-Choose layout by the interaction. Use div class='focus' for a single task (h2 is the prompt, thin progress, inputs, feedback, next). Withhold solutions until an attempt. For choosing, show the actual alternatives on buttons. Keep stable IDs and use the exact same option value for rendering, handling and validation. For scored choices define explicit rows [neutralPrompt,options,key,reason] FIRST. No solution hints in prompt or styling. Use the same row for scoring and display:
-const [question,options,key,reason]=rows[s.order[s.pos]];
-if(action==='pick' && s.pick==null) s.pick=Number(f.val);
-const buttons=options.map((v,i)=>`<button data-action='pick' data-val='${i}'>${esc(v)}</button>`).join('');
-const feedback=s.pick==null?'':(s.pick===key?'✓ ':'✗ ')+esc(options[key])+' · '+esc(reason);
-Reset s.pick on advance. Never compare to a constant or task index. Vary keys. Check options[key] against reason for each row. Use class='split' for a main pane with a smaller contextual editor. For stage workflows use <div class='board'> with one <div data-group='Stage name'> per stage. Inside each group render ONLY direct <article> children, one per matching record with its own inline action. The renderer adds the heading, live count and empty treatment. Do not repeat them. Use this pattern also for other grouped card collections where counts matter.
+Choose layout by the interaction. Use div class='focus' for a single task (h2 is the prompt, thin progress, inputs, feedback, next). Withhold solutions until an attempt. For choosing, show the actual alternatives on buttons. Keep stable IDs and use the exact same option value for rendering, handling and validation. For scored choices use [neutralPrompt,options,correctText,reason]. Keep solutions hidden until an attempt. Store selected text, not an index: if(action==='pick') s.choice=options[Number(f.val)]; const ok=s.choice===correctText; Render those same options with data-val equal to their index. Each correctText must occur exactly once among options. Vary positions. Reset choice on advance. Use class='split' for a main pane with a smaller contextual editor. For stage workflows use <div class='board'> with one <div data-group='Stage name'> per stage. Inside each group render ONLY direct <article> children, one per matching record with its own inline action. The renderer adds the heading, live count and empty treatment. Do not repeat them. Use this pattern also for other grouped card collections where counts matter.
 Separate stage labels from movable records. "Alpha in review, Beta in drafts" seeds two records with those titles and stages. Never store titles as metadata on stages. Use ONE array with stable IDs, filter by stage after each action and derive all summaries from it. Verify the named items can each be moved on first open. Keep the creation form compact. Give a useful forward action a short destination label and a quiet way back. For comparisons highlight changes by the affected items. Reserve tables for actual cross-row comparison. Hide history, setup and secondary statistics inside <details><summary>...</summary>...</details>. Keep creation and editing close to the item. Never require retyping a known value.
 Classes: grid (responsive equal columns), stack (tight vertical), toolbar (spread), row (inline, wraps), segments (related choices with one active), badge, muted, success, error. Buttons are quiet by default. Give one action class='primary' per task. Use secondary or quiet for lesser actions and active for selected. Pair data-icon with a short label or aria-label. Keep actions reachable on narrow screens. Confirm destructive bulk actions. Derive results from s, check invalid input, show concise feedback, preserve drafts on errors. Simulate the core flow and next visit. Keep code concise."""
