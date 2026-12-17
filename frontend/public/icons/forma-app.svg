@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="32" y1="0" x2="497" y2="512">
+      <stop stop-color="#f0fbff"/>
+      <stop offset=".56" stop-color="#e4e9ff"/>
+      <stop offset="1" stop-color="#f6ddff"/>
+    </linearGradient>
+    <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="153" y1="91" x2="345" y2="378">
+      <stop stop-color="#85ffdf"/>
+      <stop offset=".28" stop-color="#35d7ed"/>
+      <stop offset=".52" stop-color="#4367f8"/>
+      <stop offset=".78" stop-color="#7441ee"/>
+      <stop offset="1" stop-color="#fb78d2"/>
+    </linearGradient>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="120" y1="220" x2="380" y2="326">
+      <stop stop-color="#4276df"/>
+      <stop offset=".56" stop-color="#3831a9"/>
+      <stop offset="1" stop-color="#9e3dcc"/>
+    </linearGradient>
+    <linearGradient id="glint" gradientUnits="userSpaceOnUse" x1="140" y1="120" x2="325" y2="340">
+      <stop stop-color="#ecffff" stop-opacity=".94"/>
+      <stop offset=".6" stop-color="#ffffff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#ffd8fb" stop-opacity=".65"/>
+    </linearGradient>
+    <path id="piece" d="M143 157 Q133 157 133 169 L133 217 Q133 226 143 222
+      C161 210 181 222 181 244 C181 266 160 278 143 267 Q133 261 133 272
+      L133 334 Q133 350 149 350 L214 350 Q225 350 220 340
+      C209 321 222 299 244 299 C266 299 278 321 267 340 Q262 350 273 350
+      L329 350 Q345 350 345 334 L345 282 Q345 272 355 276
+      C379 288 399 271 399 249 C399 227 378 210 355 222 Q345 227 345 216
+      L345 173 Q345 157 329 157 L267 157 Q257 157 262 148
+      C274 125 257 104 234 104 C211 104 195 126 206 148 Q211 157 201 157 Z"/>
+  </defs>
+  <rect width="512" height="512" fill="url(#tile)"/>
+  <g transform="rotate(-14 256 256)">
+    <use href="#piece" transform="translate(0 29)" fill="#5750ae" opacity=".13"/>
+    <use href="#piece" transform="translate(0 15)" fill="url(#edge)"/>
+    <use href="#piece" fill="url(#face)" stroke="url(#glint)" stroke-width="3"/>
+  </g>
+</svg>
