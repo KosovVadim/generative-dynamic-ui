@@ -1,40 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="89 1789 80 80">
   <defs>
-    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="32" y1="0" x2="497" y2="512">
-      <stop stop-color="#f0fbff"/>
-      <stop offset=".56" stop-color="#e4e9ff"/>
-      <stop offset="1" stop-color="#f6ddff"/>
+    <linearGradient id="graphite" gradientUnits="userSpaceOnUse" x1="112" y1="1810" x2="144" y2="1855">
+      <stop stop-color="#45474b"/>
+      <stop offset=".75" stop-color="#191b1e"/>
     </linearGradient>
-    <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="153" y1="91" x2="345" y2="378">
-      <stop stop-color="#85ffdf"/>
-      <stop offset=".28" stop-color="#35d7ed"/>
-      <stop offset=".52" stop-color="#4367f8"/>
-      <stop offset=".78" stop-color="#7441ee"/>
-      <stop offset="1" stop-color="#fb78d2"/>
-    </linearGradient>
-    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="120" y1="220" x2="380" y2="326">
-      <stop stop-color="#4276df"/>
-      <stop offset=".56" stop-color="#3831a9"/>
-      <stop offset="1" stop-color="#9e3dcc"/>
-    </linearGradient>
-    <linearGradient id="glint" gradientUnits="userSpaceOnUse" x1="140" y1="120" x2="325" y2="340">
-      <stop stop-color="#ecffff" stop-opacity=".94"/>
-      <stop offset=".6" stop-color="#ffffff" stop-opacity=".12"/>
-      <stop offset="1" stop-color="#ffd8fb" stop-opacity=".65"/>
-    </linearGradient>
-    <path id="piece" d="M143 157 Q133 157 133 169 L133 217 Q133 226 143 222
-      C161 210 181 222 181 244 C181 266 160 278 143 267 Q133 261 133 272
-      L133 334 Q133 350 149 350 L214 350 Q225 350 220 340
-      C209 321 222 299 244 299 C266 299 278 321 267 340 Q262 350 273 350
-      L329 350 Q345 350 345 334 L345 282 Q345 272 355 276
-      C379 288 399 271 399 249 C399 227 378 210 355 222 Q345 227 345 216
-      L345 173 Q345 157 329 157 L267 157 Q257 157 262 148
-      C274 125 257 104 234 104 C211 104 195 126 206 148 Q211 157 201 157 Z"/>
   </defs>
-  <rect width="512" height="512" fill="url(#tile)"/>
-  <g transform="rotate(-14 256 256)">
-    <use href="#piece" transform="translate(0 29)" fill="#5750ae" opacity=".13"/>
-    <use href="#piece" transform="translate(0 15)" fill="url(#edge)"/>
-    <use href="#piece" fill="url(#face)" stroke="url(#glint)" stroke-width="3"/>
-  </g>
+  <rect x="89" y="1789" width="80" height="80" fill="#f9f9f9"/>
+  <path d="M149.084 1822.6C152.555 1824.6 153.745 1829.04 151.74 1832.51L140.854 1851.37C138.85 1854.84 134.411 1856.03 130.94 1854.02L126.804 1851.63C126.553 1851.49 126.563 1851.12 126.809 1850.96C127.68 1850.42 128.433 1849.65 128.983 1848.7C130.787 1845.58 129.717 1841.58 126.592 1839.78C123.468 1837.98 119.473 1839.05 117.67 1842.17C117.12 1843.12 116.837 1844.16 116.799 1845.18C116.788 1845.47 116.471 1845.67 116.22 1845.52L112.084 1843.14C108.613 1841.13 107.424 1836.69 109.428 1833.22L112.178 1828.46C112.323 1828.21 112.129 1827.89 111.839 1827.88C110.811 1827.84 109.778 1827.56 108.825 1827.01C105.701 1825.2 104.631 1821.21 106.434 1818.08C108.238 1814.96 112.233 1813.89 115.357 1815.69C116.31 1816.24 117.071 1817 117.619 1817.87C117.773 1818.11 118.144 1818.12 118.29 1817.87L120.314 1814.37C122.318 1810.89 126.757 1809.7 130.228 1811.71L149.084 1822.6Z" transform="translate(0 -2.5)" fill="none"
+    stroke="url(#graphite)" stroke-width="4.8" stroke-linejoin="round"/>
 </svg>
