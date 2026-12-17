@@ -1,12 +1,10 @@
 import hashlib
 import os
-from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import httpx
-from pypdf import PdfReader
-from pypdf.errors import PyPdfError
+import pymupdf
 
 from .contracts import event_adapter
 from .domain import Problem
@@ -98,14 +96,16 @@ class Documents:
         body, _ = self.read(hit.version, hit.page, hit.section)
         if hit.page:
             try:
-                document = PdfReader(BytesIO(body))
-                if hit.page > len(document.pages):
-                    raise Problem("invalid_page")
-                text = document.pages[hit.page - 1].extract_text()
-                if " ".join(hit.excerpt.split()) not in " ".join(text.split()):
-                    raise Problem("invalid_excerpt")
-            except (PyPdfError, ValueError, IndexError):
-                raise Problem("invalid_pdf") from None
+                # Match rag.ingest._parse_pdf, including ligatures and column order.
+                with pymupdf.open(stream=body, filetype="pdf") as document:
+                    if hit.page > len(document):
+                        raise Problem("invalid_page")
+                    text = document[hit.page - 1].get_text("text")
+            except (pymupdf.FileDataError, ValueError, IndexError) as exc:
+                raise Problem("invalid_pdf") from exc
+            excerpt = " ".join(hit.excerpt.split())
+            if not excerpt or excerpt not in " ".join(text.split()):
+                raise Problem("invalid_excerpt")
         if hit.section and " ".join(hit.excerpt.split()) not in " ".join(body.decode().split()):
             raise Problem("invalid_excerpt")
         return hit.model_dump()
