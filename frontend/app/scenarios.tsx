@@ -43,7 +43,7 @@ export function Scenarios({ mobile, visible, choose }: {
   // Shuffle after hydration, once per new composer. Typing and resizing keep the order.
   const [scenarios, setScenarios] = useState<readonly typeof catalog[number][]>(catalog);
   useLayoutEffect(() => { setScenarios(shuffled()); }, []);
-  const introDone = useRef(false);
+  const hasAutoTurned = useRef(false);
   const position = useRef(0);
   const onChoose = useRef(choose);
   useLayoutEffect(() => { onChoose.current = choose; });
@@ -151,22 +151,30 @@ export function Scenarios({ mobile, visible, choose }: {
     }
     const controller = new AbortController();
     const options = { signal: controller.signal };
-    if (scenarios !== catalog && !introDone.current) {
-      const intro = window.setTimeout(() => {
-        introDone.current = true;
-        if (document.hidden || reduced.matches || node.closest("[data-motion=false]")) return;
-        // The right neighbour moves left along the top of the wheel.
-        goal = Math.round(pos) + 1;
-        wake();
-      }, 1100);
-      const cancelIntro = () => {
-        introDone.current = true;
-        clearTimeout(intro);
-      };
-      for (const event of ["pointerdown", "pointermove", "wheel", "focusin"]) {
-        node.addEventListener(event, cancelIntro, { ...options, once: true, passive: true });
+    if (scenarios !== catalog) {
+      const hover = window.matchMedia("(hover: hover)");
+      let autoTimer = 0;
+      function scheduleAutoTurn(delay: number) {
+        clearTimeout(autoTimer);
+        autoTimer = window.setTimeout(() => {
+          if (!document.hidden && !reduced.matches && !node?.closest("[data-motion=false]")
+            && !drag && !wheelTimer && !node?.contains(document.activeElement)
+            && !(hover.matches && node?.matches(":hover"))) {
+            // The right neighbour moves left along the top of the wheel.
+            hasAutoTurned.current = true;
+            goal = Math.round(pos) + 1;
+            wake();
+          }
+          scheduleAutoTurn(5500);
+        }, delay);
       }
-      controller.signal.addEventListener("abort", () => clearTimeout(intro));
+      scheduleAutoTurn(hasAutoTurned.current ? 5500 : 1100);
+      const postpone = () => scheduleAutoTurn(5500);
+      for (const event of ["pointerdown", "pointerup", "pointerleave", "wheel", "focusout"]) {
+        node.addEventListener(event, postpone, { ...options, passive: true });
+      }
+      document.addEventListener("visibilitychange", postpone, options);
+      controller.signal.addEventListener("abort", () => clearTimeout(autoTimer));
     }
     node.addEventListener("pointerdown", down, options);
     node.addEventListener("pointermove", move, options);
