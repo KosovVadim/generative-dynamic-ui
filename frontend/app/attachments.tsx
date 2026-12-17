@@ -49,6 +49,8 @@ export function AttachmentComposer({ openPlugins, open, touch, onOpen, files, on
   const suppressClick = useRef(false);
   const [dragHeight, setDragHeight] = useState<number>();
 
+  const expandedHeight = openPlugins ? 174 : 126;
+
   useLayoutEffect(() => {
     const node = shell.current;
     const inputRow = row.current;
@@ -61,7 +63,7 @@ export function AttachmentComposer({ openPlugins, open, touch, onOpen, files, on
       const height = parseFloat(style.height);
       if (!width || !height) return;
       const radius = ((trigger.current?.offsetHeight ?? 0) + 2 * parseFloat(getComputedStyle(inputRow).paddingBottom)) / 2;
-      const fraction = Math.min(1, (space.current?.offsetHeight ?? 0) / 126);
+      const fraction = Math.min(1, (space.current?.offsetHeight ?? 0) / expandedHeight);
       const expandedRadius = Math.min(36, 33.333333 * width / 373);
       // Keep the fill and hit-testing contour in sync with the current animation frame.
       const path = getSvgPath({
@@ -76,7 +78,7 @@ export function AttachmentComposer({ openPlugins, open, touch, onOpen, files, on
     observer.observe(inputRow);
     measure();
     return () => observer.disconnect();
-  }, [touch]);
+  }, [touch, expandedHeight]);
 
   useEffect(() => {
     if (open) firstOption.current?.focus({ preventScroll: true });
@@ -150,7 +152,7 @@ export function AttachmentComposer({ openPlugins, open, touch, onOpen, files, on
   }
 
   return <>
-    <div ref={shell} className="attachment-shell" data-attachments-open={open && touch}
+    <div ref={shell} className="attachment-shell" data-attachments-open={open && touch} data-plugin-action={!!openPlugins}
       role={open && touch ? "dialog" : undefined} aria-modal={open && touch || undefined} aria-label={open && touch ? "Вложения" : undefined}
       onKeyDown={event => {
         if (!open || !touch) return;
@@ -193,11 +195,10 @@ export function AttachmentComposer({ openPlugins, open, touch, onOpen, files, on
             if (distance > 40 || (distance > 12 && velocity > 0.5)) close();
           }}
           onPointerCancel={() => { gesture.current = null; setDragHeight(undefined); }}><span /></button>
-        <div className="attachment-actions">{actions.map(option)}
-          {openPlugins && <button type="button" onClick={() => { close(); openPlugins(); }}>
-            <span><img src="/icons/tools.svg" alt="" draggable={false} /></span>Плагины
+        <div className="attachment-actions">{actions.map(option)}</div>
+          {openPlugins && <button className="attachment-plugins" type="button" onClick={() => { close(); openPlugins(); }}>
+            <img src="/icons/tools.svg" alt="" draggable={false} />Плагины
           </button>}
-        </div>
       </div>}
       <input type="file" ref={photos} accept="image/*,video/*" multiple hidden onChange={picked} />
       <input type="file" ref={documents} multiple hidden onChange={picked} />

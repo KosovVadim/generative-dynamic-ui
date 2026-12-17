@@ -227,6 +227,16 @@ button img { pointer-events: none; }
 .attachment-surface path { fill: var(--paper); }
 .attachment-space { position: relative; height: 0; overflow: hidden; transition: height 320ms cubic-bezier(.22, 1, .36, 1); }
 .attachment-shell[data-attachments-open=true] .attachment-space { height: 126px; }
+.attachment-shell[data-attachments-open=true][data-plugin-action=true] .attachment-space { height: 174px; }
+.attachment-plugins {
+  display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
+  width: calc(100% - 24px); min-height: 44px; margin: 2px 12px 0;
+  border-radius: 999px; background: #f0f0f0; color: #222426;
+  font-size: 14px; font-weight: 650; transition: background .15s, scale .15s;
+}
+.attachment-plugins img { width: 19px; height: 19px; }
+.attachment-plugins:hover { background: #e7e7e8; }
+.attachment-plugins:active { scale: .98; }
 .attachment-space[data-dragging=true] { transition: none; }
 .attachment-actions {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; padding: 29px 9px 10px;
@@ -1031,7 +1041,6 @@ button img { pointer-events: none; }
   .task-sheet :is(.settings-link,.task-row) { border-radius:999px; }
   .settings-sheet .settings-link { padding-inline:22px; }
   .settings-sheet .task-scroll { padding-bottom:calc(38px + env(safe-area-inset-bottom) + var(--mobile-keyboard,0px)); }
-  .settings-sheet header h2 { font-size:clamp(20px,5.9vw,23px); }
 }
 
 @media (max-width:670px) {

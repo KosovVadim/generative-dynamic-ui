@@ -87,7 +87,7 @@ export function Settings(props: Props) {
     </>}
   </div>;
   return props.mobile
-    ? <MobileSheet visible={visible} dismiss={dismiss} title={titles[page]} action={action} className="settings-sheet">{content}</MobileSheet>
+    ? <MobileSheet visible={visible} dismiss={dismiss} title={titles[page]} action={page === "root" ? undefined : action} className="settings-sheet">{content}</MobileSheet>
     : <aside className="side-panel right-panel settings-panel" aria-label="Настройки" inert={!visible}>
         <header><h2>{titles[page]}</h2>{action}</header>{content}
       </aside>;
