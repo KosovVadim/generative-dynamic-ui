@@ -430,6 +430,8 @@ button img { pointer-events: none; }
 .mobile-edit { display: none; }
 
 @media (max-width: 670px) {
+  /* Keep scrolling native and reserve pinch gestures for focus and maps. */
+  html, body { touch-action: pan-x pan-y; }
   .workbench {
     --u: .2952px;
     --inset: 16px;
