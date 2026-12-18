@@ -54,16 +54,44 @@ class PreviewStream:
         self.build = build
         self.last = None
         self.count = 0
-        self.opening_only = opening_only
+        self.opening_only = opening_only and build is not None
         self.finished = False
+        self.last_length = 0
 
     def needs_snapshot(self, delta):
         # Avoid joining every token of a long response, particularly guest source.
         return (self.emit is not None and not self.finished and self.count < 32
-                and (any(c in delta for c in "}][") or (self.build is not None and "," in delta)))
+                and (self.opening_only or any(c in delta for c in "}][") or (self.build is not None and "," in delta)))
 
     def feed(self, content, delta):
         if not self.needs_snapshot(delta):
+            return
+        if self.opening_only:
+            # Only parse the leading array. Never forward a fragment of guest source.
+            start = re.match(r'\s*\{\s*"opening"\s*:\s*(?=\[)', content)
+            if not start:
+                if len(content) > 128:
+                    self.finished = True
+                return
+            # Leave room for complete lines within the 32-frame validation budget.
+            stride = 12 if self.count < 5 else 48
+            if len(content) - self.last_length < stride and not any(c in delta for c in '"]'):
+                return
+            try:
+                items, _ = json.JSONDecoder().raw_decode(content, start.end())
+                self.finished = True
+            except ValueError:
+                try:
+                    items = from_json(content[start.end():], allow_partial="trailing-strings")
+                except ValueError:
+                    return
+            self.last_length = len(content)
+            if isinstance(items, list) and all(isinstance(item, str) for item in items):
+                try:
+                    snapshot = self.build({"opening": items})
+                except (ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError):
+                    return
+                self.publish(snapshot)
             return
         # Partial JSON omits unfinished strings. Only completed fields reach the builder.
         opening = self.build and "," in delta and (
@@ -77,21 +105,14 @@ class PreviewStream:
                 end = max(end, content.rfind(",") + 1)
             data = from_json(content[:end], allow_partial=True)
             if self.build:
-                if self.opening_only and "]" in delta:
-                    # A bracket inside a string must not stop the stream.
-                    start = re.match(r'\s*\{\s*"opening"\s*:\s*(?=\[)', content)
-                    if start:
-                        try:
-                            json.JSONDecoder().raw_decode(content, start.end())
-                        except ValueError:
-                            pass
-                        else:
-                            self.finished = True
                 snapshot = self.build(data)
             else:
                 snapshot = surface_snapshot(data.get("messages", []))
         except (ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError):
             return
+        self.publish(snapshot)
+
+    def publish(self, snapshot):
         if snapshot and snapshot != self.last:
             self.last = snapshot
             self.count += 1

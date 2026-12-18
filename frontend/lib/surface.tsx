@@ -4,6 +4,7 @@ import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
 import { MessageProcessor, type ActionPayload, type ProcessableMessage } from "@a2ui/web_core";
 import { useEffect, useRef, useState } from "react";
 import { createCatalog, rememberInitial } from "./catalog";
+import { Streaming, StreamText } from "./stream-text";
 import { Guide } from "./guide";
 import { bindingPath } from "./a2ui-fields";
 import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./protocol";
@@ -12,7 +13,7 @@ import { keys, type Canvas, type CatalogSpec, type Model, type Node } from "./pr
 const previousCatalogs = new Set(["fcf6a92da572134b", "8fb08245ac9a4fbe", "ee86bc39ac210cde", "99361bab7a1777c8"].map(
   id => `https://github.com/KosovVadim/generative-dynamic-ui/a2ui/catalog/full-preview/1/subset-${id}`,
 ));
-const PlainText = ({ markdown }: { markdown: string }) => <>{markdown}</>;
+const PlainText = ({ markdown }: { markdown: string }) => <StreamText text={markdown} />;
 
 function rendererNode(node: Node): Node {
   const templateKey = node.component === "Kanban" ? "cardTemplate" : node.component === "SortableList" ? "itemTemplate" : undefined;
@@ -110,7 +111,7 @@ export default function Surface({ canvas, spec, onEdit, onAction, streaming = fa
   }
   return <div className="generated-surface" inert={inert} aria-busy={!surface}>
     {surface && guide && !inert && <Guide canvas={snapshot.current} />}
-    {surface && <MarkdownComponentContext.Provider value={PlainText}><A2uiSurface surface={surface} /></MarkdownComponentContext.Provider>}
+    {surface && <Streaming.Provider value={streaming}><MarkdownComponentContext.Provider value={PlainText}><A2uiSurface surface={surface} /></MarkdownComponentContext.Provider></Streaming.Provider>}
     {surface && <PhotoSources canvas={canvas} />}
     {surface && Object.values(canvas.components).some(node => ["MediaTile", "Pinboard", "ItemGallery"].includes(node.component)) && <a className="co-credit" href="/media/credits.html" target="_blank" rel="noopener noreferrer">Авторы изображений ↗</a>}
   </div>;

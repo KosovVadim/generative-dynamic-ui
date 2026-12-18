@@ -4,6 +4,7 @@ import { createComponentImplementation } from "@a2ui/react";
 import { CommonSchemas as C } from "@a2ui/web_core/v1_0";
 import type { ComponentContext } from "@a2ui/web_core";
 import { ArrowUpRight } from "lucide-react";
+import { StreamText } from "./stream-text";
 import { wikiPhoto } from "./wiki-photo";
 import { useEffect, useState, type MouseEvent } from "react";
 import { z } from "zod";
@@ -106,7 +107,7 @@ const Typography = createComponentImplementation(
         data-variant={props.variant}
         onClick={props.jumpTo ? (e) => jump(e, props.jumpTo) : undefined}
       >
-        {props.text}
+        <StreamText text={props.text} />
         {props.detail && <> · {props.detail}</>}
         {props.jumpTo && " ↓"}
       </Tag>

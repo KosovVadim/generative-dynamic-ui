@@ -230,3 +230,17 @@ def test_program_preview_stops_before_guest_code_even_with_brackets_in_text():
     assert frames[-1] == ["A ] B", "C"]
     assert not stream.needs_snapshot(',"source":"return [')
     assert stream.finished
+
+
+def test_program_stream_reveals_partial_text_but_never_source():
+    from ai_engine.streaming import PreviewStream
+
+    frames = []
+    stream = PreviewStream(frames.append, lambda data: data["opening"], opening_only=True)
+    first = '{"opening":["Начало длинного вопроса'
+    stream.feed(first, first)
+    assert frames == [["Начало длинного вопроса"]]
+    rest = ' с символом ] внутри"],"source":"secret"}'
+    stream.feed(first + rest, rest)
+    assert frames[-1] == ["Начало длинного вопроса с символом ] внутри"]
+    assert stream.finished
