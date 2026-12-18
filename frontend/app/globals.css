@@ -442,15 +442,34 @@ button img { pointer-events: none; }
     border-radius: 0;
   }
   .workbench:not([data-focus=true]) { --canvas-lead: 22px; }
-  .workbench[data-focus=true] { --canvas-lead: 8px; }
+  .workbench[data-focus=true] { --canvas-top: var(--panel-top); }
+  .workbench[data-focus=true] .canvas-task::after { opacity: 0; }
+  .canvas-task::after { transition: opacity var(--duration) var(--morph); }
+  .workbench[data-focus=true] :is(.mobile-edit,.mobile-new,.tools-toggle) {
+    translate: 0 90px; transition: translate .32s var(--morph), opacity .24s, visibility 0s .32s;
+  }
+  .focus-handle, .focus-hint {
+    position: absolute; z-index: 6; left: 50%; translate: -50% 0;
+  }
+  .focus-handle {
+    bottom: env(safe-area-inset-bottom); width: 96px; height: 44px;
+    display: grid; place-items: center;
+  }
+  .focus-handle::after {
+    content: ""; width: 48px; height: 4px; background: #22242655; border-radius: 9px;
+  }
+  .focus-hint {
+    bottom: calc(var(--mobile-bottom) + 70px); width: max-content;
+    max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 22px;
+    background: #222426ee; color: white; font-size: 13px; line-height: 1.4;
+    animation: emerge var(--duration) var(--morph) both;
+  }
+  .workbench:has([data-chat=true]) .focus-hint { display: none; }
   .chrome { justify-content: space-between; top: calc(var(--edge-y) + env(safe-area-inset-top)); }
   .tab-track, .tools-toggle, .composer-trigger, .composer-morph { display: none; }
   .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 12px; right: 12px; }
   .canvas-scroll { --scroll-lead: 20px; }
-  .workbench[data-focus=true] .canvas-scroll {
-    --scroll-lead: calc(var(--canvas-lead) + env(safe-area-inset-top));
-    scroll-padding-block-start: calc(var(--canvas-top) + env(safe-area-inset-top));
-  }
+  .workbench[data-focus=true] .canvas-scroll { --scroll-lead: 20px; }
   .canvas-scroll .canvas-content:has(.compose) { padding-bottom: 4px; }
   .side-panel { top: calc(var(--panel-top) + 8px); height: auto; max-height: 65dvh; z-index: 6; }
   .focus-toggle { left: var(--inset); right: auto; bottom: var(--mobile-bottom); }

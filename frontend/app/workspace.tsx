@@ -13,6 +13,7 @@ import { useWorkspaces, type Tab } from "../lib/workspaces";
 import { Settings, useContextOptions } from "./settings";
 import { MobileSheet } from "./mobile-sheet";
 import { Plugins } from "./plugins";
+import { MobileFocus } from "./mobile-focus";
 import { MobileHistory } from "./mobile-history";
 import { Scenarios } from "./scenarios";
 import { AttachmentComposer, type Attachment } from "./attachments";
@@ -628,7 +629,10 @@ export default function Workspace({ demo }: { demo: boolean }) {
       history.replaceState(history.state, "", location.pathname + location.search);
     }
   }, []);
-  useEffect(() => { if (mobile) setFocused(false); }, [mobile]);
+  useLayoutEffect(() => { setFocused(false); }, [mobile]);
+  useLayoutEffect(() => {
+    if (mobile) setFocused(false);
+  }, [mobile, active, tab.busy]);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const [options, setOptions] = useContextOptions();
@@ -761,6 +765,9 @@ export default function Workspace({ demo }: { demo: boolean }) {
         app.setDraft(id, text);
         showPlugins("");
       }}/>}
+    {mobile && tab.canvas && !tab.busy && !tab.proposal && !tab.clarification &&
+      <MobileFocus key={`focus-${active}`} canvas={canvas} focused={focused} change={setFocused}
+        generated={!!tab.generationReady && (!isProgram || !!status)} />}
     {!mobile && <Circle label={focused ? "Вернуть панели" : "Режим фокуса"} icon={focused ? "restore" : "focus"} className="focus-toggle" pressed={focused}
       onClick={() => setFocused(value => !value)} />}
 
