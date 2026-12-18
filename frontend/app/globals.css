@@ -178,10 +178,6 @@ button img { pointer-events: none; }
 .web-results dt { font-weight: 650; }
 .web-results dd { margin: 0 0 4px; }
 @media (prefers-reduced-motion: no-preference) {
-  .workbench:not([data-motion=false]) .stream-word {
-    animation: stream-word-in 195ms ease-out backwards;
-  }
-  @keyframes stream-word-in { from { opacity: 0; } to { opacity: 1; } }
   .canvas-content:not([data-loading=true]) .generated-surface[inert] :is(.co-tile, .generated-map) {
     animation: emerge var(--duration) var(--morph) both;
   }
