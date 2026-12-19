@@ -1,11 +1,8 @@
 import { useEffect, useState, type RefObject } from "react";
 
 const hintKey = "forma-focus-hint-v1";
-const interactive = [
-  ".generated-map", ".leaflet-container", "canvas", "svg", "video", "iframe",
-  "[data-drag]", "[data-action]", "[draggable=true]", "[contenteditable=true]",
-  "input", "select", "textarea", "button", "a", "[role=slider]", "[role=button]",
-].join(",");
+// Only surfaces with their own multi-touch gestures own the pinch.
+const pinchOwner = ".generated-map, .leaflet-container, canvas, video, iframe, [data-pinch-zoom]";
 
 function distance(touches: TouchList) {
   const [a, b] = [touches[0], touches[1]];
@@ -45,25 +42,25 @@ export function MobileFocus({ canvas, focused, change, generated }: {
     function reset() { initial = 0; }
     function start(event: TouchEvent) {
       reset();
-      if (event.touches.length !== 2 || !event.cancelable || event.defaultPrevented ||
+      if (event.touches.length !== 2 ||
           (window.visualViewport?.scale ?? 1) > 1.01) return;
       for (const touch of Array.from(event.touches)) {
         if (!(touch.target instanceof Element) || !host?.contains(touch.target) ||
-            touch.target.closest(interactive)) return;
+            touch.target.closest(pinchOwner)) return;
       }
       initial = distance(event.touches);
-      event.preventDefault();
+      if (event.cancelable) event.preventDefault();
     }
     function move(event: TouchEvent) {
       if (!initial || event.touches.length !== 2) return;
       if (event.cancelable) event.preventDefault();
       const delta = distance(event.touches) - initial;
-      if ((focused ? -delta : delta) < Math.max(34, initial * .16)) return;
+      if ((focused ? -delta : delta) < Math.min(32, Math.max(22, initial * .12))) return;
       reset();
       change(!focused);
     }
     const controller = new AbortController();
-    const options = { passive: false, signal: controller.signal };
+    const options = { capture: true, passive: false, signal: controller.signal };
     host.addEventListener("touchstart", start, options);
     host.addEventListener("touchmove", move, options);
     host.addEventListener("touchend", reset, options);
