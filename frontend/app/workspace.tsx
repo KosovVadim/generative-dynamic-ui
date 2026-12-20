@@ -502,7 +502,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
       <div className="composer-measure" ref={measure} aria-hidden="true" />
       <div className="composer-morph" />
       <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
-        hidden={first || shown || tab.busy} onClick={() => open(true)} />
+        hidden={first || shown || tab.busy || asking} onClick={() => open(true)}>Доработать в чате</button>
       {asking && !shown && !mobile && <button className="resume-question" type="button"
         onClick={() => open()}>Ответить на вопрос</button>}
       {mobile && !first && (!editing || minimized) && <button ref={editButton} type="button" className="circle mobile-edit"

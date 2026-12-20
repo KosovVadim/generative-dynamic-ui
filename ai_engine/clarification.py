@@ -62,6 +62,10 @@ FLIGHT_REQUEST = re.compile(
     r"\b(?:пол[её]т\w*|перел[её]т\w*|авиабилет\w*|авиарейс\w*|рейс\w*|лететь|улететь|вылет\w*|flights?)\b",
     re.IGNORECASE,
 )
+DEMO_FLIGHTS = re.compile(
+    r"демо[ -]?(?:каталог|стенд)\w*|учебн\w+\s+каталог\w*|demo flight catalog",
+    re.IGNORECASE,
+)
 RU_MONTHS = {
     "января": 1, "февраля": 2, "марта": 3, "апреля": 4, "мая": 5, "июня": 6,
     "июля": 7, "августа": 8, "сентября": 9, "октября": 10, "ноября": 11, "декабря": 12,
@@ -299,10 +303,10 @@ def continue_analysis(request: AgentRequest, analysis: AnalysisResult) -> Analys
     generate_canvas = analysis.generate_canvas or bool(
         previous and previous.generate_canvas or web_query and requests_plan
     )
-    needs_flights_tool = analysis.needs_flights_tool
+    needs_flights_tool = bool(FLIGHT_REQUEST.search(goal) and DEMO_FLIGHTS.search(goal))
     flight_params = dict(analysis.flight_params)
-    if FLIGHT_REQUEST.search(goal) and not missing:
-        needs_flights_tool = True
+    if needs_flights_tool and not missing:
+        web_query = ""
         generate_canvas = True
         origin = flight_params.get("origin") or parameters.get("origin") or parameters.get("from")
         destination = flight_params.get("destination") or parameters.get("destination") or parameters.get("to")
@@ -320,6 +324,12 @@ def continue_analysis(request: AgentRequest, analysis: AnalysisResult) -> Analys
         if depart_date:
             flight_params["depart_date"] = depart_date
         flight_params["passengers"] = pax
+    elif analysis.needs_flights_tool and not web_query and not analysis.rag_queries:
+        # A stale analyst decision can still supply public route fields for web search.
+        route = [flight_params.get(key) or parameters.get(key) for key in ("origin", "destination")]
+        if all(isinstance(city, str) and city.strip() for city in route):
+            web_query = " ".join(("авиарейсы", *route))[:400]
+            generate_canvas = True
     return analysis.model_copy(update={
         "continues_task": continues,
         "parameters": parameters,
@@ -331,6 +341,7 @@ def continue_analysis(request: AgentRequest, analysis: AnalysisResult) -> Analys
         "deferred_fields": deferred,
         "clarification": clarification,
         "web_query": web_query,
+        "rag_queries": [] if needs_flights_tool else analysis.rag_queries,
     })
 
 

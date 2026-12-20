@@ -91,39 +91,51 @@ def test_subject_without_coordinates():
     assert nodes["tile0"]["asset"] == "wiki|subject||Nikon D850"
 
 
-async def test_parallel_tools(monkeypatch):
-    import asyncio
+async def test_explicit_demo_uses_flights_without_rag(monkeypatch):
     from ai_engine import agent_loop
     from ai_engine.schemas import AnalysisResult
 
-    started = asyncio.Event()
-    docs_started = asyncio.Event()
-
     async def analyst(**kwargs):
-        return AnalysisResult(domain="custom", intent="test", needs_flights_tool=True, rag_queries=["test"])
+        return AnalysisResult(
+            domain="travel", intent="Демо рейсов", needs_flights_tool=True, rag_queries=["test"],
+            flight_params={"origin": "Москва", "destination": "Стамбул"},
+        )
 
     async def flights(*args, **kwargs):
-        started.set()
-        await docs_started.wait()
         return {"offers": []}
 
     async def docs(*args):
-        docs_started.set()
-        await asyncio.wait_for(started.wait(), 1)
-        return []
+        raise AssertionError("The flight fixture does not need document retrieval")
 
     monkeypatch.setattr(agent_loop, "run_analyst", analyst)
     monkeypatch.setattr(agent_loop, "run_flight_search", flights)
-    stream = run_agent_loop(AgentRequest(session_id="test", query="test"), llm_client=object(), search_docs=docs)
+    request = AgentRequest(session_id="test", query="Покажи рейсы из учебного каталога на 2027-05-10")
+    stream = run_agent_loop(request, llm_client=object(), search_docs=docs)
     try:
-        events = []
-        async for e in stream:
-            events.append(e.type)
-            if e.type == "tool_result":
+        async for event in stream:
+            assert event.type not in {"sources", "error"}
+            if event.type == "tool_result":
+                assert event.payload["tool"] == "search_flights"
                 break
-        assert events[-2:] == ["sources", "tool_result"]
+        else:
+            raise AssertionError("Expected the requested demo tool")
     finally:
         await stream.aclose()
+
+
+def test_stale_flight_tool_decision_becomes_web_search():
+    from ai_engine.clarification import continue_analysis
+    from ai_engine.schemas import AnalysisResult
+
+    request = AgentRequest(session_id="test", query="Найди рейсы Казань — Тбилиси")
+    result = continue_analysis(request, AnalysisResult(
+        domain="travel", intent="Подбор рейсов", needs_flights_tool=True,
+        flight_params={"origin": "Казань", "destination": "Тбилиси"},
+    ))
+    assert not result.needs_flights_tool
+    assert result.web_query == "авиарейсы Казань Тбилиси"
+    assert result.generate_canvas
+
 
 def test_area_filter_rebuilds_all_links():
     from backend.team_canvas import apply_team

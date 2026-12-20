@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
@@ -78,34 +77,20 @@ async def run_ui_generator(
 ) -> dict[str, Any]:
     """Run UI Generator within remaining token budget and return raw JSON payload."""
     if "web_search" in tool_results and not request.current_ui_spec:
-        if analysis.needs_flights_tool:
-            fp = analysis.flight_params or {}
-            origin = str(fp.get("origin") or analysis.parameters.get("origin") or "Город вылета")
-            destination = str(fp.get("destination") or analysis.parameters.get("destination") or "Направление")
-            depart_date = str(fp.get("depart_date") or date.today().isoformat())
-            try:
-                passengers = int(fp.get("passengers") or analysis.parameters.get("passengers") or 1)
-            except (TypeError, ValueError):
-                passengers = 1
-            web_info = tool_results["web_search"]
-            links = list(web_info.get("unverified_links") or []) + list((web_info.get("source_urls") or {}).values())
-            steps = [
-                f"{row.get('title')}: {row.get('quote')}" if row.get("title") else str(row.get("quote") or "")
-                for row in (web_info.get("verified_findings") or [])
-                if row.get("quote")
-            ]
-            return flight_planner_canvas(
-                f"Перелёт: {origin} — {destination}",
-                origin=origin,
-                destination=destination,
-                depart_date=depart_date,
-                passengers=passengers,
-                unavailable=tool_results.get("search_flights", {}).get("status") == "no_results",
-                catalog_id=catalog.catalog_id,
-                steps=steps or None,
-                links=list(dict.fromkeys(links)),
-            )
         return await generate_web_plan(request, analysis, tool_results["web_search"], catalog.catalog_id, llm_client, budget)
+    if "search_flights" in tool_results and not request.current_ui_spec:
+        result = tool_results["search_flights"]
+        if result.get("status") in {"ok", "no_results"}:
+            fp = analysis.flight_params
+            return flight_planner_canvas(
+                "Учебный каталог рейсов",
+                origin=str(fp["origin"]),
+                destination=str(fp["destination"]),
+                depart_date=str(fp["depart_date"]),
+                passengers=int(fp.get("passengers") or 1),
+                unavailable=result["status"] == "no_results",
+                catalog_id=catalog.catalog_id,
+            )
     # Give edits and repairs the space otherwise used by a design example.
     domain = "" if request.current_ui_spec is not None or validation_feedback else analysis.domain
     if (domain == "record_app" and mcp_candidate(request) and analysis.parameters.get("mcp") is True
