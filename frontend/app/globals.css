@@ -93,7 +93,7 @@ button img { pointer-events: none; }
 .tools-toggle { left: var(--inset); pointer-events: none; }
 .focus-toggle { right: var(--inset); }
 .workbench[data-focus=true] .chrome { opacity: 0; transform: translateY(-18px) scale(.99); pointer-events: none; }
-.workbench[data-focus=true] :is(.tools-toggle,.composer-trigger) { opacity: 0; visibility: hidden; pointer-events: none; }
+.workbench[data-focus=true] :is(.tools-toggle,.composer-anchor[data-desktop-input=true]) { opacity: 0; visibility: hidden; pointer-events: none; }
 
 .side-panel {
   position: absolute; z-index: 3; width: var(--panel-w); height: calc(var(--u) * 1000); max-height: calc(100dvh - var(--inset) * 2 - var(--round) * 2);
@@ -202,7 +202,6 @@ button img { pointer-events: none; }
   transition: width var(--duration) var(--morph), height var(--duration) var(--morph), transform var(--duration) var(--morph), background 210ms, box-shadow 210ms;
 }
 .composer-anchor[data-open=true] .composer-morph { width: 100%; height: 100%; transform: translateX(-50%); background: transparent; }
-.composer-trigger { pointer-events: auto; position: absolute; z-index: 2; width: max-content; min-height: 36px; bottom: -12px; left: 50%; transform: translateX(-50%); border-radius: 99px; padding: 0 16px; background: var(--paper); box-shadow: var(--shadow); font-size: 13px; font-weight: 650; }
 .composer-form {
   position: absolute; inset: auto 0 0;
   filter: drop-shadow(0 2px 16px rgb(11 13 16 / 4%));
@@ -468,7 +467,7 @@ button img { pointer-events: none; }
   }
   .workbench:has([data-chat=true]) .focus-hint { display: none; }
   .chrome { justify-content: space-between; top: calc(var(--edge-y) + env(safe-area-inset-top)); }
-  .tab-track, .tools-toggle, .composer-trigger, .composer-morph { display: none; }
+  .tab-track, .tools-toggle, .composer-morph { display: none; }
   .canvas, [data-left=true] .canvas, [data-right=true] .canvas { left: 12px; right: 12px; }
   .canvas-scroll { --scroll-lead: 20px; }
   .workbench[data-focus=true] .canvas-scroll { --scroll-lead: 20px; }

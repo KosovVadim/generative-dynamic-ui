@@ -277,6 +277,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
   const sheet = mobile && !!tab.canvas;
   const [minimized, minimize] = useState(false);
   const shown = (editing && !(sheet && minimized)) || (!tab.busy && (first || expanded || attachmentsOpen || (!!tab.clarification && dismissed !== tab.clarification)));
+  const desktopInput = !mobile && !first && !shown && !tab.busy && !asking;
   const thread = useRef<HTMLDivElement>(null);
   const wasEditing = useRef(false);
   const readyBeforeEdit = useRef(tab.generationReady);
@@ -419,11 +420,11 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
   }
 
   const form = (
-      <form className="composer-form" inert={!standalone && !shown} onSubmit={event => {
+      <form className="composer-form" inert={!standalone && !shown && !desktopInput} onSubmit={event => {
         event.preventDefault();
         submit(asking ? String(new FormData(event.currentTarget).get("answer") ?? "") : tab.draft);
       }}>
-        {tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
+        {shown && tab.canvas && !attachmentsOpen && <div className="edit-thread" role="log" aria-label="Диалог о правках" ref={thread}>
           {tab.originalPrompt && <p className="edit-user">
             <span className="original-label">Исходный запрос</span>
             {tab.originalPrompt}
@@ -454,6 +455,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
             <textarea disabled={editing} ref={input} rows={1} value={tab.draft} aria-label={promptLabel}
 
               placeholder={editing ? "Можно остановить правку" : promptLabel} maxLength={4000} autoComplete="off"
+              onFocus={() => { if (desktopInput) open(); }}
               onChange={event => change(event.currentTarget.value)} onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                   event.preventDefault();
@@ -477,7 +479,7 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
       box.current?.querySelector<HTMLButtonElement>(".composer-add")?.focus({ preventScroll: true });
       setAttachmentsOpen(false);
     }} />
-    <div ref={box} className="composer-anchor" data-editing={editing} data-chat={(asking || !!tab.canvas) && shown} data-generating={!!tab.busy} data-first={first} data-open={shown} data-attachments-open={attachmentsOpen}
+    <div ref={box} className="composer-anchor" data-editing={editing} data-chat={(asking || !!tab.canvas) && shown} data-generating={!!tab.busy} data-first={first} data-open={shown || desktopInput} data-desktop-input={desktopInput} data-attachments-open={attachmentsOpen}
       onPointerEnter={event => { if (!mobile && !tab.busy && !first && event.pointerType === "mouse") open(); }}
       onPointerLeave={() => {
         if (!mobile && !first && !attachmentsOpen) hideTimer.current = setTimeout(() => {
@@ -501,8 +503,6 @@ function Composer({ openPlugins, create, first, mobile, tab, change, send, cance
       <span className="composer-base" ref={base} aria-hidden="true" />
       <div className="composer-measure" ref={measure} aria-hidden="true" />
       <div className="composer-morph" />
-      <button className="composer-trigger" type="button" aria-label={tab.web_report ? "Уточнить запрос" : "Изменить интерфейс"}
-        hidden={first || shown || tab.busy || asking} onClick={() => open(true)}>Доработать в чате</button>
       {asking && !shown && !mobile && <button className="resume-question" type="button"
         onClick={() => open()}>Ответить на вопрос</button>}
       {mobile && !first && (!editing || minimized) && <button ref={editButton} type="button" className="circle mobile-edit"
